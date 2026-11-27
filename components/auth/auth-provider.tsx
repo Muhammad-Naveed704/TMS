@@ -1,0 +1,23 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/api-client";
+
+export type SessionUser = {
+  id: string; organizationId: string; name: string; email: string; phone: string | null;
+  jobTitle: string | null; status: string; forcePasswordChange: boolean;
+  roles: { id: string; code: string; name: string; color: string }[]; permissions: string[];
+};
+type AuthContextValue = { user: SessionUser | null; loading: boolean; refresh: () => Promise<SessionUser | null>; logout: () => Promise<void>; can: (permission: string) => boolean };
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<SessionUser | null>(null); const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => { setLoading(true); try { const current = await api.get<SessionUser>("/api/auth/me"); setUser(current); return current; } catch { setUser(null); return null; } finally { setLoading(false); } }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  const logout = useCallback(async () => { await fetch("/api/auth/logout", { method: "POST" }); setUser(null); }, []);
+  const value = useMemo(() => ({ user, loading, refresh, logout, can: (permission: string) => Boolean(user?.permissions.includes(permission)) }), [user, loading, refresh, logout]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() { const context = useContext(AuthContext); if (!context) throw new Error("useAuth must be used within AuthProvider"); return context; }

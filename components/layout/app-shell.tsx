@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Sidebar } from "./sidebar";
+import { Topbar } from "./topbar";
+import { useAuth } from "@/components/auth/auth-provider";
+
+const routePermissions: Array<{ prefix: string; anyOf: string[] }> = [
+  { prefix: "/shipments", anyOf: ["nav.shipments"] },
+  { prefix: "/tracking", anyOf: ["nav.tracking"] },
+  { prefix: "/routes", anyOf: ["nav.routes"] },
+  { prefix: "/fleet", anyOf: ["nav.fleet"] },
+  { prefix: "/drivers", anyOf: ["nav.drivers"] },
+  { prefix: "/clients", anyOf: ["nav.clients"] },
+  { prefix: "/maintenance", anyOf: ["nav.maintenance"] },
+  { prefix: "/expenses", anyOf: ["nav.expenses"] },
+  { prefix: "/invoices", anyOf: ["nav.invoices"] },
+  { prefix: "/analytics", anyOf: ["nav.analytics"] },
+  { prefix: "/compliance", anyOf: ["nav.compliance"] },
+  { prefix: "/", anyOf: ["nav.control_tower"] },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading } = useAuth();
+  const publicRoute = pathname === "/login";
+  useEffect(() => {
+    if (!loading && !user && !publicRoute) router.replace("/login");
+  }, [loading, user, publicRoute, router]);
+  if (publicRoute) return <>{children}</>;
+  if (loading || !user)
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#edf4f1]">
+        <div className="text-center">
+          <div className="mx-auto size-11 animate-pulse rounded-2xl bg-[#0f5448]" />
+          <p className="mt-3 text-sm font-bold text-[#54736b]">
+            Securing FleetPulse workspace…
+          </p>
+        </div>
+      </div>
+    );
+  const routeRule = routePermissions.find((rule) =>
+    rule.prefix === "/" ? pathname === "/" : pathname.startsWith(rule.prefix),
+  );
+  const authorized =
+    !routeRule ||
+    routeRule.anyOf.some((permission) => user.permissions.includes(permission));
+  return (
+    <div className="min-h-screen">
+      <Sidebar
+        mobileOpen={mobileOpen}
+        closeMobile={() => setMobileOpen(false)}
+        user={user}
+      />
+      <div className="lg:pl-[268px]">
+        <Topbar onMenu={() => setMobileOpen(true)} user={user} />
+        <main className="mx-auto max-w-[1760px] p-4 sm:p-6 lg:p-7">
+          {authorized ? (
+            children
+          ) : (
+            <section className="mx-auto mt-16 max-w-xl rounded-[18px] border border-[#dce8e3] bg-white p-8 text-center shadow-[0_18px_55px_rgba(17,70,59,.08)]">
+              <div className="mx-auto grid size-12 place-items-center rounded-xl bg-orange-50 text-xl">
+                🔒
+              </div>
+              <h1 className="mt-4 text-2xl font-black tracking-tight text-[#123f36]">
+                Access restricted
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-[#6e8880]">
+                Your assigned role does not include permission for this module.
+                Ask a Super Admin to enable it in Settings → Team & roles.
+              </p>
+              <button
+                onClick={() => router.push("/")}
+                className="mt-5 h-10 rounded-lg bg-[#0f5448] px-5 text-sm font-extrabold text-white"
+              >
+                Back to control tower
+              </button>
+            </section>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

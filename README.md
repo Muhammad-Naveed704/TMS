@@ -1,0 +1,104 @@
+# FleetPulse Transport Management System
+
+Enterprise transport control tower and CRM built with Next.js App Router, React, TypeScript, PostgreSQL, Tailwind CSS, Radix UI, Motion and Recharts.
+
+---
+
+## Developer Setup Guide (Run Locally)
+
+Follow these steps to run the project on a new machine:
+
+### 1. Prerequisites
+- **Node.js** `v20+` (and `npm`)
+- **Docker Desktop** (for PostgreSQL) or a local/hosted PostgreSQL `15+` instance
+
+### 2. Clone & Install Dependencies
+```bash
+git clone <your-github-repo-url>
+cd transport-management-system
+npm install
+```
+
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env.local`:
+```bash
+# Windows (PowerShell)
+Copy-Item .env.example .env.local
+
+# macOS / Linux
+cp .env.example .env.local
+```
+Default `.env.local` values match `docker-compose.yml`:
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/fleetpulse"
+NEXT_PUBLIC_ORGANIZATION_ID="10000000-0000-4000-8000-000000000001"
+```
+
+### 4. Start PostgreSQL via Docker
+```bash
+docker compose up -d
+```
+Wait a few seconds for PostgreSQL to become ready on port `5432`.
+
+### 5. Initialize Database Schema & Seed Data
+Run the built-in setup script (creates all tables from `database/schema.sql` and inserts starter data from `database/seed.sql`):
+```bash
+npm run db:setup
+```
+
+### 6. Start the Development Server
+```bash
+npm run dev
+```
+Open `http://localhost:3000` (or the port printed in terminal, e.g. `3002`).
+
+---
+
+## Sharing Your Exact Live Docker Database Data (Optional)
+
+`npm run db:setup` creates all tables and default demo data automatically.  
+If you have added **new users, shipments, clients, vehicles, or expenses** in your local Docker PostgreSQL and want the other developer to have **your exact current data**:
+
+### Export from your Docker container:
+1. Find your running Postgres container name:
+   ```bash
+   docker ps
+   ```
+2. Dump the database into `database/backup.sql`:
+   ```bash
+   docker exec -t <your-container-name> pg_dump -U postgres -d fleetpulse --clean --if-exists > database/backup.sql
+   ```
+   *(You can commit `database/backup.sql` to GitHub or send it directly to the other developer if it contains private data.)*
+
+### Import on the other developer's machine:
+After running `docker compose up -d`, restore `database/backup.sql`:
+```bash
+# PowerShell
+Get-Content database/backup.sql | docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse
+
+# macOS / Linux / Git Bash
+docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse < database/backup.sql
+```
+
+---
+
+## Default Login Credentials
+
+- **Email:** `admin@fleetpulse.local`
+- **Password:** `Admin@123`
+
+User accounts, roles, module permissions, and audit logs can be managed from **Settings → Team & roles / Security**.
+
+---
+
+## Included Modules
+
+- Control tower dashboard with live KPIs and charts
+- Shipment booking and tracking workspace
+- Transaction-safe driver and vehicle dispatch
+- Live fleet map
+- Route planning and dispatch board
+- Fleet, driver, client, invoice, and maintenance PostgreSQL CRUD
+- Fuel and expense analytics
+- Network analytics & safety compliance
+- PostgreSQL-backed users, RBAC roles/permissions, sessions, and audit logs

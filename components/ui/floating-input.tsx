@@ -1,0 +1,299 @@
+"use client";
+
+import {
+  forwardRef,
+  useId,
+  useState,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export interface FloatingInputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "placeholder"> {
+  label: string;
+  placeholder?: string;
+  hint?: string;
+  error?: string;
+  leftIcon?: ReactNode;
+  rightSlot?: ReactNode;
+  containerClassName?: string;
+  labelBgClassName?: string;
+}
+
+/**
+ * Reusable sharp, animated floating-label input.
+ * Label sits inside the field and smoothly animates into the top border on focus or when populated.
+ */
+export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
+  function FloatingInput(
+    {
+      label,
+      id,
+      type = "text",
+      value,
+      defaultValue,
+      className,
+      containerClassName,
+      labelBgClassName = "bg-white",
+      leftIcon,
+      rightSlot,
+      hint,
+      error,
+      disabled,
+      onFocus,
+      onBlur,
+      ...props
+    },
+    ref,
+  ) {
+    const generatedId = useId();
+    const inputId = id ?? generatedId;
+    const [focused, setFocused] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+
+    const isPassword = type === "password";
+    const resolvedType = isPassword && showPassword ? "text" : type;
+
+    // Date/time/color inputs always render native browser text, so keep label floated
+    const alwaysFloat =
+      type === "date" ||
+      type === "datetime-local" ||
+      type === "time" ||
+      type === "month" ||
+      type === "color";
+
+    const hasValue =
+      value !== undefined
+        ? String(value).length > 0
+        : defaultValue !== undefined
+          ? String(defaultValue).length > 0
+          : false;
+
+    const floated = focused || hasValue || alwaysFloat;
+
+    return (
+      <div className={cn("w-full", containerClassName)}>
+        <div className="relative">
+          {leftIcon && (
+            <span
+              className={cn(
+                "pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 transition-colors duration-200",
+                focused ? "text-[#0f5448]" : "text-[#7d978f]",
+              )}
+            >
+              {leftIcon}
+            </span>
+          )}
+
+          <input
+            ref={ref}
+            id={inputId}
+            type={resolvedType}
+            value={value}
+            defaultValue={defaultValue}
+            disabled={disabled}
+            placeholder=" "
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              onBlur?.(e);
+            }}
+            className={cn(
+              "peer h-12 w-full rounded-[10px] border-[1.5px] bg-white px-3.5 text-sm font-semibold text-[#102d27] outline-none transition-all duration-200 ease-out",
+              "border-[#d3e2dc] hover:border-[#9ebdb2]",
+              "focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10",
+              "disabled:cursor-not-allowed disabled:bg-[#f4f8f6] disabled:text-[#789088] disabled:opacity-75",
+              error &&
+                "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15",
+              leftIcon && "pl-10",
+              (isPassword || rightSlot) && "pr-11",
+              type === "color" && "cursor-pointer p-1.5",
+              className,
+            )}
+            {...props}
+          />
+
+          <label
+            htmlFor={inputId}
+            className={cn(
+              "pointer-events-none absolute origin-left select-none transition-all duration-200 ease-out",
+              leftIcon && !floated ? "left-10" : "left-3",
+              floated
+                ? cn(
+                    "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
+                    labelBgClassName,
+                    error
+                      ? "text-rose-600"
+                      : focused
+                        ? "text-[#0f5448]"
+                        : "text-[#4a6d64]",
+                  )
+                : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
+              // CSS peer fallback for uncontrolled inputs
+              "peer-focus:left-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-extrabold peer-focus:text-[#0f5448]",
+              "peer-[:not(:placeholder-shown)]:left-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-extrabold",
+              floated || "peer-focus:bg-white peer-[:not(:placeholder-shown)]:bg-white",
+            )}
+          >
+            {label}
+            {props.required && (
+              <span className="ml-0.5 text-[#ef6c3b]" aria-hidden="true">
+                *
+              </span>
+            )}
+          </label>
+
+          {isPassword && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-[#789088] transition hover:bg-[#edf7f4] hover:text-[#0f5448]"
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          )}
+
+          {!isPassword && rightSlot && (
+            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+              {rightSlot}
+            </div>
+          )}
+        </div>
+
+        {(error || hint) && (
+          <p
+            className={cn(
+              "mt-1.5 px-1 text-[11.5px] font-semibold",
+              error ? "text-rose-600" : "text-[#789088]",
+            )}
+          >
+            {error ?? hint}
+          </p>
+        )}
+      </div>
+    );
+  },
+);
+
+export interface FloatingTextareaProps
+  extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "placeholder"> {
+  label: string;
+  hint?: string;
+  error?: string;
+  containerClassName?: string;
+  labelBgClassName?: string;
+}
+
+export const FloatingTextarea = forwardRef<
+  HTMLTextAreaElement,
+  FloatingTextareaProps
+>(function FloatingTextarea(
+  {
+    label,
+    id,
+    value,
+    defaultValue,
+    className,
+    containerClassName,
+    labelBgClassName = "bg-white",
+    hint,
+    error,
+    disabled,
+    onFocus,
+    onBlur,
+    ...props
+  },
+  ref,
+) {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  const [focused, setFocused] = useState(false);
+
+  const hasValue =
+    value !== undefined
+      ? String(value).length > 0
+      : defaultValue !== undefined
+        ? String(defaultValue).length > 0
+        : false;
+
+  const floated = focused || hasValue;
+
+  return (
+    <div className={cn("w-full", containerClassName)}>
+      <div className="relative">
+        <textarea
+          ref={ref}
+          id={inputId}
+          value={value}
+          defaultValue={defaultValue}
+          disabled={disabled}
+          placeholder=" "
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          className={cn(
+            "peer min-h-[96px] w-full resize-y rounded-[10px] border-[1.5px] bg-white px-3.5 py-3 text-sm font-semibold text-[#102d27] outline-none transition-all duration-200 ease-out",
+            "border-[#d3e2dc] hover:border-[#9ebdb2]",
+            "focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10",
+            "disabled:cursor-not-allowed disabled:bg-[#f4f8f6] disabled:text-[#789088] disabled:opacity-75",
+            error &&
+              "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15",
+            className,
+          )}
+          {...props}
+        />
+
+        <label
+          htmlFor={inputId}
+          className={cn(
+            "pointer-events-none absolute left-3 origin-left select-none transition-all duration-200 ease-out",
+            floated
+              ? cn(
+                  "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
+                  labelBgClassName,
+                  error
+                    ? "text-rose-600"
+                    : focused
+                      ? "text-[#0f5448]"
+                      : "text-[#4a6d64]",
+                )
+              : "top-3.5 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
+            "peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:bg-white peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-extrabold peer-focus:text-[#0f5448]",
+            "peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-extrabold",
+          )}
+        >
+          {label}
+          {props.required && (
+            <span className="ml-0.5 text-[#ef6c3b]" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
+      </div>
+
+      {(error || hint) && (
+        <p
+          className={cn(
+            "mt-1.5 px-1 text-[11.5px] font-semibold",
+            error ? "text-rose-600" : "text-[#789088]",
+          )}
+        >
+          {error ?? hint}
+        </p>
+      )}
+    </div>
+  );
+});
