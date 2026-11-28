@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
-import { Building2, Check, Database, Pencil, Plus, RefreshCw, Search, Trash2, Truck, UserRound, WalletCards, Wrench, X } from "lucide-react";
+import { Building2, Check, Database, Pencil, Plus, Printer, RefreshCw, Search, Trash2, Truck, UserRound, WalletCards, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { confirmToast } from "@/lib/confirm-toast";
 import { api, crmApi, type CRMResource } from "@/lib/api-client";
@@ -23,6 +23,8 @@ type Field = {
 type ResourceConfig = {
   title: string; description: string; singular: string; icon: typeof Truck; search: string;
   statusFilter?: { label: string; options: string[] };
+  /** optional printable document for a row (opens in a new tab) */
+  printHref?: (row: RecordRow) => string;
   fields: Field[];
   columns: { key: string; label: string; format?: (row: RecordRow) => React.ReactNode }[];
 };
@@ -79,6 +81,7 @@ const configs: Record<CRMResource, ResourceConfig> = {
   },
   invoices: {
     title: "Accounts & billing", description: "Invoice lifecycle, receivables and payment reconciliation.", singular: "invoice", icon: WalletCards, search: "Search invoice, shipment or client...",
+    printHref: (row) => `/print/invoice/${row.id}`,
     statusFilter: { label: "All statuses", options: ["draft", "sent", "paid", "overdue", "void"] },
     fields: [
       { key: "invoice_number", label: "Invoice number", required: true, example: "e.g. INV-2026-00125" }, { key: "shipment_id", label: "Delivered shipment", type: "shipment", required: true, example: "Select a delivered shipment to bill", wide: true },
@@ -210,7 +213,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
         <tbody className="divide-y divide-[#edf2ef]">
           {rows.map((row, index) => <motion.tr initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * .02, .2) }} key={row.id} className="hover:bg-[#f8fbfa]">
             {config.columns.map((column) => <td key={column.key} className="max-w-[240px] truncate px-4 py-4 text-[13px] font-semibold text-[#46675e] first:pl-5">{column.format ? column.format(row) : String(row[column.key] ?? "—")}</td>)}
-            <td className="px-5 py-4"><div className="flex justify-end gap-1"><button aria-label="Edit" onClick={() => showEdit(row)} className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Pencil size={15} /></button><button aria-label="Delete" onClick={() => remove(row)} className="grid size-8 place-items-center rounded-lg text-[#9aa9a5] hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button></div></td>
+            <td className="px-5 py-4"><div className="flex justify-end gap-1">{config.printHref && <a href={config.printHref(row)} target="_blank" rel="noreferrer" aria-label="Print" title="Print / save as PDF" className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Printer size={15} /></a>}<button aria-label="Edit" onClick={() => showEdit(row)} className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Pencil size={15} /></button><button aria-label="Delete" onClick={() => remove(row)} className="grid size-8 place-items-center rounded-lg text-[#9aa9a5] hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button></div></td>
           </motion.tr>)}
           {!loading && rows.length === 0 && <tr><td colSpan={config.columns.length + 1} className="px-5 py-16 text-center"><Database size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 font-bold text-[#54736b]">No records found</p><p className="mt-1 text-sm text-[#91a49f]">Add the first {config.singular} or adjust your search and filters.</p></td></tr>}
         </tbody>

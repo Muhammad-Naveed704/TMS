@@ -271,6 +271,45 @@ CREATE TABLE IF NOT EXISTS maintenance_work_orders (
   UNIQUE (organization_id, work_order_number)
 );
 
+-- Company details printed on bilty / invoice.
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS address text;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS ntn text;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS strn text;
+
+-- Bilty (consignment note) details.
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS consignee_name text;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS consignee_phone text;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS packages integer CHECK (packages IS NULL OR packages >= 0);
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS payment_mode text NOT NULL DEFAULT 'on_account';
+DO $$ BEGIN
+  ALTER TABLE shipments ADD CONSTRAINT shipments_payment_mode_check CHECK (payment_mode IN ('to_pay', 'paid', 'on_account'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Forgot-password links: only a hash of the token is stored; single use, short expiry.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz,
+  requested_ip text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_reset_tokens_user ON password_reset_tokens (user_id, created_at DESC);
+
+-- Sign-in / reset attempts for rate limiting (works across serverless instances).
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  id bigserial PRIMARY KEY,
+  scope text NOT NULL,
+  key text NOT NULL,
+  ip text,
+  success boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_lookup ON auth_attempts (scope, key, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_auth_attempts_ip ON auth_attempts (scope, ip, created_at DESC);
+
 -- ===== Platform (application owner) layer: manages companies (tenants). Separate from tenant users. =====
 ALTER TABLE organizations ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
 DO $$ BEGIN

@@ -98,6 +98,17 @@ docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse < database/sch
 
 User accounts, roles, module permissions, and audit logs can be managed from **Settings → Team & roles / Security**.
 
+### Email (password reset) and security settings
+Add these to `.env.local` locally and to the Vercel project's environment variables in production:
+
+| Variable | Purpose |
+|---|---|
+| `RESEND_API_KEY` | API key from [resend.com](https://resend.com) used to send password-reset emails. Without it (local dev) the reset link is printed in the server console. **Required in production.** |
+| `MAIL_FROM` | Sender, e.g. `FleetPulse <no-reply@yourdomain.com>` (the domain must be verified in Resend). |
+| `APP_URL` | Public base URL used in emailed links, e.g. `https://app.yourdomain.com`. |
+
+Built-in protections: 5 failed sign-ins per email (20 per IP) in 15 minutes triggers a temporary block; reset links are single-use and expire in 30 minutes; sessions end after 24 hours of inactivity (7 days max); passwords need 10+ characters with upper, lower and a number.
+
 ### Platform (application owner) console
 Open `http://localhost:3000/platform` — separate from company users.
 

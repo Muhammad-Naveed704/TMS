@@ -16,6 +16,10 @@ const createShipmentSchema = z.object({
   pickup_at: z.iso.datetime().optional().nullable(),
   eta: z.iso.datetime().optional().nullable(),
   notes: z.string().trim().max(1000).optional().nullable(),
+  consignee_name: z.string().trim().max(160).optional().nullable(),
+  consignee_phone: z.string().trim().max(40).optional().nullable(),
+  packages: z.coerce.number().int().min(0).max(100000).optional().nullable(),
+  payment_mode: z.enum(["to_pay", "paid", "on_account"]).default("on_account"),
 });
 
 const selectSql = `
@@ -79,9 +83,10 @@ export async function POST(request: Request) {
         `INSERT INTO shipments (
           organization_id, shipment_number, consignment_number, client_id,
           origin_city, origin_address, destination_city, destination_address,
-          cargo_description, cargo_weight_tons, freight_amount, pickup_at, eta, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
-        [orgId, `ORD-${suffix}`, `CN-${suffix}`, input.client_id, input.origin_city, input.origin_address, input.destination_city, input.destination_address, input.cargo_description, input.cargo_weight_tons, input.freight_amount, input.pickup_at, input.eta, input.notes],
+          cargo_description, cargo_weight_tons, freight_amount, pickup_at, eta, notes,
+          consignee_name, consignee_phone, packages, payment_mode
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING *`,
+        [orgId, `ORD-${suffix}`, `CN-${suffix}`, input.client_id, input.origin_city, input.origin_address, input.destination_city, input.destination_address, input.cargo_description, input.cargo_weight_tons, input.freight_amount, input.pickup_at, input.eta, input.notes, input.consignee_name ?? null, input.consignee_phone ?? null, input.packages ?? null, input.payment_mode],
       );
       await client.query("INSERT INTO shipment_events (shipment_id, event_type, title, description, location) VALUES ($1, 'created', 'Booking created', 'Shipment entered in FleetPulse', $2)", [result.rows[0].id, input.origin_city]);
       return result.rows[0];

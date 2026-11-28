@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   // /platform is the application owner console: its own login and layout, no tenant shell.
   const platformRoute = pathname.startsWith("/platform");
-  const publicRoute = pathname === "/login" || platformRoute;
+  const publicRoute = ["/login", "/forgot-password", "/reset-password"].includes(pathname) || platformRoute;
   useEffect(() => {
     if (!loading && !user && !publicRoute) router.replace("/login");
   }, [loading, user, publicRoute, router]);
@@ -46,6 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     );
+  // Print pages (bilty / invoice) need a signed-in user but no sidebar or topbar.
+  if (pathname.startsWith("/print")) return <>{children}</>;
   const routeRule = routePermissions.find((rule) =>
     rule.prefix === "/" ? pathname === "/" : pathname.startsWith(rule.prefix),
   );

@@ -276,6 +276,10 @@ export function BookingDialog({
     cargo_description: "",
     cargo_weight_tons: "",
     freight_amount: "",
+    consignee_name: "",
+    consignee_phone: "",
+    packages: "",
+    payment_mode: "",
   };
   const [form, setForm] = useState(emptyForm);
 
@@ -294,6 +298,10 @@ export function BookingDialog({
         ...form,
         cargo_weight_tons: Number(form.cargo_weight_tons),
         freight_amount: Number(form.freight_amount),
+        consignee_name: form.consignee_name || null,
+        consignee_phone: form.consignee_phone || null,
+        packages: form.packages ? Number(form.packages) : null,
+        payment_mode: form.payment_mode || "on_account",
       });
       toast.success("Freight booking created", {
         description: "Consignment note generated and added to dispatch.",
@@ -400,6 +408,11 @@ export function BookingDialog({
                 setForm({ ...form, freight_amount: e.target.value })
               }
             />
+            <p className="text-[11px] font-black uppercase tracking-[.12em] text-[#ef6c3b] sm:col-span-2">Bilty details (printed on the consignment note)</p>
+            <FloatingInput label="Consignee (receiver) name" placeholder="e.g. Al-Noor Traders, Lahore" value={form.consignee_name} onChange={(e) => setForm({ ...form, consignee_name: e.target.value })} />
+            <FloatingInput label="Consignee phone" placeholder="e.g. +92 42 3577 2000" value={form.consignee_phone} onChange={(e) => setForm({ ...form, consignee_phone: e.target.value })} />
+            <FloatingInput type="number" min="0" label="Packages (nag)" placeholder="e.g. 400" value={form.packages} onChange={(e) => setForm({ ...form, packages: e.target.value })} />
+            <CustomSelect label="Freight payment" placeholder="Select who pays (On account if empty)" value={form.payment_mode} onValueChange={(payment_mode) => setForm({ ...form, payment_mode })} options={[{ value: "to_pay", label: "To pay (receiver pays on delivery)" }, { value: "paid", label: "Paid (sender paid at booking)" }, { value: "on_account", label: "On account (billed by invoice)" }]} />
             <div className="mt-2 flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary">

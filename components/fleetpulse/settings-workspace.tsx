@@ -84,6 +84,10 @@ type OrgSettings = {
   timezone: string;
   currency: string;
   distance_unit: string;
+  address?: string | null;
+  phone?: string | null;
+  ntn?: string | null;
+  strn?: string | null;
   settings: Record<string, unknown>;
 };
 type AuditRow = {
@@ -288,8 +292,9 @@ function UserDialog({
             />
             <FloatingInput
               required={!user}
-              minLength={8}
+              minLength={10}
               type="password"
+              placeholder="Min 10 chars with A-Z, a-z and 0-9, e.g. Fleet-Start-2027"
               label={user ? "New password (optional)" : "Temporary password"}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -767,10 +772,16 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                     ["timezone", "Default timezone"],
                     ["currency", "Base currency"],
                     ["distance_unit", "Distance unit"],
+                    ["phone", "Company phone (printed on bilty)"],
+                    ["ntn", "NTN (printed on invoice)"],
+                    ["strn", "Sales tax reg. no. (STRN / PRA / SRB)"],
+                    ["address", "Company address (printed on bilty & invoice)"],
                   ].map(([key, label]) => (
                     <FloatingInput
                       key={key}
                       label={label}
+                      placeholder={({ phone: "e.g. +92 21 3512 4488", ntn: "e.g. 1234567-8", strn: "e.g. 3277876123456", address: "e.g. Plot 12, Sector 7-A, Korangi Industrial Area, Karachi", business_id: "e.g. PK-TMS-927401", operations_email: "e.g. ops@company.pk" } as Record<string, string>)[key]}
+                      containerClassName={key === "address" ? "sm:col-span-2" : undefined}
                       value={String(org[key as keyof OrgSettings] ?? "")}
                       onChange={(e) =>
                         setOrg({ ...org, [key]: e.target.value })

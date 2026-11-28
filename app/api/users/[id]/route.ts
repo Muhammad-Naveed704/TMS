@@ -2,12 +2,13 @@ import { z } from "zod";
 import { apiError, ok } from "@/lib/server/api";
 import { audit, requirePermission } from "@/lib/server/auth";
 import { db, transaction } from "@/lib/server/db";
+import { strongPassword } from "@/lib/server/password-policy";
 import { AuthError } from "@/lib/server/auth-errors";
 import { assertAssignableRoles, assertCanManageLevel, userLevel } from "@/lib/server/hierarchy";
 
 const patchSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(), email: z.email().optional(), phone: z.string().trim().max(40).optional().nullable(),
-  job_title: z.string().trim().max(100).optional().nullable(), password: z.string().min(8).max(200).optional(),
+  job_title: z.string().trim().max(100).optional().nullable(), password: strongPassword.optional(),
   status: z.enum(["active", "invited", "suspended"]).optional(), force_password_change: z.boolean().optional(),
   role_ids: z.array(z.uuid()).min(1).optional(),
 });

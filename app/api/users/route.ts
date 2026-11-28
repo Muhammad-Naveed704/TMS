@@ -2,11 +2,12 @@ import { z } from "zod";
 import { apiError, created, ok } from "@/lib/server/api";
 import { audit, requirePermission } from "@/lib/server/auth";
 import { db, transaction } from "@/lib/server/db";
+import { strongPassword } from "@/lib/server/password-policy";
 import { assertAssignableRoles, canManageLevel } from "@/lib/server/hierarchy";
 
 const createSchema = z.object({
   name: z.string().trim().min(2).max(120), email: z.email(), phone: z.string().trim().max(40).optional().nullable(),
-  job_title: z.string().trim().max(100).optional().nullable(), password: z.string().min(8).max(200),
+  job_title: z.string().trim().max(100).optional().nullable(), password: strongPassword,
   status: z.enum(["active", "invited", "suspended"]).default("active"), role_ids: z.array(z.uuid()).min(1),
 });
 

@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
-import { DEFAULT_ORGANIZATION_ID } from "./db";
 import { AuthError } from "./auth-errors";
-
-export function organizationId(request: Request) {
-  return request.headers.get("x-organization-id") ?? DEFAULT_ORGANIZATION_ID;
-}
 
 /** A business-rule failure that should reach the client with a readable message. */
 export class HttpError extends Error {
-  constructor(message: string, public status: 400 | 404 | 409 | 422 = 409) {
+  constructor(message: string, public status: 400 | 404 | 409 | 422 | 429 = 409) {
     super(message);
   }
 }
