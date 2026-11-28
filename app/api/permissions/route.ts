@@ -4,8 +4,9 @@ import { db } from "@/lib/server/db";
 
 export async function GET() {
   try {
-    await requirePermission("roles.manage");
+    const actor = await requirePermission("roles.manage");
     const result = await db().query("SELECT * FROM permissions ORDER BY module, sort_order, name");
-    return ok(result.rows);
+    // grantable = the viewer holds this right and may hand it to roles below them.
+    return ok(result.rows.map((p) => ({ ...p, grantable: actor.permissions.includes(p.code) })));
   } catch (error) { return apiError(error); }
 }

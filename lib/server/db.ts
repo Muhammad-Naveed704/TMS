@@ -3,6 +3,8 @@ import { Pool, type PoolClient, types } from "pg";
 
 types.setTypeParser(1700, (value: string) => Number(value));
 types.setTypeParser(20, (value: string) => Number(value));
+// Keep DATE columns as plain "YYYY-MM-DD" strings instead of JS Dates (avoids timezone shifts and ISO timestamps).
+types.setTypeParser(1082, (value: string) => value);
 
 declare global {
   // eslint-disable-next-line no-var

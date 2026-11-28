@@ -23,15 +23,16 @@ INSERT INTO permissions (code, name, description, module, sort_order) VALUES
 ('settings.manage', 'Manage workspace settings', 'Update organization and operational preferences', 'Administration', 130),
 ('users.manage', 'Manage users', 'Create, edit, suspend and delete users', 'Administration', 140),
 ('roles.manage', 'Manage roles & permissions', 'Create roles and assign permissions', 'Administration', 150),
-('audit.view', 'View audit log', 'Review security and administration activity', 'Administration', 160)
+('audit.view', 'View audit log', 'Review security and administration activity', 'Administration', 160),
+('data.import', 'Bulk data import', 'Upload Excel templates to create or update clients, vehicles and drivers in bulk', 'Administration', 170)
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, module = EXCLUDED.module, sort_order = EXCLUDED.sort_order;
 
-INSERT INTO roles (id, organization_id, code, name, description, color, is_system) VALUES
-('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'super_admin', 'Super Admin', 'Complete workspace and security access', '#ef6c3b', true),
-('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'dispatcher', 'Dispatcher', 'Bookings, dispatch, tracking, fleet and drivers', '#0f766e', true),
-('70000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'accountant', 'Accountant', 'Expenses, invoices and financial analytics', '#6366f1', true),
-('70000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'viewer', 'Executive Viewer', 'Read-oriented dashboard and analytics access', '#64748b', true)
-ON CONFLICT (organization_id, code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, color = EXCLUDED.color;
+INSERT INTO roles (id, organization_id, code, name, description, color, is_system, level) VALUES
+('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'super_admin', 'Super Admin', 'Complete workspace and security access', '#ef6c3b', true, 0),
+('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 'dispatcher', 'Dispatcher', 'Bookings, dispatch, tracking, fleet and drivers', '#0f766e', true, 2),
+('70000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 'accountant', 'Accountant', 'Expenses, invoices and financial analytics', '#6366f1', true, 4),
+('70000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 'viewer', 'Executive Viewer', 'Read-oriented dashboard and analytics access', '#64748b', true, 1)
+ON CONFLICT (organization_id, code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, color = EXCLUDED.color, level = EXCLUDED.level;
 
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT '70000000-0000-4000-8000-000000000001', id FROM permissions
@@ -53,6 +54,11 @@ ON CONFLICT (organization_id, (lower(email))) DO UPDATE SET name = EXCLUDED.name
 INSERT INTO user_roles (user_id, role_id) VALUES
 ('80000000-0000-4000-8000-000000000001', '70000000-0000-4000-8000-000000000001')
 ON CONFLICT DO NOTHING;
+
+-- Platform owner (application super user). Change this password after the first login.
+INSERT INTO platform_admins (name, email, password_hash)
+SELECT 'Platform Owner', 'owner@fleetpulse.local', crypt('Owner@12345', gen_salt('bf', 12))
+WHERE NOT EXISTS (SELECT 1 FROM platform_admins);
 
 INSERT INTO clients (id, organization_id, code, name, contact_name, email, phone, credit_limit, outstanding, payment_terms_days) VALUES
 ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'CL-001', 'Lucky Textile Mills Ltd.', 'Ahmed Raza', 'logistics@luckytextile.pk', '+92 21 3512 4488', 8000000, 2180000, 30),

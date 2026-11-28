@@ -1,0 +1,258 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { Check, ChevronRight, Clock3, Layers, MapPin, Package, Pencil, Plus, RefreshCw, Truck, UserRound, X } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/lib/api-client";
+import { confirmToast } from "@/lib/confirm-toast";
+import { Badge, Button } from "@/components/ui/primitives";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
+import { cn } from "@/lib/utils";
+
+type PendingShipment = {
+  id: string; shipment_number: string; consignment_number: string; client_name: string;
+  origin_city: string; destination_city: string; cargo_description: string;
+  cargo_weight_tons: number; freight_amount: number;
+};
+type LoadShipment = PendingShipment & { status: string; progress: number };
+type Load = {
+  id: string; load_number: string; status: "planned" | "in_transit" | "completed" | "cancelled";
+  origin_city: string; destination_city: string; planned_departure_at: string | null; departed_at: string | null;
+  completed_at: string | null; notes: string | null; vehicle_id: string; driver_id: string;
+  registration_number: string; vehicle_make: string; vehicle_model: string; capacity_tons: number;
+  driver_name: string; driver_phone: string; shipments: LoadShipment[]; expense_total: number;
+};
+type VehicleOption = { id: string; registration_number: string; make: string; model: string; vehicle_type: string; capacity_tons: number };
+type DriverOption = { id: string; name: string; employee_code: string };
+type Board = { loads: Load[]; unassigned: PendingShipment[]; vehicles: VehicleOption[]; drivers: DriverOption[]; route_optimization?: boolean };
+
+const money = (value: number) => new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 }).format(Number(value ?? 0));
+const tons = (value: number) => `${Number(value ?? 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })} t`;
+const when = (value: string | null) => value ? new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value)) : null;
+const toLocalInput = (value?: string | null) => { if (!value) return ""; const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+const weightOf = (rows: { cargo_weight_tons: number }[]) => rows.reduce((sum, row) => sum + Number(row.cargo_weight_tons), 0);
+const empty: Board = { loads: [], unassigned: [], vehicles: [], drivers: [] };
+
+export function DispatchBoard() {
+  const [board, setBoard] = useState<Board>(empty);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{ mode: "create"; preselect?: string } | { mode: "edit"; load: Load } | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try { setBoard(await api.get<Board>("/api/loads")); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not load dispatch board"); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
+
+  const planned = board.loads.filter((row) => row.status === "planned");
+  const active = board.loads.filter((row) => row.status === "in_transit");
+  const done = board.loads.filter((row) => row.status === "completed");
+
+  async function act(target: Load, action: "start" | "complete" | "cancel") {
+    if (action === "cancel" && !(await confirmToast(`Cancel ${target.load_number}?`, { description: "Its shipments go back to Unassigned." }))) return;
+    if (action === "complete" && !(await confirmToast(`Complete ${target.load_number}?`, { description: "All shipments still on the truck will be marked delivered." }))) return;
+    setBusyId(target.id);
+    try {
+      await api.patch(`/api/loads/${target.id}`, { action });
+      toast.success(action === "start" ? "Trip started" : action === "complete" ? "Load completed" : "Load cancelled", { description: target.load_number });
+      load();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Action failed"); }
+    finally { setBusyId(null); }
+  }
+
+  const columns = [
+    { key: "unassigned", title: "Unassigned shipments", tone: "bg-amber-500", count: board.unassigned.length },
+    { key: "planned", title: "Planned loads", tone: "bg-cyan-500", count: planned.length },
+    { key: "active", title: "On route", tone: "bg-[#0f5448]", count: active.length },
+    { key: "done", title: "Completed (14 days)", tone: "bg-emerald-500", count: done.length },
+  ] as const;
+
+  return <>
+    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div>
+        <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">Dispatch board</h2>
+        <p className="mt-1 text-sm text-[#789088]">Group shipments into loads, lock a truck and driver, and run the trip.</p>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={load} aria-label="Refresh" className="grid size-11 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#54736b]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
+        <button onClick={() => setDialog({ mode: "create" })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:bg-[#db5729]"><Plus size={17} />Create load</button>
+      </div>
+    </div>
+
+    <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-[#dce8e3] bg-white p-3 shadow-sm">
+      <span className="flex h-10 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-sm font-bold text-[#0f5448]"><Clock3 size={16} />{new Intl.DateTimeFormat("en-PK", { weekday: "short", day: "2-digit", month: "short" }).format(new Date())}</span>
+      <div className="h-6 w-px bg-[#dce8e3]" />
+      <Badge tone="success">{board.drivers.length} drivers available</Badge>
+      <Badge tone="info">{board.vehicles.length} vehicles available</Badge>
+      <Badge tone="warning">{board.unassigned.length} shipments waiting</Badge>
+    </div>
+
+    <div className="scrollbar-thin flex gap-4 overflow-x-auto pb-4">
+      {columns.map((column) => <section key={column.key} className="w-[320px] shrink-0 rounded-2xl bg-[#f1f6f4] p-3">
+        <div className="mb-3 flex items-center gap-2 px-1">
+          <span className={cn("size-2.5 rounded-full", column.tone)} />
+          <h3 className="text-sm font-extrabold text-[#2a4a42]">{column.title}</h3>
+          <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#698078] shadow-sm">{column.count}</span>
+        </div>
+        <div className="space-y-3">
+          {column.key === "unassigned" && board.unassigned.map((shipment) => <article key={shipment.id} className="rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm">
+            <div className="flex items-start justify-between gap-2"><strong className="text-sm text-[#153d34]">{shipment.shipment_number}</strong><span className="text-xs font-black text-[#153d34]">{money(shipment.freight_amount)}</span></div>
+            <p className="mt-1 text-xs text-[#789088]">{shipment.client_name}</p>
+            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#54736b]"><MapPin size={13} className="text-[#ef6c3b]" />{shipment.origin_city} → {shipment.destination_city}</p>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-[#849b94]"><Package size={13} />{shipment.cargo_description} · {tons(shipment.cargo_weight_tons)}</p>
+            <div className="mt-3 flex gap-2 border-t border-[#edf2ef] pt-3">
+              <button onClick={() => setDialog({ mode: "create", preselect: shipment.id })} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#df5d2d]"><Plus size={14} />New load</button>
+              {planned.length > 0 && <AddToLoadMenu shipment={shipment} loads={planned} onDone={load} />}
+            </div>
+          </article>)}
+          {column.key === "planned" && planned.map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
+            <Button size="sm" variant="secondary" onClick={() => setDialog({ mode: "edit", load: row })}><Pencil size={14} />Edit</Button>
+            <Button size="sm" variant="ghost" onClick={() => act(row, "cancel")}>Cancel</Button>
+            <button disabled={busyId === row.id} onClick={() => act(row, "start")} className="ml-auto inline-flex h-9 items-center gap-1 rounded-xl bg-[#0f5448] px-3 text-xs font-black text-white disabled:opacity-50">Start trip<ChevronRight size={14} /></button>
+          </LoadCard>)}
+          {column.key === "active" && active.map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
+            <button disabled={busyId === row.id} onClick={() => act(row, "complete")} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ef6c3b] px-3 text-xs font-black text-white disabled:opacity-50"><Check size={14} />Complete load</button>
+          </LoadCard>)}
+          {column.key === "done" && done.map((row) => <LoadCard key={row.id} load={row} busy={false} />)}
+          {!loading && column.count === 0 && <p className="rounded-2xl border border-dashed border-[#cfdcd7] px-4 py-8 text-center text-xs font-semibold text-[#8ba099]">Nothing here</p>}
+        </div>
+      </section>)}
+    </div>
+
+    {dialog && <LoadDialog key={dialog.mode === "edit" ? dialog.load.id : `new-${dialog.preselect ?? ""}`} state={dialog} board={board} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(); }} />}
+  </>;
+}
+
+function LoadCard({ load, busy, children }: { load: Load; busy: boolean; children?: React.ReactNode }) {
+  const weight = weightOf(load.shipments.filter((s) => s.status !== "cancelled"));
+  const fill = Math.min(100, Math.round((weight / Number(load.capacity_tons)) * 100));
+  const freight = load.shipments.reduce((sum, s) => sum + Number(s.freight_amount), 0);
+  const timeLabel = load.status === "planned" ? when(load.planned_departure_at) && `Departs ${when(load.planned_departure_at)}` : load.status === "in_transit" ? `Left ${when(load.departed_at)}` : `Done ${when(load.completed_at)}`;
+  return <article className={cn("rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm transition", busy && "opacity-60")}>
+    <div className="flex items-start justify-between gap-2">
+      <div className="min-w-0"><strong className="flex items-center gap-1.5 text-sm text-[#153d34]"><Layers size={14} className="text-[#ef6c3b]" />{load.load_number}</strong><p className="mt-1 text-xs font-semibold text-[#54736b]">{load.origin_city} → {load.destination_city}</p></div>
+      <span className="rounded-md bg-[#edf7f4] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5448]">{load.shipments.length} shipment{load.shipments.length === 1 ? "" : "s"}</span>
+    </div>
+    <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+      <p className="flex items-center gap-1.5 font-bold text-[#46675e]"><Truck size={13} />{load.registration_number}</p>
+      <p className="flex items-center gap-1.5 truncate font-bold text-[#46675e]"><UserRound size={13} />{load.driver_name}</p>
+    </div>
+    <div className="mt-3">
+      <div className="flex justify-between text-[10px] font-bold text-[#789088]"><span>{tons(weight)} / {tons(load.capacity_tons)}</span><span>{fill}%</span></div>
+      <div className="mt-1 h-1.5 rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", fill > 90 ? "bg-[#ef6c3b]" : "bg-[#0f5448]")} style={{ width: `${fill}%` }} /></div>
+    </div>
+    <ul className="mt-3 space-y-1">
+      {load.shipments.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 text-[11px]"><span className="truncate text-[#54736b]"><b className="text-[#153d34]">{s.shipment_number}</b> · {s.client_name} → {s.destination_city}</span><span className={cn("shrink-0 rounded px-1 text-[9px] font-black uppercase", s.status === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-500")}>{s.status.replace("_", " ")}</span></li>)}
+    </ul>
+    <div className="mt-3 flex justify-between text-[11px] text-[#789088]"><span>Freight <b className="text-[#153d34]">{money(freight)}</b></span>{Number(load.expense_total) > 0 && <span>Expenses <b className="text-[#df5d2d]">{money(load.expense_total)}</b></span>}</div>
+    {timeLabel && <p className="mt-1 text-[10px] text-[#8ba099]">{timeLabel}</p>}
+    {children && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#edf2ef] pt-3">{children}</div>}
+  </article>;
+}
+
+function AddToLoadMenu({ shipment, loads, onDone }: { shipment: PendingShipment; loads: Load[]; onDone: () => void }) {
+  const [saving, setSaving] = useState(false);
+  async function add(loadId: string) {
+    setSaving(true);
+    try { await api.patch(`/api/loads/${loadId}`, { action: "update", add_shipment_ids: [shipment.id] }); toast.success(`${shipment.shipment_number} added to load`); onDone(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not add to load"); }
+    finally { setSaving(false); }
+  }
+  return <select disabled={saving} value="" onChange={(event) => event.target.value && add(event.target.value)} aria-label="Add to planned load" className="ml-auto max-w-[150px] rounded-lg border border-[#dce8e3] bg-[#f7faf9] px-2 py-1 text-xs font-bold text-[#0f5448] outline-none">
+    <option value="">Add to load…</option>
+    {loads.map((row) => <option key={row.id} value={row.id}>{row.load_number} · {row.registration_number}</option>)}
+  </select>;
+}
+
+/** Mounted fresh (keyed) each time it opens, so initial state comes straight from props. */
+function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create"; preselect?: string } | { mode: "edit"; load: Load }; board: Board; onClose: () => void; onSaved: () => void }) {
+  const editing = state.mode === "edit" ? state.load : null;
+  const [vehicleId, setVehicleId] = useState(editing?.vehicle_id ?? "");
+  const [driverId, setDriverId] = useState(editing?.driver_id ?? "");
+  const [selected, setSelected] = useState<string[]>(() => editing ? editing.shipments.filter((s) => s.status === "assigned").map((s) => s.id) : state.mode === "create" && state.preselect ? [state.preselect] : []);
+  const [departure, setDeparture] = useState(toLocalInput(editing?.planned_departure_at));
+  const [notes, setNotes] = useState(editing?.notes ?? "");
+  const [saving, setSaving] = useState(false);
+
+  // In edit mode the load's own vehicle/driver/shipments are valid choices too.
+  const vehicles = useMemo(() => editing ? [{ id: editing.vehicle_id, registration_number: editing.registration_number, make: editing.vehicle_make, model: editing.vehicle_model, vehicle_type: "", capacity_tons: editing.capacity_tons }, ...board.vehicles] : board.vehicles, [editing, board.vehicles]);
+  const drivers = useMemo(() => editing ? [{ id: editing.driver_id, name: editing.driver_name, employee_code: "current" }, ...board.drivers] : board.drivers, [editing, board.drivers]);
+  const candidates = useMemo(() => [...(editing?.shipments.filter((s) => s.status === "assigned") ?? []), ...board.unassigned], [editing, board.unassigned]);
+  const capacity = Number(vehicles.find((v) => v.id === vehicleId)?.capacity_tons ?? 0);
+  const weight = weightOf(candidates.filter((s) => selected.includes(s.id)));
+  const over = capacity > 0 && weight > capacity;
+  // Settings → Tracking → Automatic route optimization: suggest the smallest truck that carries the load.
+  const suggestion = board.route_optimization !== false && weight > 0
+    ? [...vehicles].filter((v) => Number(v.capacity_tons) >= weight).sort((a, b) => Number(a.capacity_tons) - Number(b.capacity_tons))[0]
+    : undefined;
+
+  function toggle(id: string) { setSelected((old) => old.includes(id) ? old.filter((x) => x !== id) : [...old, id]); }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const planned_departure_at = departure ? new Date(departure).toISOString() : null;
+      if (editing) {
+        const original = editing.shipments.filter((s) => s.status === "assigned").map((s) => s.id);
+        await api.patch(`/api/loads/${editing.id}`, {
+          action: "update", vehicle_id: vehicleId, driver_id: driverId, planned_departure_at, notes: notes || null,
+          add_shipment_ids: selected.filter((id) => !original.includes(id)),
+          remove_shipment_ids: original.filter((id) => !selected.includes(id)),
+        });
+        toast.success("Load updated", { description: editing.load_number });
+      } else {
+        await api.post("/api/loads", { vehicle_id: vehicleId, driver_id: driverId, shipment_ids: selected, planned_departure_at, notes: notes || null });
+        toast.success("Load created", { description: `${selected.length} shipment(s) planned on the truck` });
+      }
+      onSaved();
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save load"); }
+    finally { setSaving(false); }
+  }
+
+  return <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
+      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
+        <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
+          <div>
+            <Dialog.Title className="text-xl font-black tracking-tight">{editing ? `Edit ${editing.load_number}` : "Create load"}</Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm text-emerald-100/80">Pick a truck and driver, then choose the shipments that travel together.</Dialog.Description>
+          </div>
+          <Dialog.Close className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
+        </div>
+        <form onSubmit={submit} className="grid gap-4 p-6 sm:grid-cols-2">
+          <CustomSelect required label="Vehicle" placeholder="Select a truck with enough capacity" value={vehicleId} onValueChange={setVehicleId} options={vehicles.map((v) => ({ value: v.id, label: `${v.registration_number} · ${v.make} ${v.model} · ${tons(v.capacity_tons)}` }))} />
+          <CustomSelect required label="Driver" placeholder="Select an available driver" value={driverId} onValueChange={setDriverId} options={drivers.map((d) => ({ value: d.id, label: `${d.name} · ${d.employee_code}` }))} />
+          <FloatingInput type="datetime-local" label="Planned departure" value={departure} onChange={(event) => setDeparture(event.target.value)} />
+          <div className={cn("flex flex-col justify-center rounded-xl border px-3 py-2", over ? "border-rose-200 bg-rose-50" : "border-[#dce8e3] bg-[#f7faf9]")}>
+            <div className="flex justify-between text-xs font-bold"><span className={over ? "text-rose-700" : "text-[#54736b]"}>Load weight</span><span className={over ? "text-rose-700" : "text-[#153d34]"}>{tons(weight)} / {tons(capacity)}</span></div>
+            <div className="mt-1.5 h-1.5 rounded-full bg-white"><div className={cn("h-full rounded-full", over ? "bg-rose-500" : "bg-[#0f5448]")} style={{ width: `${capacity ? Math.min(100, (weight / capacity) * 100) : 0}%` }} /></div>
+          </div>
+          {suggestion && suggestion.id !== vehicleId && <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 sm:col-span-2"><span>Best fit for {tons(weight)}: <b>{suggestion.registration_number}</b> ({tons(suggestion.capacity_tons)})</span><button type="button" onClick={() => setVehicleId(suggestion.id)} className="rounded-lg bg-[#0f5448] px-2.5 py-1 font-bold text-white">Use this truck</button></div>}
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-2 text-sm font-bold text-[#23463e]">Shipments on this load</legend>
+            {!candidates.length && <p className="rounded-xl border border-dashed border-[#cfdcd7] p-4 text-center text-xs text-[#789088]">No pending shipments. Create a booking on the Shipments page first.</p>}
+            <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+              {candidates.map((s) => <label key={s.id} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition", selected.includes(s.id) ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#dce8e3] hover:bg-[#f7faf9]")}>
+                <input type="checkbox" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} className="size-4 accent-[#0f5448]" />
+                <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#153d34]">{s.shipment_number} · {s.client_name}</span><span className="block truncate text-xs text-[#789088]">{s.origin_city} → {s.destination_city} · {s.cargo_description}</span></span>
+                <span className="shrink-0 text-right text-xs font-bold text-[#46675e]">{tons(s.cargo_weight_tons)}<span className="block text-[10px] font-semibold text-[#8ba099]">{money(s.freight_amount)}</span></span>
+              </label>)}
+            </div>
+          </fieldset>
+          <FloatingTextarea label="Notes for driver / dispatcher" placeholder="e.g. Loading at Gate 3, call client 30 min before arrival" containerClassName="sm:col-span-2" value={notes} onChange={(event) => setNotes(event.target.value)} />
+          <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4 sm:col-span-2">
+            <Dialog.Close asChild><Button type="button" variant="secondary">Cancel</Button></Dialog.Close>
+            <button disabled={saving || !vehicleId || !driverId || (!editing && !selected.length) || over} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{editing ? "Save load" : "Create load"}</button>
+          </div>
+        </form>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}

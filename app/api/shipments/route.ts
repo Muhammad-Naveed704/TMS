@@ -2,6 +2,7 @@ import { z } from "zod";
 import { apiError, created, ok } from "@/lib/server/api";
 import { db, transaction } from "@/lib/server/db";
 import { requirePermission } from "@/lib/server/auth";
+import { readPaging } from "@/lib/server/paging";
 
 const createShipmentSchema = z.object({
   client_id: z.uuid(),
@@ -20,9 +21,11 @@ const createShipmentSchema = z.object({
 const selectSql = `
   SELECT s.*, c.name AS client_name,
     d.name AS driver_name, d.phone AS driver_phone,
-    v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model
+    v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model,
+    l.load_number, l.status AS load_status
   FROM shipments s
   JOIN clients c ON c.id = s.client_id
+  LEFT JOIN loads l ON l.id = s.load_id
   LEFT JOIN drivers d ON d.id = s.driver_id
   LEFT JOIN vehicles v ON v.id = s.vehicle_id
 `;
@@ -43,8 +46,24 @@ export async function GET(request: Request) {
       values.push(status);
       conditions.push(`s.status::text = $${values.length}`);
     }
-    const result = await db().query(`${selectSql} WHERE ${conditions.join(" AND ")} ORDER BY s.created_at DESC LIMIT 250`, values);
-    return ok(result.rows);
+    if (url.searchParams.get("uninvoiced") === "1") conditions.push("s.status = 'delivered' AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.shipment_id = s.id)");
+    const paging = readPaging(url);
+    if (!paging) {
+      const result = await db().query(`${selectSql} WHERE ${conditions.join(" AND ")} ORDER BY s.created_at DESC LIMIT 250`, values);
+      return ok(result.rows);
+    }
+    const [rows, total, stats] = await Promise.all([
+      db().query(`${selectSql} WHERE ${conditions.join(" AND ")} ORDER BY s.created_at DESC LIMIT ${paging.limit} OFFSET ${paging.offset}`, values),
+      db().query(`SELECT COUNT(*)::int AS n FROM shipments s JOIN clients c ON c.id = s.client_id WHERE ${conditions.join(" AND ")}`, values),
+      db().query(
+        `SELECT COUNT(*) FILTER (WHERE status NOT IN ('delivered','cancelled'))::int AS active, COUNT(*) FILTER (WHERE status = 'in_transit')::int AS transit,
+           COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+           COALESCE(SUM(freight_amount) FILTER (WHERE status <> 'cancelled' AND created_at >= date_trunc('month', CURRENT_DATE)), 0) AS month_value
+         FROM shipments WHERE organization_id = $1`,
+        [orgId],
+      ),
+    ]);
+    return ok({ rows: rows.rows, total: total.rows[0].n, page: paging.page, pageSize: paging.pageSize, stats: stats.rows[0] });
   } catch (error) { return apiError(error); }
 }
 

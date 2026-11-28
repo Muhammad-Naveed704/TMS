@@ -19,6 +19,7 @@ import {
   Settings,
   ShieldCheck,
   Truck,
+  Upload,
   Users,
   Wrench,
 } from "lucide-react";
@@ -26,6 +27,8 @@ import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/components/auth/auth-provider";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRouter } from "next/navigation";
+import { useNotifications } from "./use-notifications";
+import { HelpDialog } from "./help-dialog";
 
 const operations = [
   {
@@ -38,7 +41,6 @@ const operations = [
     label: "Shipments",
     href: "/shipments",
     icon: Boxes,
-    count: 24,
     permission: "nav.shipments",
   },
   {
@@ -72,7 +74,6 @@ const management = [
     label: "Maintenance",
     href: "/maintenance",
     icon: Wrench,
-    count: 3,
     permission: "nav.maintenance",
   },
   {
@@ -101,6 +102,12 @@ const intelligence = [
     icon: ShieldCheck,
     permission: "nav.compliance",
   },
+  {
+    label: "Data import",
+    href: "/import",
+    icon: Upload,
+    permission: "data.import",
+  },
 ];
 
 function NavGroup({
@@ -114,6 +121,7 @@ function NavGroup({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(true);
+  const { counts } = useNotifications();
   return (
     <section className="mb-5" aria-labelledby={`nav-${label.toLowerCase()}`}>
       <button
@@ -139,7 +147,8 @@ function NavGroup({
         <div className="min-h-0 space-y-1 overflow-hidden">
           {items
             .filter((item) => permissions.includes(item.permission))
-            .map(({ label: itemLabel, href, icon: Icon, count }) => {
+            .map(({ label: itemLabel, href, icon: Icon }) => {
+              const count = counts[href] ?? 0;
               const active = pathname === href;
               return (
                 <Link
@@ -163,7 +172,7 @@ function NavGroup({
                     <Icon size={18} strokeWidth={active ? 2.3 : 1.9} />
                   </span>
                   <span className="flex-1">{itemLabel}</span>
-                  {count && (
+                  {count > 0 && (
                     <span
                       className={cn(
                         "min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold",
@@ -172,7 +181,7 @@ function NavGroup({
                           : "bg-white/[.08] text-emerald-100/60",
                       )}
                     >
-                      {count}
+                      {count > 999 ? "999+" : count}
                     </span>
                   )}
                 </Link>
@@ -260,10 +269,12 @@ export function Sidebar({
             <Settings size={18} />
             <span>Settings</span>
           </Link>
-          <button className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
-            <LifeBuoy size={18} />
-            <span>Help & support</span>
-          </button>
+          <HelpDialog>
+            <button className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
+              <LifeBuoy size={18} />
+              <span>Help &amp; support</span>
+            </button>
+          </HelpDialog>
         </div>
         <div className="relative mt-3 rounded-2xl border border-white/[.07] bg-white/[.045] p-2">
           {accountOpen && (

@@ -6,7 +6,9 @@ import { api } from "@/lib/api-client";
 export type SessionUser = {
   id: string; organizationId: string; name: string; email: string; phone: string | null;
   jobTitle: string | null; status: string; forcePasswordChange: boolean;
-  roles: { id: string; code: string; name: string; color: string }[]; permissions: string[];
+  roles: { id: string; code: string; name: string; color: string; level: number }[]; permissions: string[];
+  /** 0 = Super Admin, 1 = top management … 4 = staff (5 = no role). Can only manage roles / users with a higher number. */
+  level: number;
 };
 type AuthContextValue = { user: SessionUser | null; loading: boolean; refresh: () => Promise<SessionUser | null>; logout: () => Promise<void>; can: (permission: string) => boolean };
 const AuthContext = createContext<AuthContextValue | null>(null);

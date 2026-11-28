@@ -12,8 +12,10 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export type AuthUser = {
   id: string; organizationId: string; name: string; email: string; phone: string | null;
   jobTitle: string | null; status: string; forcePasswordChange: boolean;
-  roles: { id: string; code: string; name: string; color: string }[];
+  roles: { id: string; code: string; name: string; color: string; level: number }[];
   permissions: string[];
+  /** Highest authority among the user's roles: 0 (Super Admin) … 4 (staff); 5 when the user has no role. */
+  level: number;
 };
 
 export async function createSession(userId: string, request: Request) {
@@ -35,17 +37,19 @@ export async function currentUser(): Promise<AuthUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const result = await db().query(`SELECT u.id, u.organization_id, u.name, u.email, u.phone, u.job_title, u.status, u.force_password_change,
-    COALESCE(jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'code', r.code, 'name', r.name, 'color', r.color)) FILTER (WHERE r.id IS NOT NULL), '[]'::jsonb) AS roles,
+    COALESCE(jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'code', r.code, 'name', r.name, 'color', r.color, 'level', r.level)) FILTER (WHERE r.id IS NOT NULL), '[]'::jsonb) AS roles,
+    COALESCE(MIN(r.level), 5)::int AS level,
     COALESCE(array_agg(DISTINCT p.code) FILTER (WHERE p.code IS NOT NULL), ARRAY[]::text[]) AS permissions
     FROM auth_sessions s JOIN users u ON u.id = s.user_id
+    JOIN organizations o ON o.id = u.organization_id AND o.status = 'active'
     LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id
-    LEFT JOIN role_permissions rp ON rp.role_id = r.id LEFT JOIN permissions p ON p.id = rp.permission_id
+    LEFT JOIN role_permissions rp ON rp.role_id = r.id AND rp.active LEFT JOIN permissions p ON p.id = rp.permission_id
     WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status = 'active'
     GROUP BY u.id`, [hashToken(token)]);
   if (!result.rowCount) return null;
   await db().query("UPDATE auth_sessions SET last_seen_at = now() WHERE token_hash = $1", [hashToken(token)]);
   const row = result.rows[0];
-  return { id: row.id, organizationId: row.organization_id, name: row.name, email: row.email, phone: row.phone, jobTitle: row.job_title, status: row.status, forcePasswordChange: row.force_password_change, roles: row.roles, permissions: row.permissions };
+  return { id: row.id, organizationId: row.organization_id, name: row.name, email: row.email, phone: row.phone, jobTitle: row.job_title, status: row.status, forcePasswordChange: row.force_password_change, roles: row.roles, permissions: row.permissions, level: row.level };
 }
 
 export async function requireUser() {

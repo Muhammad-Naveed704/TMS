@@ -271,6 +271,128 @@ CREATE TABLE IF NOT EXISTS maintenance_work_orders (
   UNIQUE (organization_id, work_order_number)
 );
 
+-- ===== Platform (application owner) layer: manages companies (tenants). Separate from tenant users. =====
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
+DO $$ BEGIN
+  ALTER TABLE organizations ADD CONSTRAINT organizations_status_check CHECK (status IN ('active', 'suspended'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS plan text NOT NULL DEFAULT 'standard';
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS contact_email text;
+ALTER TABLE organizations ADD COLUMN IF NOT EXISTS notes text;
+
+CREATE TABLE IF NOT EXISTS platform_admins (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  email text NOT NULL,
+  password_hash text NOT NULL,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+  last_login_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_platform_admins_email ON platform_admins (lower(email));
+
+CREATE TABLE IF NOT EXISTS platform_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id uuid NOT NULL REFERENCES platform_admins(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS platform_audit_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id uuid REFERENCES platform_admins(id) ON DELETE SET NULL,
+  action text NOT NULL,
+  organization_id uuid REFERENCES organizations(id) ON DELETE SET NULL,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_platform_audit_time ON platform_audit_logs (created_at DESC);
+
+-- Role hierarchy: 0 = Super Admin (application owner, above every client tier),
+-- 1 = top management, 2 = middle management, 3 = lower management, 4 = workers / staff.
+-- A user may only manage roles and users at a lower tier (higher number) than their own.
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS level smallint NOT NULL DEFAULT 4;
+ALTER TABLE roles DROP CONSTRAINT IF EXISTS roles_level_check;
+DO $$ BEGIN
+  ALTER TABLE roles ADD CONSTRAINT roles_level_range CHECK (level BETWEEN 0 AND 4);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- A granted right can be switched off without being taken away. `set_by_level` is the level of whoever last
+-- granted / switched it, so a lower manager can re-enable what they switched off but not what a superior switched off.
+ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
+ALTER TABLE role_permissions ADD COLUMN IF NOT EXISTS set_by_level smallint NOT NULL DEFAULT 0;
+UPDATE roles SET level = CASE code WHEN 'super_admin' THEN 0 WHEN 'viewer' THEN 1 WHEN 'dispatcher' THEN 2 WHEN 'accountant' THEN 4 ELSE level END WHERE is_system;
+
+-- Loads (trips): one vehicle + driver movement that can carry many shipments.
+DO $$ BEGIN
+  CREATE TYPE load_status AS ENUM ('planned', 'in_transit', 'completed', 'cancelled');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS loads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  load_number text NOT NULL,
+  vehicle_id uuid NOT NULL REFERENCES vehicles(id),
+  driver_id uuid NOT NULL REFERENCES drivers(id),
+  origin_city text NOT NULL,
+  destination_city text NOT NULL,
+  status load_status NOT NULL DEFAULT 'planned',
+  planned_departure_at timestamptz,
+  departed_at timestamptz,
+  completed_at timestamptz,
+  notes text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, load_number)
+);
+
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS load_id uuid REFERENCES loads(id) ON DELETE SET NULL;
+ALTER TABLE trip_expenses ADD COLUMN IF NOT EXISTS load_id uuid REFERENCES loads(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS idx_loads_org_status ON loads (organization_id, status);
+CREATE INDEX IF NOT EXISTS idx_shipments_load ON shipments (load_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_load ON trip_expenses (load_id);
+-- A vehicle or driver can be on only one open (planned / in-transit) load at a time.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_loads_open_vehicle ON loads (vehicle_id) WHERE status IN ('planned', 'in_transit');
+CREATE UNIQUE INDEX IF NOT EXISTS idx_loads_open_driver ON loads (driver_id) WHERE status IN ('planned', 'in_transit');
+
+-- Backfill: give every already-dispatched shipment that has no load its own single-shipment load.
+INSERT INTO loads (organization_id, load_number, vehicle_id, driver_id, origin_city, destination_city, status, planned_departure_at, departed_at)
+SELECT s.organization_id, 'LD-' || s.shipment_number, s.vehicle_id, s.driver_id, s.origin_city, s.destination_city,
+  CASE WHEN s.status = 'assigned' THEN 'planned' ELSE 'in_transit' END::load_status,
+  s.pickup_at, CASE WHEN s.status = 'assigned' THEN NULL ELSE COALESCE(s.pickup_at, s.updated_at) END
+FROM shipments s
+WHERE s.load_id IS NULL AND s.vehicle_id IS NOT NULL AND s.driver_id IS NOT NULL
+  AND s.status IN ('assigned', 'in_transit', 'delayed')
+ON CONFLICT DO NOTHING;
+UPDATE shipments s SET load_id = l.id
+FROM loads l
+WHERE s.load_id IS NULL AND l.organization_id = s.organization_id AND l.load_number = 'LD-' || s.shipment_number;
+
+-- Safety & compliance incidents (accidents, breakdowns, violations, cargo damage...).
+CREATE TABLE IF NOT EXISTS compliance_incidents (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  incident_number text NOT NULL,
+  incident_type text NOT NULL CHECK (incident_type IN ('accident', 'breakdown', 'traffic_violation', 'cargo_damage', 'theft', 'other')),
+  severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'investigating', 'resolved')),
+  vehicle_id uuid REFERENCES vehicles(id) ON DELETE SET NULL,
+  driver_id uuid REFERENCES drivers(id) ON DELETE SET NULL,
+  shipment_id uuid REFERENCES shipments(id) ON DELETE SET NULL,
+  location text,
+  description text NOT NULL,
+  cost numeric(14,2) NOT NULL DEFAULT 0 CHECK (cost >= 0),
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, incident_number)
+);
+CREATE INDEX IF NOT EXISTS idx_incidents_org_time ON compliance_incidents (organization_id, occurred_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_shipments_org_created ON shipments (organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_shipments_org_status ON shipments (organization_id, status);
 CREATE INDEX IF NOT EXISTS idx_shipments_eta ON shipments (eta) WHERE status NOT IN ('delivered', 'cancelled');
 CREATE INDEX IF NOT EXISTS idx_vehicles_org_status ON vehicles (organization_id, status);
@@ -290,7 +412,7 @@ $$;
 DO $$
 DECLARE table_name text;
 BEGIN
-  FOREACH table_name IN ARRAY ARRAY['organizations','users','roles','clients','drivers','vehicles','shipments','invoices','maintenance_work_orders']
+  FOREACH table_name IN ARRAY ARRAY['organizations','users','roles','clients','drivers','vehicles','shipments','loads','invoices','maintenance_work_orders','compliance_incidents']
   LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS trg_%I_updated_at ON %I', table_name, table_name);
     EXECUTE format('CREATE TRIGGER trg_%I_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at()', table_name, table_name);

@@ -42,7 +42,7 @@ export function CustomSelect({
   value,
   onValueChange,
   options,
-  placeholder = "Select an option",
+  placeholder,
   required,
   disabled,
   error,
@@ -63,7 +63,9 @@ export function CustomSelect({
       ? value !== "" || Boolean(selectedOption && hasEmptyOption)
       : Boolean(selectedOption);
 
-  const floated = open || hasSelectedValue;
+  // Label always sits on the border so the light-grey "Select …" hint stays visible until a choice is made.
+  const hintText = placeholder ?? (label ? `Select ${label.replace(/\s*\(.*\)$/, "").toLowerCase()}` : "Select an option");
+  const floated = open || hasSelectedValue || Boolean(label);
 
   return (
     <div className={cn("w-full", containerClassName)}>
@@ -120,11 +122,11 @@ export function CustomSelect({
                   !selectedOption && variant === "floating" && !floated
                     ? "text-transparent"
                     : !selectedOption
-                      ? "text-[#8ba099]"
+                      ? "font-medium text-[#a9bbb5]"
                       : "text-[#102d27]",
                 )}
               >
-                <Select.Value placeholder={placeholder} />
+                <Select.Value placeholder={hintText} />
               </span>
             </span>
 

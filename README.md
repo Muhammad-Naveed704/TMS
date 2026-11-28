@@ -80,6 +80,15 @@ Get-Content database/backup.sql | docker exec -i fleetpulse-postgres psql -U pos
 docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse < database/backup.sql
 ```
 
+Then bring the restored database up to the latest schema (safe to run any number of times; adds newer tables such as `loads`):
+```bash
+# PowerShell
+Get-Content database/schema.sql | docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse
+
+# macOS / Linux / Git Bash
+docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse < database/schema.sql
+```
+
 ---
 
 ## Default Login Credentials
@@ -88,6 +97,14 @@ docker exec -i fleetpulse-postgres psql -U postgres -d fleetpulse < database/bac
 - **Password:** `Admin@123`
 
 User accounts, roles, module permissions, and audit logs can be managed from **Settings → Team & roles / Security**.
+
+### Platform (application owner) console
+Open `http://localhost:3000/platform` — separate from company users.
+
+- **Email:** `owner@fleetpulse.local`
+- **Password:** `Owner@12345` (change it under *My account* after the first sign-in)
+
+From here you create companies (each gets its own starter roles and a Level 0 Super Admin with a one-time password), suspend / reactivate companies, reset company admin passwords, manage the platform team and review the platform activity log.
 
 ---
 

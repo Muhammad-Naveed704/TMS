@@ -1,0 +1,52 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export const PAGE_SIZES = [10, 25, 50, 100] as const;
+
+/** Server-side paginated API payload: `{ data: { rows, total, page, pageSize } }`. */
+export type Paged<T> = { rows: T[]; total: number; page: number; pageSize: number };
+
+/** Footer for any listing grid: "Showing x–y of z", rows-per-page selector, page buttons. */
+export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChange, className }: {
+  page: number; pageSize: number; total: number;
+  onPageChange: (page: number) => void; onPageSizeChange?: (size: number) => void; className?: string;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(page, pages);
+  const from = total ? (current - 1) * pageSize + 1 : 0;
+  const to = Math.min(current * pageSize, total);
+  const windowStart = Math.max(1, Math.min(current - 2, pages - 4));
+  const numbers = Array.from({ length: Math.min(5, pages) }, (_, i) => windowStart + i);
+  const btn = "grid size-8 place-items-center rounded-lg border border-[#dce8e3] text-xs font-bold text-[#45665d] transition hover:bg-[#f2f7f5] disabled:pointer-events-none disabled:opacity-40";
+  return (
+    <div className={cn("flex flex-col gap-3 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088] sm:flex-row sm:items-center sm:justify-between", className)}>
+      <div className="flex items-center gap-3">
+        <span>Showing <b className="text-[#153d34]">{from.toLocaleString()}–{to.toLocaleString()}</b> of <b className="text-[#153d34]">{total.toLocaleString()}</b></span>
+        {onPageSizeChange && (
+          <label className="flex items-center gap-1.5">
+            Rows
+            <select value={pageSize} onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }} className="h-8 rounded-lg border border-[#dce8e3] bg-white px-2 font-bold text-[#153d34] outline-none">
+              {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="flex items-center gap-1">
+        <button aria-label="First page" className={btn} disabled={current <= 1} onClick={() => onPageChange(1)}><ChevronsLeft size={14} /></button>
+        <button aria-label="Previous page" className={btn} disabled={current <= 1} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} /></button>
+        {numbers.map((n) => (
+          <button key={n} onClick={() => onPageChange(n)} className={cn(btn, "w-auto min-w-8 px-2", n === current && "border-[#0f5448] bg-[#0f5448] text-white hover:bg-[#0f5448]")}>{n}</button>
+        ))}
+        <button aria-label="Next page" className={btn} disabled={current >= pages} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} /></button>
+        <button aria-label="Last page" className={btn} disabled={current >= pages} onClick={() => onPageChange(pages)}><ChevronsRight size={14} /></button>
+      </div>
+    </div>
+  );
+}
+
+/** Client-side slice helper for lists that are already fully loaded. */
+export function paginate<T>(rows: T[], page: number, pageSize: number) {
+  return rows.slice((page - 1) * pageSize, page * pageSize);
+}
