@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, ChevronRight, Clock3, Layers, MapPin, Package, Pencil, Plus, RefreshCw, Truck, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Clock3, Layers, MapPin, Package, Pencil, Plus, RefreshCw, Search, Truck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { confirmToast } from "@/lib/confirm-toast";
@@ -39,19 +39,31 @@ export function DispatchBoard() {
   const [board, setBoard] = useState<Board>(empty);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [dialog, setDialog] = useState<{ mode: "create"; preselect?: string } | { mode: "edit"; load: Load } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    try { setBoard(await api.get<Board>("/api/loads")); }
+    try { setBoard(await api.get<Board>("/api/loads")); setLoadedAt(Date.now()); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not load dispatch board"); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
 
-  const planned = board.loads.filter((row) => row.status === "planned");
-  const active = board.loads.filter((row) => row.status === "in_transit");
-  const done = board.loads.filter((row) => row.status === "completed");
+  const [search, setSearch] = useState("");
+  const [doneDays, setDoneDays] = useState(3);
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const PAGE = 15;
+  const q = search.trim().toLowerCase();
+  const matchesLoad = (row: Load) => !q || [row.load_number, row.registration_number, row.driver_name, row.origin_city, row.destination_city, ...row.shipments.flatMap((s) => [s.shipment_number, s.client_name, s.destination_city])].some((v) => v?.toLowerCase().includes(q));
+  const matchesShipment = (s: PendingShipment) => !q || [s.shipment_number, s.client_name, s.origin_city, s.destination_city, s.cargo_description].some((v) => v?.toLowerCase().includes(q));
+  const doneSince = loadedAt - doneDays * 86_400_000;
+  const planned = board.loads.filter((row) => row.status === "planned" && matchesLoad(row));
+  const active = board.loads.filter((row) => row.status === "in_transit" && matchesLoad(row));
+  const done = board.loads.filter((row) => row.status === "completed" && matchesLoad(row) && (!row.completed_at || new Date(row.completed_at).getTime() >= doneSince));
+  const unassigned = board.unassigned.filter(matchesShipment);
+  const shown = (key: string) => limits[key] ?? PAGE;
+  const more = (key: string) => setLimits((old) => ({ ...old, [key]: (old[key] ?? PAGE) + PAGE }));
 
   async function act(target: Load, action: "start" | "complete" | "cancel") {
     if (action === "cancel" && !(await confirmToast(`Cancel ${target.load_number}?`, { description: "Its shipments go back to Unassigned." }))) return;
@@ -66,10 +78,10 @@ export function DispatchBoard() {
   }
 
   const columns = [
-    { key: "unassigned", title: "Unassigned shipments", tone: "bg-amber-500", count: board.unassigned.length },
+    { key: "unassigned", title: "Unassigned shipments", tone: "bg-amber-500", count: unassigned.length },
     { key: "planned", title: "Planned loads", tone: "bg-cyan-500", count: planned.length },
     { key: "active", title: "On route", tone: "bg-[#0f5448]", count: active.length },
-    { key: "done", title: "Completed (14 days)", tone: "bg-emerald-500", count: done.length },
+    { key: "done", title: "Completed", tone: "bg-emerald-500", count: done.length },
   ] as const;
 
   return <>
@@ -90,17 +102,21 @@ export function DispatchBoard() {
       <Badge tone="success">{board.drivers.length} drivers available</Badge>
       <Badge tone="info">{board.vehicles.length} vehicles available</Badge>
       <Badge tone="warning">{board.unassigned.length} shipments waiting</Badge>
+      <label className="relative ml-auto w-full sm:w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={search} onChange={(e) => { setSearch(e.target.value); setLimits({}); }} placeholder="Search load, truck, driver, city, client…" className="h-10 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] pl-9 pr-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595]" /></label>
+      <select value={doneDays} onChange={(e) => { setDoneDays(Number(e.target.value)); setLimits((old) => ({ ...old, done: PAGE })); }} aria-label="Completed period" className="h-10 rounded-xl border border-[#dce8e3] bg-white px-2 text-sm font-bold text-[#45665d] outline-none">
+        <option value={1}>Completed: today</option><option value={3}>Completed: last 3 days</option><option value={7}>Completed: last 7 days</option><option value={14}>Completed: last 14 days</option>
+      </select>
     </div>
 
-    <div className="scrollbar-thin flex gap-4 overflow-x-auto pb-4">
-      {columns.map((column) => <section key={column.key} className="w-[320px] shrink-0 rounded-2xl bg-[#f1f6f4] p-3">
-        <div className="mb-3 flex items-center gap-2 px-1">
+    <div className="scrollbar-thin flex gap-4 overflow-x-auto pb-2 xl:grid xl:grid-cols-4 xl:overflow-visible">
+      {columns.map((column) => <section key={column.key} className="flex h-[calc(100vh-290px)] min-h-[440px] w-[310px] shrink-0 flex-col rounded-2xl bg-[#f1f6f4] p-3 xl:w-auto">
+        <div className="mb-3 flex shrink-0 items-center gap-2 px-1">
           <span className={cn("size-2.5 rounded-full", column.tone)} />
           <h3 className="text-sm font-extrabold text-[#2a4a42]">{column.title}</h3>
           <span className="ml-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#698078] shadow-sm">{column.count}</span>
         </div>
-        <div className="space-y-3">
-          {column.key === "unassigned" && board.unassigned.map((shipment) => <article key={shipment.id} className="rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm">
+        <div className="scrollbar-thin -mr-1 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          {column.key === "unassigned" && unassigned.slice(0, shown("unassigned")).map((shipment) => <article key={shipment.id} className="rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm">
             <div className="flex items-start justify-between gap-2"><strong className="text-sm text-[#153d34]">{shipment.shipment_number}</strong><span className="text-xs font-black text-[#153d34]">{money(shipment.freight_amount)}</span></div>
             <p className="mt-1 text-xs text-[#789088]">{shipment.client_name}</p>
             <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#54736b]"><MapPin size={13} className="text-[#ef6c3b]" />{shipment.origin_city} → {shipment.destination_city}</p>
@@ -110,16 +126,17 @@ export function DispatchBoard() {
               {planned.length > 0 && <AddToLoadMenu shipment={shipment} loads={planned} onDone={load} />}
             </div>
           </article>)}
-          {column.key === "planned" && planned.map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
+          {column.key === "planned" && planned.slice(0, shown("planned")).map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
             <Button size="sm" variant="secondary" onClick={() => setDialog({ mode: "edit", load: row })}><Pencil size={14} />Edit</Button>
             <Button size="sm" variant="ghost" onClick={() => act(row, "cancel")}>Cancel</Button>
             <button disabled={busyId === row.id} onClick={() => act(row, "start")} className="ml-auto inline-flex h-9 items-center gap-1 rounded-xl bg-[#0f5448] px-3 text-xs font-black text-white disabled:opacity-50">Start trip<ChevronRight size={14} /></button>
           </LoadCard>)}
-          {column.key === "active" && active.map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
+          {column.key === "active" && active.slice(0, shown("active")).map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
             <button disabled={busyId === row.id} onClick={() => act(row, "complete")} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ef6c3b] px-3 text-xs font-black text-white disabled:opacity-50"><Check size={14} />Complete load</button>
           </LoadCard>)}
-          {column.key === "done" && done.map((row) => <LoadCard key={row.id} load={row} busy={false} />)}
-          {!loading && column.count === 0 && <p className="rounded-2xl border border-dashed border-[#cfdcd7] px-4 py-8 text-center text-xs font-semibold text-[#8ba099]">Nothing here</p>}
+          {column.key === "done" && done.slice(0, shown("done")).map((row) => <LoadCard key={row.id} load={row} busy={false} compact />)}
+          {column.count > shown(column.key) && <button onClick={() => more(column.key)} className="w-full rounded-xl border border-dashed border-[#b8cec7] bg-white/60 py-2.5 text-xs font-bold text-[#0f5448] hover:bg-white">Show {Math.min(PAGE, column.count - shown(column.key))} more of {column.count - shown(column.key)}</button>}
+          {!loading && column.count === 0 && <p className="rounded-2xl border border-dashed border-[#cfdcd7] px-4 py-8 text-center text-xs font-semibold text-[#8ba099]">{q ? "No matches" : "Nothing here"}</p>}
         </div>
       </section>)}
     </div>
@@ -128,12 +145,18 @@ export function DispatchBoard() {
   </>;
 }
 
-function LoadCard({ load, busy, children }: { load: Load; busy: boolean; children?: React.ReactNode }) {
+function LoadCard({ load, busy, children, compact = false }: { load: Load; busy: boolean; children?: React.ReactNode; compact?: boolean }) {
+  const [open, setOpen] = useState(!compact);
   const weight = weightOf(load.shipments.filter((s) => s.status !== "cancelled"));
   const fill = Math.min(100, Math.round((weight / Number(load.capacity_tons)) * 100));
   const freight = load.shipments.reduce((sum, s) => sum + Number(s.freight_amount), 0);
   const timeLabel = load.status === "planned" ? when(load.planned_departure_at) && `Departs ${when(load.planned_departure_at)}` : load.status === "in_transit" ? `Left ${when(load.departed_at)}` : `Done ${when(load.completed_at)}`;
+  if (!open) return <button onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-xl border border-[#dce8e3] bg-white px-3 py-2.5 text-left shadow-sm transition hover:border-[#9ebdb2]">
+    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-xs font-black text-[#153d34]"><Layers size={12} className="text-[#ef6c3b]" />{load.load_number}<span className="font-semibold text-[#789088]">· {load.registration_number}</span></span><span className="mt-0.5 block truncate text-[11px] text-[#54736b]">{load.origin_city} → {load.destination_city} · {load.shipments.length} shp · {money(freight)}</span></span>
+    <span className="shrink-0 text-right text-[10px] text-[#8ba099]">{when(load.completed_at)}<ChevronDown size={13} className="ml-auto mt-0.5" /></span>
+  </button>;
   return <article className={cn("rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm transition", busy && "opacity-60")}>
+    {compact && <button onClick={() => setOpen(false)} className="float-right -mr-1 -mt-1 grid size-6 place-items-center rounded-md text-[#8ba099] hover:bg-[#f2f7f5]" aria-label="Collapse"><ChevronDown size={14} className="rotate-180" /></button>}
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0"><strong className="flex items-center gap-1.5 text-sm text-[#153d34]"><Layers size={14} className="text-[#ef6c3b]" />{load.load_number}</strong><p className="mt-1 text-xs font-semibold text-[#54736b]">{load.origin_city} → {load.destination_city}</p></div>
       <span className="rounded-md bg-[#edf7f4] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5448]">{load.shipments.length} shipment{load.shipments.length === 1 ? "" : "s"}</span>
