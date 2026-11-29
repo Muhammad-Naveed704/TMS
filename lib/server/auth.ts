@@ -45,7 +45,7 @@ export async function currentUser(): Promise<AuthUser | null> {
   const result = await db().query(`SELECT u.id, u.organization_id, u.name, u.email, u.phone, u.job_title, u.status, u.force_password_change,
     COALESCE(jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'code', r.code, 'name', r.name, 'color', r.color, 'level', r.level)) FILTER (WHERE r.id IS NOT NULL), '[]'::jsonb) AS roles,
     COALESCE(MIN(r.level), 5)::int AS level,
-    COALESCE(array_agg(DISTINCT p.code) FILTER (WHERE p.code IS NOT NULL), ARRAY[]::text[]) AS permissions
+    COALESCE(array_agg(DISTINCT p.code) FILTER (WHERE p.code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM user_permission_overrides upo WHERE upo.user_id = u.id AND upo.permission_id = p.id)), ARRAY[]::text[]) AS permissions
     FROM auth_sessions s JOIN users u ON u.id = s.user_id
     JOIN organizations o ON o.id = u.organization_id AND o.status = 'active'
     LEFT JOIN user_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id

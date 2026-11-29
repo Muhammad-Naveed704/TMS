@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleUserRound,
   KeyRound,
+  LayoutGrid,
   Lock,
   LockKeyhole,
   Navigation,
@@ -33,6 +34,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { ProfilesPanel } from "./profiles-panel";
+import { UserTabsDialog } from "./user-tabs-dialog";
 
 type TabKey = "general" | "notifications" | "tracking" | "team" | "profiles" | "security";
 type Role = {
@@ -554,6 +556,8 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
   const [org, setOrg] = useState<OrgSettings | null>(null);
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [userPage, setUserPage] = useState(1);
+  const [tabsUserId, setTabsUserId] = useState<string | null>(null);
+  const closeTabs = useCallback(() => setTabsUserId(null), []);
   const [auditPage, setAuditPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [userDialog, setUserDialog] = useState(false);
@@ -966,6 +970,16 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                             <td className="px-5 py-4">
                               <div className="flex justify-end gap-1">
                                 <button
+                                  onClick={() => setTabsUserId(u.id)}
+                                  disabled={!u.manageable && !u.is_self}
+                                  aria-label={`Tabs for ${u.name}`}
+                                  title={u.is_self ? "Switch your tabs on or off" : u.manageable ? `Switch tabs on or off for ${u.name}` : `Only someone above L${u.level} can change this user's tabs`}
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#0f5448] hover:bg-emerald-50 disabled:pointer-events-none disabled:opacity-30"
+                                >
+                                  <LayoutGrid size={14} />
+                                  Tabs
+                                </button>
+                                <button
                                   onClick={() => {
                                     setEditingUser(u);
                                     setUserDialog(true);
@@ -1077,7 +1091,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                         </div>
                       </div>
                       {selectedRole && !selectedRole.manageable && (
-                        <p className="mb-4 flex items-start gap-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Lock size={14} className="mt-0.5 shrink-0" />Read only. This is a {levelLabel(selectedRole.level)} role and you are {levelLabel(sessionUser?.level ?? 5)}. Only a higher level can change its rights.</p>
+                        <p className="mb-4 flex items-start gap-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Lock size={14} className="mt-0.5 shrink-0" />Read only. This is a {levelLabel(selectedRole.level)} role and you are {levelLabel(sessionUser?.level ?? 5)}. Only a higher level can change its rights.{sessionUser?.roles.some((r) => r.id === selectedRole.id) && <> To switch tabs on or off for yourself, use the <b>Tabs</b> button next to your name in the Users list above.</>}</p>
                       )}
                       {selectedRole?.manageable && (
                         <p className="mb-4 text-xs text-[#789088]">You can switch any right given to this role on or off. New rights can only be added if you hold them yourself, and rights switched off by a higher level stay locked.</p>
@@ -1230,6 +1244,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
           )}
         </main>
       </div>
+      {tabsUserId && <UserTabsDialog userId={tabsUserId} onClose={closeTabs} />}
       <UserDialog
         open={userDialog}
         onOpenChange={setUserDialog}
