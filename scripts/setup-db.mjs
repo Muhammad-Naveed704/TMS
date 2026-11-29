@@ -9,9 +9,18 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
+const rawUrl = process.env.DATABASE_URL;
+const needsSsl =
+  rawUrl.includes("sslmode=require") ||
+  rawUrl.includes("supabase.co") ||
+  rawUrl.includes("supabase.com");
+const normalizedUrl = needsSsl
+  ? rawUrl.replace(/([?&])sslmode=[^&]+(&|$)/i, (_, sep, end) => (sep === "?" && end ? "?" : end ? sep : "")).replace(/\?$/, "")
+  : rawUrl;
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined,
+  connectionString: normalizedUrl,
+  ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
 });
 
 try {
