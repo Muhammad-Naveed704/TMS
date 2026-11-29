@@ -29,5 +29,6 @@ export function apiError(error: unknown) {
   if (pgError.code === "23503") return NextResponse.json({ error: "A related record does not exist or is still in use" }, { status: 409 });
   if (pgError.code === "22P02") return NextResponse.json({ error: "Invalid identifier or value" }, { status: 400 });
   if (pgError.message?.includes("DATABASE_URL")) return NextResponse.json({ error: pgError.message }, { status: 503 });
-  return NextResponse.json({ error: "Unexpected server error" }, { status: 500 });
+  // In development include the real cause so problems are quick to diagnose; never in production.
+  return NextResponse.json({ error: "Unexpected server error", ...(process.env.NODE_ENV !== "production" ? { debug: pgError.message } : {}) }, { status: 500 });
 }
