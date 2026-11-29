@@ -70,20 +70,45 @@ export function isCRMResource(value: string): value is CRMResource {
   return value in resourceDefinitions;
 }
 
-export async function listResource(resource: CRMResource, organizationId: string, search?: string, status?: string) {
+/** Joins that turn foreign keys into readable labels in listings. */
+const listSelect: Record<CRMResource, { from: string; extraSearch: string[] }> = {
+  clients: { from: "clients t", extraSearch: [] },
+  drivers: { from: "drivers t", extraSearch: [] },
+  vehicles: { from: "vehicles t", extraSearch: [] },
+  invoices: { from: "invoices t LEFT JOIN shipments s ON s.id = t.shipment_id LEFT JOIN clients c ON c.id = t.client_id", extraSearch: ["s.shipment_number", "c.name"] },
+  maintenance: { from: "maintenance_work_orders t LEFT JOIN vehicles v ON v.id = t.vehicle_id", extraSearch: ["v.registration_number"] },
+};
+const listColumns: Record<CRMResource, string> = {
+  clients: "t.*", drivers: "t.*", vehicles: "t.*",
+  invoices: "t.*, s.shipment_number, c.name AS client_name",
+  maintenance: "t.*, v.registration_number",
+};
+
+export async function listResource(resource: CRMResource, organizationId: string, search?: string, status?: string, paging?: { limit: number; offset: number } | null) {
   const definition = resourceDefinitions[resource];
   const params: unknown[] = [organizationId];
-  const conditions = ["organization_id = $1"];
+  const conditions = ["t.organization_id = $1"];
   if (search) {
     params.push(`%${search}%`);
-    conditions.push(`(${definition.search.map((column) => `${column} ILIKE $${params.length}`).join(" OR ")})`);
+    const columns = [...definition.search.map((column) => `t.${column}::text`), ...listSelect[resource].extraSearch];
+    conditions.push(`(${columns.map((column) => `${column} ILIKE $${params.length}`).join(" OR ")})`);
   }
   if (status && ["drivers", "vehicles", "invoices", "maintenance"].includes(resource)) {
     params.push(status);
-    conditions.push(`status::text = $${params.length}`);
+    conditions.push(`t.status::text = $${params.length}`);
   }
-  const result = await db().query(`SELECT * FROM ${definition.table} WHERE ${conditions.join(" AND ")} ORDER BY created_at DESC LIMIT 250`, params);
-  return result.rows;
+  if (status && resource === "clients") conditions.push(status === "inactive" ? "t.active = false" : "t.active = true");
+  const order = resource === "maintenance" ? "t.scheduled_on DESC" : resource === "invoices" ? "t.issued_on DESC, t.invoice_number DESC" : "t.created_at DESC";
+  const where = conditions.join(" AND ");
+  if (!paging) {
+    const result = await db().query(`SELECT ${listColumns[resource]} FROM ${listSelect[resource].from} WHERE ${where} ORDER BY ${order} LIMIT 250`, params);
+    return result.rows;
+  }
+  const [rows, total] = await Promise.all([
+    db().query(`SELECT ${listColumns[resource]} FROM ${listSelect[resource].from} WHERE ${where} ORDER BY ${order} LIMIT ${paging.limit} OFFSET ${paging.offset}`, params),
+    db().query(`SELECT COUNT(*)::int AS n FROM ${listSelect[resource].from} WHERE ${where}`, params),
+  ]);
+  return { rows: rows.rows, total: total.rows[0].n };
 }
 
 export async function createResource(resource: CRMResource, organizationId: string, input: unknown) {
@@ -112,4 +137,9 @@ export async function deleteResource(resource: CRMResource, organizationId: stri
   const definition = resourceDefinitions[resource];
   const result = await db().query(`DELETE FROM ${definition.table} WHERE id = $1 AND organization_id = $2 RETURNING id`, [id, organizationId]);
   return result.rowCount === 1;
+}
+
+/** The create-validation schema for a resource (used by bulk import). */
+export function createSchemaFor(resource: CRMResource) {
+  return resourceDefinitions[resource].create;
 }

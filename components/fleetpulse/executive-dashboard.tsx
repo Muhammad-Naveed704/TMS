@@ -10,7 +10,6 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  CircleAlert,
   Clock3,
   Database,
   Download,
@@ -24,7 +23,6 @@ import {
   Send,
   Sparkles,
   Truck,
-  Users,
   X,
 } from "lucide-react";
 import {
@@ -38,17 +36,23 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
-import { api, ApiClientError, crmApi } from "@/lib/api-client";
-import { monthlyPerformance, shipments as fallbackShipments } from "@/lib/data";
-import { Badge, Button, Card } from "@/components/ui/primitives";
+import { api, crmApi } from "@/lib/api-client";
+import { Badge, Button } from "@/components/ui/primitives";
+import { Pagination } from "@/components/ui/pagination";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
 
+type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number };
 type DashboardData = {
+  period: { from: string; to: string; compareFrom: string; compareTo: string; compare: CompareMode };
+  current: Kpis;
+  previous: Kpis;
+  change: { revenue: number; shipments: number; on_time_rate: number; expenses: number; profit: number; margin: number };
   shipments: {
     active_shipments: number;
     in_transit: number;
+    pending: number;
     delivered_today: number;
     exceptions: number;
     on_time_rate: number;
@@ -60,7 +64,7 @@ type DashboardData = {
     maintenance: number;
     utilization: number;
   };
-  finance: { revenue: number; expenses: number; receivables: number };
+  finance: { revenue: number; expenses: number; receivables: number; overdue: number };
   drivers: {
     total: number;
     available: number;
@@ -69,8 +73,13 @@ type DashboardData = {
   };
   trend: { date?: string; day: string; revenue: number; loads: number }[];
   recentShipments: LiveShipment[];
+  recentTotal: number;
   alerts: { type: string; title: string; due: string }[];
+  options: { hubs: string[]; corridors: string[]; vehicle_types: string[]; clients: { id: string; name: string }[]; drivers: { id: string; name: string }[] };
+  insight: string;
 };
+type CompareMode = "previous" | "last_year" | "last_month";
+type Filters = { origin: string; corridor: string; vehicle_type: string; client_id: string; driver_id: string };
 
 type LiveShipment = {
   id: string;
@@ -85,58 +94,42 @@ type LiveShipment = {
   freight_amount: number;
   driver_name: string | null;
   registration_number: string | null;
+  created_at?: string;
 };
 type Client = { id: string; name: string; code: string };
 
+const emptyKpis: Kpis = { revenue: 0, expenses: 0, profit: 0, margin: 0, shipments: 0, delivered: 0, cancelled: 0, tonnage: 0, on_time_rate: 0 };
 const fallback: DashboardData = {
-  shipments: {
-    active_shipments: 128,
-    in_transit: 84,
-    delivered_today: 47,
-    exceptions: 6,
-    on_time_rate: 94.8,
-  },
-  fleet: {
-    total: 124,
-    on_route: 84,
-    available: 24,
-    maintenance: 10,
-    utilization: 84.6,
-  },
-  finance: { revenue: 18126110, expenses: 6384720, receivables: 3948200 },
-  drivers: { total: 96, available: 18, average_score: 92.4, hours_alerts: 4 },
-  trend: monthlyPerformance.map((x) => ({
-    day: x.month,
-    revenue: x.revenue * 100000,
-    loads: x.deliveries,
-  })),
-  recentShipments: fallbackShipments.map((x, i) => ({
-    id: `${i}`,
-    shipment_number: x.id,
-    consignment_number: `CN-${10982 - i}`,
-    client_name: x.customer,
-    origin_city: x.route.split(" → ")[0],
-    destination_city: x.route.split(" → ")[1],
-    status: x.status.toLowerCase().replaceAll(" ", "_"),
-    progress: x.progress,
-    eta: null,
-    freight_amount: 185000 - i * 17000,
-    driver_name: x.driver,
-    registration_number: x.vehicle,
-  })),
-  alerts: [
-    {
-      type: "service",
-      title: "KHI-5572 brake inspection due",
-      due: "2026-11-27",
-    },
-    {
-      type: "license",
-      title: "Driver license renewal required",
-      due: "2026-12-03",
-    },
-  ],
+  period: { from: "", to: "", compareFrom: "", compareTo: "", compare: "previous" },
+  current: emptyKpis,
+  previous: emptyKpis,
+  change: { revenue: 0, shipments: 0, on_time_rate: 0, expenses: 0, profit: 0, margin: 0 },
+  shipments: { active_shipments: 0, in_transit: 0, pending: 0, delivered_today: 0, exceptions: 0, on_time_rate: 0 },
+  fleet: { total: 0, on_route: 0, available: 0, maintenance: 0, utilization: 0 },
+  finance: { revenue: 0, expenses: 0, receivables: 0, overdue: 0 },
+  drivers: { total: 0, available: 0, average_score: 0, hours_alerts: 0 },
+  trend: [],
+  recentShipments: [],
+  recentTotal: 0,
+  alerts: [],
+  options: { hubs: [], corridors: [], vehicle_types: [], clients: [], drivers: [] },
+  insight: "Loading live operations insight…",
 };
+
+const isoDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+const presetRange = (preset: string) => {
+  const to = new Date();
+  const from = new Date(to);
+  if (preset === "Today") { /* same day */ }
+  else if (preset === "7 days") from.setDate(to.getDate() - 6);
+  else if (preset === "30 days") from.setDate(to.getDate() - 29);
+  else if (preset === "90 days") from.setDate(to.getDate() - 89);
+  else if (preset === "12 months") from.setFullYear(to.getFullYear() - 1);
+  else if (preset === "2 years") from.setFullYear(to.getFullYear() - 2);
+  return { from: isoDay(from), to: isoDay(to) };
+};
+const signed = (value: number, unit = "%") => `${value >= 0 ? "+" : ""}${value}${unit}`;
+const prettyDate = (value: string) => value ? new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00`)) : "—";
 
 const fadeUp = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0 } };
 
@@ -157,6 +150,7 @@ function Metric({
   icon: Icon,
   accent,
   featured = false,
+  invert = false,
   delay = 0,
 }: {
   label: string;
@@ -166,9 +160,12 @@ function Metric({
   icon: typeof Truck;
   accent: string;
   featured?: boolean;
+  /** true when a rise is bad (e.g. costs) */
+  invert?: boolean;
   delay?: number;
 }) {
-  const positive = !change.startsWith("-");
+  const up = !change.startsWith("-");
+  const positive = invert ? !up : up;
   return (
     <motion.article
       variants={fadeUp}
@@ -201,7 +198,7 @@ function Metric({
                 : "bg-rose-50 text-rose-700",
           )}
         >
-          {positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+          {up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
           {change}
         </span>
       </div>
@@ -259,33 +256,38 @@ function DashboardTooltip({
   );
 }
 
-export function BookingDialog({ onCreated }: { onCreated: () => void }) {
+export function BookingDialog({
+  onCreated,
+  trigger,
+}: {
+  onCreated?: () => void;
+  /** Optional custom trigger element (must accept a ref, e.g. a <button>). */
+  trigger?: React.ReactNode;
+}) {
   const [clients, setClients] = useState<Client[]>([]);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
+  const emptyForm = {
     client_id: "",
-    origin_city: "Karachi",
-    origin_address: "Port Qasim",
-    destination_city: "Lahore",
-    destination_address: "Sundar Industrial Estate",
-    cargo_description: "General freight",
-    cargo_weight_tons: "20",
-    freight_amount: "185000",
-  });
+    origin_city: "",
+    origin_address: "",
+    destination_city: "",
+    destination_address: "",
+    cargo_description: "",
+    cargo_weight_tons: "",
+    freight_amount: "",
+    consignee_name: "",
+    consignee_phone: "",
+    packages: "",
+    payment_mode: "",
+  };
+  const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
     if (open)
       crmApi
         .list<Client>("clients")
-        .then((rows) => {
-          setClients(rows);
-          if (rows[0])
-            setForm((old) => ({
-              ...old,
-              client_id: old.client_id || rows[0].id,
-            }));
-        })
+        .then(setClients)
         .catch(() => undefined);
   }, [open]);
   async function submit(event: React.FormEvent) {
@@ -296,12 +298,17 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
         ...form,
         cargo_weight_tons: Number(form.cargo_weight_tons),
         freight_amount: Number(form.freight_amount),
+        consignee_name: form.consignee_name || null,
+        consignee_phone: form.consignee_phone || null,
+        packages: form.packages ? Number(form.packages) : null,
+        payment_mode: form.payment_mode || "on_account",
       });
       toast.success("Freight booking created", {
         description: "Consignment note generated and added to dispatch.",
       });
       setOpen(false);
-      onCreated();
+      setForm(emptyForm);
+      onCreated?.();
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not create booking",
@@ -310,15 +317,15 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
       setSaving(false);
     }
   }
-  const fieldClass =
-    "mt-2 h-11 w-full rounded-xl border border-[#d9e4df] bg-[#f8fbfa] px-3 text-sm font-semibold text-[#23463e] outline-none transition focus:border-[#f06d3b] focus:bg-white focus:ring-4 focus:ring-orange-100";
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
-        <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]">
-          <Plus size={17} />
-          New booking
-        </button>
+        {trigger ?? (
+          <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]">
+            <Plus size={17} />
+            New booking
+          </button>
+        )}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
@@ -340,6 +347,7 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
             <CustomSelect
               required
               label="Shipper / client"
+              placeholder="Select the customer who is booking"
               containerClassName="sm:col-span-2"
               value={form.client_id}
               onValueChange={(value) =>
@@ -352,16 +360,17 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
             />
             {(
               [
-                ["origin_city", "Origin city"],
-                ["origin_address", "Origin address"],
-                ["destination_city", "Destination city"],
-                ["destination_address", "Destination address"],
+                ["origin_city", "Origin city", "e.g. Karachi"],
+                ["origin_address", "Origin address", "e.g. Port Qasim, Plot 12"],
+                ["destination_city", "Destination city", "e.g. Lahore"],
+                ["destination_address", "Destination address", "e.g. Sundar Industrial Estate"],
               ] as const
-            ).map(([key, label]) => (
+            ).map(([key, label, example]) => (
               <FloatingInput
                 key={key}
                 required
                 label={label}
+                placeholder={example}
                 value={form[key]}
                 onChange={(e) => setForm({ ...form, [key]: e.target.value })}
               />
@@ -369,6 +378,7 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
             <FloatingInput
               required
               label="Cargo description"
+              placeholder="e.g. Textile rolls, 400 cartons"
               containerClassName="sm:col-span-2"
               value={form.cargo_description}
               onChange={(e) =>
@@ -381,6 +391,7 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
               step="0.1"
               type="number"
               label="Weight (tons)"
+              placeholder="e.g. 18.5"
               value={form.cargo_weight_tons}
               onChange={(e) =>
                 setForm({ ...form, cargo_weight_tons: e.target.value })
@@ -391,11 +402,17 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
               min="0"
               type="number"
               label="Agreed freight (PKR)"
+              placeholder="e.g. 185000"
               value={form.freight_amount}
               onChange={(e) =>
                 setForm({ ...form, freight_amount: e.target.value })
               }
             />
+            <p className="text-[11px] font-black uppercase tracking-[.12em] text-[#ef6c3b] sm:col-span-2">Bilty details (printed on the consignment note)</p>
+            <FloatingInput label="Consignee (receiver) name" placeholder="e.g. Al-Noor Traders, Lahore" value={form.consignee_name} onChange={(e) => setForm({ ...form, consignee_name: e.target.value })} />
+            <FloatingInput label="Consignee phone" placeholder="e.g. +92 42 3577 2000" value={form.consignee_phone} onChange={(e) => setForm({ ...form, consignee_phone: e.target.value })} />
+            <FloatingInput type="number" min="0" label="Packages (nag)" placeholder="e.g. 400" value={form.packages} onChange={(e) => setForm({ ...form, packages: e.target.value })} />
+            <CustomSelect label="Freight payment" placeholder="Select who pays (On account if empty)" value={form.payment_mode} onValueChange={(payment_mode) => setForm({ ...form, payment_mode })} options={[{ value: "to_pay", label: "To pay (receiver pays on delivery)" }, { value: "paid", label: "Paid (sender paid at booking)" }, { value: "on_account", label: "On account (billed by invoice)" }]} />
             <div className="mt-2 flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary">
@@ -423,43 +440,75 @@ export function BookingDialog({ onCreated }: { onCreated: () => void }) {
 
 export function ExecutiveDashboard() {
   const [data, setData] = useState<DashboardData>(fallback);
-  const [mode, setMode] = useState<"live" | "demo" | "loading">("loading");
+  const [mode, setMode] = useState<"live" | "error" | "loading">("loading");
   const [period, setPeriod] = useState("90 days");
+  const [range, setRange] = useState(() => presetRange("90 days"));
+  const [compare, setCompare] = useState<CompareMode>("previous");
+  const [filters, setFilters] = useState<Filters>({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" });
+  const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [exporting, setExporting] = useState(false);
   const [chartMode, setChartMode] = useState<"revenue" | "loads">("revenue");
   const [chartGranularity, setChartGranularity] = useState<
     "day" | "week" | "month"
   >("day");
   const [refreshing, setRefreshing] = useState(false);
   const [aiInput, setAiInput] = useState("");
-  const [aiMessages, setAiMessages] = useState<string[]>([
-    "Revenue is trending 18.4% above the prior period. Karachi → Lahore remains the strongest corridor, while six delivery exceptions need attention before tomorrow morning.",
-  ]);
+  const [aiMessages, setAiMessages] = useState<string[]>([]);
+  const query = useMemo(() => {
+    const params = new URLSearchParams({ from: range.from, to: range.to, compare, page: String(page), pageSize: String(pageSize) });
+    Object.entries(filters).forEach(([key, value]) => value && params.set(key, value));
+    if (search.trim()) params.set("q", search.trim());
+    if (statusFilter) params.set("status", statusFilter);
+    return params.toString();
+  }, [range, compare, filters, search, statusFilter, page, pageSize]);
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
-      setData(await api.get<DashboardData>("/api/dashboard"));
+      setData(await api.get<DashboardData>(`/api/dashboard?${query}`));
       setMode("live");
-    } catch {
-      setData(fallback);
-      setMode("demo");
+    } catch (error) {
+      setMode("error");
+      toast.error(error instanceof Error ? error.message : "Could not load dashboard");
     } finally {
       setRefreshing(false);
     }
-  }, []);
+  }, [query]);
   useEffect(() => {
-    load();
-  }, [load]);
-  const grossMargin = useMemo(
-    () =>
-      data.finance.revenue
-        ? Math.round(
-            ((data.finance.revenue - data.finance.expenses) /
-              data.finance.revenue) *
-              1000,
-          ) / 10
-        : 0,
-    [data],
-  );
+    const timer = setTimeout(load, search ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [load, search]);
+  const setFilter = (key: keyof Filters, value: string) => { setFilters((old) => ({ ...old, [key]: value })); setPage(1); };
+  const activeFilters = Object.values(filters).filter(Boolean).length;
+  function choosePreset(item: string) { setPeriod(item); setRange(presetRange(item)); setPage(1); }
+  function setDate(key: "from" | "to", value: string) { if (!value) return; setPeriod("Custom"); setRange((old) => ({ ...old, [key]: value })); setPage(1); }
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      const rows: LiveShipment[] = [];
+      for (let p = 1; p <= Math.ceil(data.recentTotal / 200) && p <= 25; p++) {
+        const params = new URLSearchParams(query); params.set("page", String(p)); params.set("pageSize", "200");
+        rows.push(...(await api.get<DashboardData>(`/api/dashboard?${params}`)).recentShipments);
+      }
+      const header = ["Shipment", "Consignment", "Client", "Origin", "Destination", "Vehicle", "Driver", "Status", "Progress %", "Freight (PKR)", "Booked on"];
+      const csv = [header, ...rows.map((r) => [r.shipment_number, r.consignment_number, r.client_name, r.origin_city, r.destination_city, r.registration_number ?? "", r.driver_name ?? "", r.status, r.progress, r.freight_amount, r.created_at?.slice(0, 10) ?? ""])]
+        .map((line) => line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      link.download = `consignments_${range.from}_${range.to}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      toast.success("Export ready", { description: `${rows.length} consignments downloaded` });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+  const grossMargin = data.current.margin;
   const chartData = useMemo(() => {
     if (chartGranularity === "day") return data.trend;
     if (chartGranularity === "week") {
@@ -478,13 +527,16 @@ export function ExecutiveDashboard() {
     }
     const months = new Map<string, DashboardData["trend"][number]>();
     data.trend.forEach((item) => {
-      const key = item.date?.slice(0, 7) ?? item.day.slice(0, 3);
-      const label = item.date
+      const isoDay = item.date ? String(item.date).slice(0, 10) : undefined;
+      const parsed = isoDay ? new Date(`${isoDay}T00:00:00Z`) : undefined;
+      const valid = parsed && !Number.isNaN(parsed.getTime());
+      const key = valid ? isoDay!.slice(0, 7) : item.day.slice(0, 3);
+      const label = valid
         ? new Intl.DateTimeFormat("en", {
             month: "short",
             year: "2-digit",
             timeZone: "UTC",
-          }).format(new Date(`${item.date}T00:00:00Z`))
+          }).format(parsed)
         : item.day;
       const current = months.get(key) ?? {
         date: item.date,
@@ -507,10 +559,17 @@ export function ExecutiveDashboard() {
     if (!aiInput.trim()) return;
     const question = aiInput;
     setAiInput("");
-    setAiMessages((items) => [
-      ...items,
-      `For “${question}”: ${data.shipments.exceptions} shipments are exceptions, fleet utilization is ${data.fleet.utilization}%, and current receivables are ${currency(data.finance.receivables)}. Prioritize delayed loads, then recover available capacity.`,
-    ]);
+    const q = question.toLowerCase();
+    const c = data.current, ch = data.change;
+    let answer: string;
+    if (/(cost|expense|kharch|fuel|diesel)/.test(q)) answer = `Operating expenses are ${currency(c.expenses)} for ${prettyDate(data.period.from)} – ${prettyDate(data.period.to)}, ${signed(ch.expenses)} vs the comparison period, while revenue moved ${signed(ch.revenue)}. ${ch.expenses > ch.revenue ? "Costs are growing faster than revenue — review fuel per trip and empty return legs." : "Revenue is outpacing cost growth, so margins are improving."}`;
+    else if (/(margin|profit|munafa)/.test(q)) answer = `Profit is ${currency(c.profit)} on ${currency(c.revenue)} revenue — a ${c.margin}% contribution margin (${signed(ch.margin, " pts")} vs comparison).`;
+    else if (/(fleet|truck|vehicle|utili|gari)/.test(q)) answer = `${data.fleet.on_route} of ${data.fleet.total} vehicles are on route (${data.fleet.utilization}% utilization), ${data.fleet.available} available and ${data.fleet.maintenance} in maintenance.`;
+    else if (/(delay|late|on.?time|exception)/.test(q)) answer = `On-time delivery is ${c.on_time_rate}% (${signed(ch.on_time_rate, " pts")}). ${data.shipments.exceptions} shipment(s) are running late right now and ${data.shipments.pending} are waiting for a truck.`;
+    else if (/(collect|receiv|invoice|payment|overdue)/.test(q)) answer = `Open receivables are ${currency(data.finance.receivables)}, of which ${currency(data.finance.overdue)} is overdue. Chase overdue invoices first in Accounts & billing.`;
+    else if (/(revenue|sales|income|freight)/.test(q)) answer = `Freight revenue is ${currency(c.revenue)} from ${c.shipments} shipments (${signed(ch.revenue)} revenue, ${signed(ch.shipments)} volume vs comparison).`;
+    else answer = data.insight;
+    setAiMessages((items) => [...items, `“${question}” — ${answer}`]);
   }
 
   return (
@@ -539,16 +598,16 @@ export function ExecutiveDashboard() {
                 "inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold",
                 mode === "live"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : mode === "demo"
-                    ? "border-amber-200 bg-amber-50 text-amber-700"
+                  : mode === "error"
+                    ? "border-rose-200 bg-rose-50 text-rose-700"
                     : "border-slate-200 bg-slate-50 text-slate-500",
               )}
             >
               <Database size={15} />
               {mode === "live"
                 ? "PostgreSQL live"
-                : mode === "demo"
-                  ? "Demo data · connect DB"
+                : mode === "error"
+                  ? "Database unreachable"
                   : "Connecting..."}
             </span>
             <button
@@ -568,20 +627,20 @@ export function ExecutiveDashboard() {
             <span className="mr-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
               Period
             </span>
-            <button className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
+            <label className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
               <CalendarDays size={14} />
-              Aug 29, 2026
-            </button>
+              <input type="date" aria-label="From date" value={range.from} max={range.to} onChange={(e) => setDate("from", e.target.value)} className="bg-transparent outline-none" />
+            </label>
             <span className="text-[#9ab0a9]">—</span>
-            <button className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
+            <label className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
               <CalendarDays size={14} />
-              Nov 27, 2026
-            </button>
-            {["Today", "7 days", "30 days", "90 days", "12 months"].map(
+              <input type="date" aria-label="To date" value={range.to} min={range.from} max={isoDay(new Date())} onChange={(e) => setDate("to", e.target.value)} className="bg-transparent outline-none" />
+            </label>
+            {["Today", "7 days", "30 days", "90 days", "12 months", "2 years"].map(
               (item) => (
                 <button
                   key={item}
-                  onClick={() => setPeriod(item)}
+                  onClick={() => choosePreset(item)}
                   className={cn(
                     "h-9 rounded-xl px-3 text-xs font-bold transition",
                     period === item
@@ -598,15 +657,17 @@ export function ExecutiveDashboard() {
             <span className="text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
               Compare with
             </span>
-            {["Last year", "Previous period", "Last month"].map(
-              (item, index) => (
+            {([["last_year", "Last year"], ["previous", "Previous period"], ["last_month", "Last month"]] as const).map(
+              ([value, item]) => (
                 <button
                   key={item}
+                  onClick={() => setCompare(value)}
+                  title={compare === value && data.period.compareFrom ? `${prettyDate(data.period.compareFrom)} – ${prettyDate(data.period.compareTo)}` : undefined}
                   className={cn(
-                    "h-9 rounded-xl px-3 text-xs font-bold",
-                    index === 0
+                    "h-9 rounded-xl px-3 text-xs font-bold transition",
+                    compare === value
                       ? "bg-[#ef6c3b] text-white"
-                      : "bg-[#f2f7f5] text-[#54736b]",
+                      : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]",
                   )}
                 >
                   {item}
@@ -619,24 +680,39 @@ export function ExecutiveDashboard() {
           <span className="mr-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
             Filters
           </span>
-          {[
-            "All hubs",
-            "All corridors",
-            "All truck types",
-            "All clients",
-            "All drivers",
-          ].map((item) => (
-            <button
-              key={item}
-              className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] hover:border-[#a9c2ba]"
+          {([
+            ["origin", "All hubs", data.options.hubs.map((x) => ({ value: x, label: x }))],
+            ["corridor", "All corridors", data.options.corridors.map((x) => ({ value: x, label: x.replace(">", " → ") }))],
+            ["vehicle_type", "All truck types", data.options.vehicle_types.map((x) => ({ value: x, label: x }))],
+            ["client_id", "All clients", data.options.clients.map((x) => ({ value: x.id, label: x.name }))],
+            ["driver_id", "All drivers", data.options.drivers.map((x) => ({ value: x.id, label: x.name }))],
+          ] as const).map(([key, placeholder, options]) => (
+            <label
+              key={key}
+              className={cn(
+                "relative inline-flex h-9 items-center rounded-xl border bg-white text-xs font-bold hover:border-[#a9c2ba]",
+                filters[key] ? "border-[#0f5448] text-[#0f5448]" : "border-[#dce8e3] text-[#45665d]",
+              )}
             >
-              {item}
-              <ChevronDown size={13} />
-            </button>
+              <select
+                aria-label={placeholder}
+                value={filters[key]}
+                onChange={(e) => setFilter(key, e.target.value)}
+                className="h-full max-w-[180px] cursor-pointer appearance-none bg-transparent pl-3 pr-8 outline-none"
+              >
+                <option value="">{placeholder}</option>
+                {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+              <ChevronDown size={13} className="pointer-events-none absolute right-2.5" />
+            </label>
           ))}
+          {activeFilters > 0 && (
+            <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); setPage(1); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#df5d2d] hover:bg-orange-50">
+              <X size={13} /> Clear {activeFilters}
+            </button>
+          )}
           <span className="ml-auto hidden text-xs font-medium text-[#8ba099] lg:block">
-            Data through Nov 27, 2026 · {data.shipments.active_shipments} active
-            loads
+            {prettyDate(data.period.from)} – {prettyDate(data.period.to)} · {data.current.shipments} shipments · {data.shipments.active_shipments} active now
           </span>
         </div>
       </motion.section>
@@ -645,35 +721,36 @@ export function ExecutiveDashboard() {
         <Metric
           featured
           label="Gross freight revenue"
-          value={currency(data.finance.revenue)}
-          change="+18.4%"
-          note={`${grossMargin}% contribution margin`}
+          value={currency(data.current.revenue)}
+          change={signed(data.change.revenue)}
+          note={`${grossMargin}% contribution margin · profit ${currency(data.current.profit)}`}
           icon={Truck}
           accent=""
           delay={0.02}
         />
         <Metric
-          label="Active consignments"
-          value={String(data.shipments.active_shipments)}
-          change="+12.5%"
-          note={`${data.shipments.in_transit} currently in transit`}
+          label="Shipments booked"
+          value={data.current.shipments.toLocaleString()}
+          change={signed(data.change.shipments)}
+          note={`${data.shipments.active_shipments} active now · ${data.shipments.in_transit} in transit`}
           icon={PackageCheck}
           accent="bg-cyan-50 text-cyan-600"
           delay={0.08}
         />
         <Metric
-          label="Fleet utilization"
-          value={`${data.fleet.utilization}%`}
-          change="+4.2%"
-          note={`${data.fleet.on_route} of ${data.fleet.total} vehicles on route`}
+          invert
+          label="Operating expenses"
+          value={currency(data.current.expenses)}
+          change={signed(data.change.expenses)}
+          note={`Fleet utilization ${data.fleet.utilization}% · ${data.fleet.on_route}/${data.fleet.total} on route`}
           icon={Route}
           accent="bg-indigo-50 text-indigo-600"
           delay={0.14}
         />
         <Metric
           label="On-time delivery"
-          value={`${data.shipments.on_time_rate}%`}
-          change="+2.1%"
+          value={`${data.current.on_time_rate}%`}
+          change={signed(data.change.on_time_rate, " pts")}
           note={`${data.shipments.exceptions} exceptions require action`}
           icon={Clock3}
           accent="bg-emerald-50 text-emerald-600"
@@ -881,20 +958,38 @@ export function ExecutiveDashboard() {
         <div className="flex flex-col gap-3 border-b border-[#edf2ef] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-base font-black text-[#153d34]">
-              Live consignments
+              Consignments in period
             </h3>
             <p className="mt-1 text-xs text-[#789088]">
-              Recent orders and current dispatch execution
+              {data.recentTotal.toLocaleString()} orders match the selected period and filters
             </p>
           </div>
-          <div className="flex gap-2">
-            <button className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#45665d]">
-              <Download size={14} />
+          <div className="flex flex-wrap gap-2">
+            {searchOpen && (
+              <input
+                autoFocus
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Order, CN, client, city, truck, driver…"
+                className="h-9 w-64 rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-3 text-xs outline-none focus:border-[#66a595]"
+              />
+            )}
+            <select
+              aria-label="Status filter"
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+              className="h-9 rounded-xl border border-[#dce8e3] bg-white px-2 text-xs font-bold text-[#45665d] outline-none"
+            >
+              <option value="">All statuses</option>
+              {["pending", "assigned", "in_transit", "delayed", "delivered", "cancelled"].map((status) => <option key={status} value={status}>{status.replace("_", " ")}</option>)}
+            </select>
+            <button onClick={exportCsv} disabled={exporting || !data.recentTotal} className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#45665d] disabled:opacity-50">
+              {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
               Export
             </button>
-            <button className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-xs font-bold text-[#0f5448]">
-              <Search size={14} />
-              Search orders
+            <button onClick={() => { if (searchOpen && search) { setSearch(""); setPage(1); } setSearchOpen((v) => !v); }} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-xs font-bold text-[#0f5448]">
+              {searchOpen ? <X size={14} /> : <Search size={14} />}
+              {searchOpen ? "Close search" : "Search orders"}
             </button>
           </div>
         </div>
@@ -975,9 +1070,13 @@ export function ExecutiveDashboard() {
                   </td>
                 </tr>
               ))}
+              {!data.recentShipments.length && (
+                <tr><td colSpan={6} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? "Loading…" : "No consignments match these filters."}</td></tr>
+              )}
             </tbody>
           </table>
         </div>
+        <Pagination page={page} pageSize={pageSize} total={data.recentTotal} onPageChange={setPage} onPageSizeChange={setPageSize} />
       </motion.section>
 
       <motion.section
@@ -1013,7 +1112,7 @@ export function ExecutiveDashboard() {
                 animate={{ opacity: 1, y: 0 }}
                 className="mt-5 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-7 text-emerald-50"
               >
-                {aiMessages.at(-1)}
+                {aiMessages.at(-1) ?? data.insight}
               </motion.div>
             </AnimatePresence>
           </div>

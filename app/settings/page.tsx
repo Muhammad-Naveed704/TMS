@@ -1,2 +1,2 @@
-import { SettingsWorkspace } from "@/components/fleetpulse/settings-workspace";
-export default function Page() { return <SettingsWorkspace />; }
+import { SettingsPage } from "@/components/fleetpulse/settings-page";
+export default function Page() { return <SettingsPage />; }

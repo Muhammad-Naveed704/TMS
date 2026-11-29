@@ -45,6 +45,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
       disabled,
       onFocus,
       onBlur,
+      placeholder,
       ...props
     },
     ref,
@@ -53,6 +54,8 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
     const inputId = id ?? generatedId;
     const [focused, setFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    // Every field shows a light-grey hint; fall back to one built from the label.
+    const hintText = placeholder ?? `Enter ${label.replace(/\s*\(.*\)$/, "").toLowerCase()}`;
 
     const isPassword = type === "password";
     const resolvedType = isPassword && showPassword ? "text" : type;
@@ -72,7 +75,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
           ? String(defaultValue).length > 0
           : false;
 
-    const floated = focused || hasValue || alwaysFloat;
+    const floated = focused || hasValue || alwaysFloat || Boolean(hintText);
 
     return (
       <div className={cn("w-full", containerClassName)}>
@@ -95,7 +98,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
             value={value}
             defaultValue={defaultValue}
             disabled={disabled}
-            placeholder=" "
+            placeholder={hintText}
             onFocus={(e) => {
               setFocused(true);
               onFocus?.(e);
@@ -105,6 +108,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
               onBlur?.(e);
             }}
             className={cn(
+              "placeholder:font-medium placeholder:text-[#a9bbb5]",
               "peer h-12 w-full rounded-[10px] border-[1.5px] bg-white px-3.5 text-sm font-semibold text-[#102d27] outline-none transition-all duration-200 ease-out",
               "border-[#d3e2dc] hover:border-[#9ebdb2]",
               "focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10",
@@ -186,6 +190,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
 export interface FloatingTextareaProps
   extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "placeholder"> {
   label: string;
+  placeholder?: string;
   hint?: string;
   error?: string;
   containerClassName?: string;
@@ -209,6 +214,7 @@ export const FloatingTextarea = forwardRef<
     disabled,
     onFocus,
     onBlur,
+    placeholder,
     ...props
   },
   ref,
@@ -216,6 +222,7 @@ export const FloatingTextarea = forwardRef<
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [focused, setFocused] = useState(false);
+  const hintText = placeholder ?? `Enter ${label.toLowerCase()}`;
 
   const hasValue =
     value !== undefined
@@ -224,7 +231,7 @@ export const FloatingTextarea = forwardRef<
         ? String(defaultValue).length > 0
         : false;
 
-  const floated = focused || hasValue;
+  const floated = focused || hasValue || Boolean(hintText);
 
   return (
     <div className={cn("w-full", containerClassName)}>
@@ -235,7 +242,7 @@ export const FloatingTextarea = forwardRef<
           value={value}
           defaultValue={defaultValue}
           disabled={disabled}
-          placeholder=" "
+          placeholder={hintText}
           onFocus={(e) => {
             setFocused(true);
             onFocus?.(e);
@@ -245,6 +252,7 @@ export const FloatingTextarea = forwardRef<
             onBlur?.(e);
           }}
           className={cn(
+            "placeholder:font-medium placeholder:text-[#a9bbb5]",
             "peer min-h-[96px] w-full resize-y rounded-[10px] border-[1.5px] bg-white px-3.5 py-3 text-sm font-semibold text-[#102d27] outline-none transition-all duration-200 ease-out",
             "border-[#d3e2dc] hover:border-[#9ebdb2]",
             "focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10",

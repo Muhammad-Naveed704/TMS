@@ -18,6 +18,7 @@ const routePermissions: Array<{ prefix: string; anyOf: string[] }> = [
   { prefix: "/invoices", anyOf: ["nav.invoices"] },
   { prefix: "/analytics", anyOf: ["nav.analytics"] },
   { prefix: "/compliance", anyOf: ["nav.compliance"] },
+  { prefix: "/import", anyOf: ["data.import"] },
   { prefix: "/", anyOf: ["nav.control_tower"] },
 ];
 
@@ -26,10 +27,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading } = useAuth();
-  const publicRoute = pathname === "/login";
+  // /platform is the application owner console: its own login and layout, no tenant shell.
+  const platformRoute = pathname.startsWith("/platform");
+  const publicRoute = ["/login", "/forgot-password", "/reset-password"].includes(pathname) || platformRoute;
   useEffect(() => {
     if (!loading && !user && !publicRoute) router.replace("/login");
   }, [loading, user, publicRoute, router]);
+  if (platformRoute) return <>{children}</>;
   if (publicRoute) return <>{children}</>;
   if (loading || !user)
     return (
@@ -42,6 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     );
+  // Print pages (bilty / invoice) need a signed-in user but no sidebar or topbar.
+  if (pathname.startsWith("/print")) return <>{children}</>;
   const routeRule = routePermissions.find((rule) =>
     rule.prefix === "/" ? pathname === "/" : pathname.startsWith(rule.prefix),
   );

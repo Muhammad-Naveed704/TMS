@@ -1,9 +1,14 @@
 import { z } from "zod";
-import { apiError, ok } from "@/lib/server/api";
+import { apiError, HttpError, ok } from "@/lib/server/api";
 import { transaction } from "@/lib/server/db";
 import { requirePermission } from "@/lib/server/auth";
+import { assertCapacity, assertResourcesFree, attachShipments, lockLoad } from "@/lib/server/loads";
 
-const assignmentSchema = z.object({ driver_id: z.uuid(), vehicle_id: z.uuid() });
+/** Dispatch a single shipment: either onto an existing planned load, or onto a new load with the given vehicle + driver. */
+const assignmentSchema = z.union([
+  z.object({ load_id: z.uuid() }),
+  z.object({ driver_id: z.uuid(), vehicle_id: z.uuid() }),
+]);
 type Context = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Context) {
@@ -12,18 +17,23 @@ export async function POST(request: Request, { params }: Context) {
     const orgId = (await requirePermission("nav.shipments")).organizationId;
     const input = assignmentSchema.parse(await request.json());
     const shipment = await transaction(async (client) => {
-      const [driver, vehicle, load] = await Promise.all([
-        client.query("SELECT id, name FROM drivers WHERE id = $1 AND organization_id = $2 AND status = 'available' FOR UPDATE", [input.driver_id, orgId]),
-        client.query("SELECT id, registration_number FROM vehicles WHERE id = $1 AND organization_id = $2 AND status = 'available' FOR UPDATE", [input.vehicle_id, orgId]),
-        client.query("SELECT id FROM shipments WHERE id = $1 AND organization_id = $2 AND status IN ('pending', 'assigned') FOR UPDATE", [id, orgId]),
-      ]);
-      if (!driver.rowCount) throw new Error("Driver is not available");
-      if (!vehicle.rowCount) throw new Error("Vehicle is not available");
-      if (!load.rowCount) throw new Error("Shipment cannot be assigned");
-      const result = await client.query("UPDATE shipments SET driver_id = $1, vehicle_id = $2, status = 'assigned' WHERE id = $3 RETURNING *", [input.driver_id, input.vehicle_id, id]);
-      await client.query("UPDATE drivers SET status = 'driving' WHERE id = $1", [input.driver_id]);
-      await client.query("UPDATE vehicles SET status = 'on_route' WHERE id = $1", [input.vehicle_id]);
-      await client.query("INSERT INTO shipment_events (shipment_id, event_type, title, description, metadata) VALUES ($1, 'assigned', 'Vehicle and driver assigned', $2, $3)", [id, `${driver.rows[0].name} · ${vehicle.rows[0].registration_number}`, JSON.stringify(input)]);
+      const current = await client.query("SELECT id, origin_city, destination_city FROM shipments WHERE id = $1 AND organization_id = $2 AND status = 'pending' AND load_id IS NULL FOR UPDATE", [id, orgId]);
+      if (!current.rowCount) throw new HttpError("Only a pending shipment that is not on a load can be dispatched");
+      let load;
+      if ("load_id" in input) {
+        load = await lockLoad(client, input.load_id, orgId);
+        if (load.status !== "planned") throw new HttpError(`Load ${load.load_number} has already left; pick a planned load`);
+      } else {
+        await assertResourcesFree(client, orgId, input.vehicle_id, input.driver_id);
+        const inserted = await client.query(
+          "INSERT INTO loads (organization_id, load_number, vehicle_id, driver_id, origin_city, destination_city) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+          [orgId, `LD-${`${Date.now()}`.slice(-8)}`, input.vehicle_id, input.driver_id, current.rows[0].origin_city, current.rows[0].destination_city],
+        );
+        load = inserted.rows[0];
+      }
+      await attachShipments(client, orgId, load, [id]);
+      await assertCapacity(client, load.id);
+      const result = await client.query("SELECT * FROM shipments WHERE id = $1", [id]);
       return result.rows[0];
     });
     return ok(shipment);

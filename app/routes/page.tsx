@@ -1,2 +1,2 @@
-import { RoutesPage } from "@/components/pages/live-operations";
-export default function Page() { return <RoutesPage />; }
+import { DispatchBoard } from "@/components/fleetpulse/dispatch-board";
+export default function Page() { return <DispatchBoard />; }

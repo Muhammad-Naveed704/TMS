@@ -10,7 +10,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - fleetpulse_pgdata:/var/lib/postgresql/data
+      - fleetpulse_pgdata:/var/lib/postgresql
 
 volumes:
   fleetpulse_pgdata:

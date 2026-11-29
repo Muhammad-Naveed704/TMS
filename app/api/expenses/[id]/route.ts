@@ -4,7 +4,7 @@ import { db } from "@/lib/server/db";
 import { requirePermission } from "@/lib/server/auth";
 
 const patchSchema = z.object({
-  vehicle_id: z.uuid().optional().nullable(), shipment_id: z.uuid().optional().nullable(),
+  vehicle_id: z.uuid().optional().nullable(), shipment_id: z.uuid().optional().nullable(), load_id: z.uuid().optional().nullable(),
   category: z.enum(["fuel", "maintenance", "toll", "driver", "insurance", "parking", "other"]).optional(),
   vendor: z.string().trim().min(2).max(160).optional(), amount: z.coerce.number().positive().max(100_000_000).optional(),
   status: z.enum(["paid", "pending", "rejected"]).optional(), liters: z.coerce.number().positive().max(100_000).optional().nullable(),

@@ -1,2 +1,2 @@
-import { CompliancePage } from "@/components/pages/operations";
-export default function Page() { return <CompliancePage />; }
+import { ComplianceWorkspace } from "@/components/fleetpulse/compliance-workspace";
+export default function Page() { return <ComplianceWorkspace />; }
