@@ -6,8 +6,8 @@ import type { ConnectionOptions } from "node:tls";
 /**
  * Connection settings for node-postgres (keep in sync with scripts/db-ssl.mjs).
  * - Hosted databases (sslmode in the URL, or Supabase / Neon hosts) use TLS.
- * - With a CA certificate the server is fully verified: DATABASE_CA_CERT (PEM text — use this on Vercel)
- *   or the file at DATABASE_CA_CERT_PATH (default: cert/prod-ca-2021.crt, Supabase's root CA).
+ * - With a CA certificate the server is fully verified: DATABASE_CA_CERT (PEM text) or the committed
+ *   file cert/prod-ca-2021.crt (Supabase's root CA). The path is fixed so the build only bundles the cert folder.
  * - sslmode is removed from the URL because newer pg versions let it override the ssl object
  *   (sslmode=require now means "verify", which fails against Supabase without its CA).
  */
@@ -25,6 +25,6 @@ export function pgConnection(url: string): { connectionString: string; ssl?: Con
 
 function readCa() {
   if (process.env.DATABASE_CA_CERT) return process.env.DATABASE_CA_CERT.replace(/\\n/g, "\n");
-  const file = join(process.cwd(), process.env.DATABASE_CA_CERT_PATH ?? "cert/prod-ca-2021.crt");
+  const file = join(process.cwd(), "cert", "prod-ca-2021.crt");
   return existsSync(file) ? readFileSync(file, "utf8") : null;
 }

@@ -23,41 +23,7 @@ function createPool() {
     );
   }
 
-  const needsSsl =
-    connectionString.includes("sslmode=require") ||
-    connectionString.includes("supabase.co") ||
-    connectionString.includes("supabase.com");
-
-  const normalizedConnectionString = needsSsl
-    ? connectionString
-        .replace(
-          /([?&])sslmode=[^&]+(&|$)/i,
-          (_, sep, end) => (sep === "?" && end ? "?" : end ? sep : "")
-        )
-        .replace(/\?$/, "")
-    : connectionString;
-
-  let ssl: { ca: string; rejectUnauthorized: boolean } | undefined;
-
-  if (needsSsl) {
-    const certificatePath = path.join(
-      process.cwd(),
-      "certs",
-      "prod-ca-2021.crt"
-    );
-
-    if (!fs.existsSync(certificatePath)) {
-      throw new Error(
-        `Supabase SSL certificate not found: ${certificatePath}`
-      );
-    }
-
-    ssl = {
-      ca: fs.readFileSync(certificatePath, "utf8"),
-      rejectUnauthorized: true,
-    };
-  }
-
+  // TLS (and certificate verification for Supabase) is configured by pgConnection — see db-ssl.ts.
   return new Pool({
     ...pgConnection(connectionString),
     max: process.env.NODE_ENV === "production" ? 20 : 5,
