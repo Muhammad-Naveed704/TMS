@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { useAuth } from "@/components/auth/auth-provider";
+import { AppLoader } from "@/components/ui/app-loader";
 
 const routePermissions: Array<{ prefix: string; anyOf: string[] }> = [
   { prefix: "/shipments", anyOf: ["nav.shipments"] },
@@ -37,14 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (publicRoute) return <>{children}</>;
   if (loading || !user)
     return (
-      <div className="grid min-h-screen place-items-center bg-[#edf4f1]">
-        <div className="text-center">
-          <div className="mx-auto size-11 animate-pulse rounded-2xl bg-[#0f5448]" />
-          <p className="mt-3 text-sm font-bold text-[#54736b]">
-            Securing FleetPulse workspace…
-          </p>
-        </div>
-      </div>
+      <AppLoader message="Securing your workspace" />
     );
   // Print pages (bilty / invoice) need a signed-in user but no sidebar or topbar.
   if (pathname.startsWith("/print")) return <>{children}</>;
@@ -82,7 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => router.push("/")}
                 className="mt-5 h-10 rounded-lg bg-[#0f5448] px-5 text-sm font-extrabold text-white"
               >
-                Back to control tower
+                Back to dashboard
               </button>
             </section>
           )}

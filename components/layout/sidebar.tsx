@@ -25,14 +25,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/components/auth/auth-provider";
-import { useAuth } from "@/components/auth/auth-provider";
-import { useRouter } from "next/navigation";
 import { useNotifications } from "./use-notifications";
 import { HelpDialog } from "./help-dialog";
 
 const operations = [
   {
-    label: "Control tower",
+    label: "Dashboard",
     href: "/",
     icon: Gauge,
     permission: "nav.control_tower",
@@ -57,7 +55,7 @@ const operations = [
   },
 ];
 const management = [
-  { label: "Fleet", href: "/fleet", icon: Truck, permission: "nav.fleet" },
+  { label: "Vehicles", href: "/fleet", icon: Truck, permission: "nav.fleet" },
   {
     label: "Drivers",
     href: "/drivers",
@@ -202,13 +200,6 @@ export function Sidebar({
   closeMobile: () => void;
   user: SessionUser;
 }) {
-  const { logout } = useAuth();
-  const router = useRouter();
-  const [accountOpen, setAccountOpen] = useState(false);
-  async function signOut() {
-    await logout();
-    router.replace("/login");
-  }
   return (
     <>
       {mobileOpen && (
@@ -224,7 +215,7 @@ export function Sidebar({
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="mb-6 flex h-12 items-center gap-3 px-2">
+        <div className="mb-4 flex h-12 shrink-0 items-center gap-3 px-2">
           <div className="relative grid size-10 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b] shadow-[0_8px_28px_rgba(239,108,59,.3)]">
             <Truck size={22} strokeWidth={2.5} />
             <span className="absolute -bottom-2 -right-1 size-5 rounded-full bg-cyan-400/50 blur-md" />
@@ -244,7 +235,7 @@ export function Sidebar({
             <PanelLeftClose size={19} />
           </button>
         </div>
-        <div className="sidebar-scroll flex-1 overflow-y-auto pr-1">
+        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pr-1">
           <NavGroup
             label="Operations"
             items={operations}
@@ -261,60 +252,21 @@ export function Sidebar({
             permissions={user.permissions}
           />
         </div>
-        <div className="space-y-1 border-t border-white/[.07] pt-3">
+        <div className="mt-2 grid shrink-0 grid-cols-2 gap-1 border-t border-white/[.07] pt-3">
           <Link
             href="/settings"
-            className="flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white"
+            onClick={closeMobile}
+            className="flex h-10 items-center justify-center gap-2 rounded-xl px-2 text-[13px] font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white"
           >
-            <Settings size={18} />
+            <Settings size={17} />
             <span>Settings</span>
           </Link>
           <HelpDialog>
-            <button className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
-              <LifeBuoy size={18} />
-              <span>Help &amp; support</span>
+            <button className="flex h-10 w-full items-center justify-center gap-2 rounded-xl px-2 text-[13px] font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
+              <LifeBuoy size={17} />
+              <span>Help</span>
             </button>
           </HelpDialog>
-        </div>
-        <div className="relative mt-3 rounded-2xl border border-white/[.07] bg-white/[.045] p-2">
-          {accountOpen && (
-            <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-white/10 bg-[#083e35] p-2 shadow-xl">
-              <p className="px-2 py-1 text-[11px] text-emerald-100/50">
-                {user.email}
-              </p>
-              <button
-                onClick={signOut}
-                className="mt-1 w-full rounded-lg px-2 py-2 text-left text-xs font-bold text-orange-200 hover:bg-white/10"
-              >
-                Sign out
-              </button>
-            </div>
-          )}
-          <button
-            onClick={() => setAccountOpen((value) => !value)}
-            className="flex w-full items-center gap-3 rounded-xl p-1.5 text-left hover:bg-white/[.05]"
-          >
-            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ff8a5f] to-[#d94e20] text-xs font-extrabold">
-              {user.name
-                .split(" ")
-                .map((part) => part[0])
-                .slice(0, 2)
-                .join("")}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">{user.name}</p>
-              <p className="truncate text-[11px] text-emerald-100/45">
-                {user.roles[0]?.name ?? user.jobTitle}
-              </p>
-            </div>
-            <ChevronDown
-              size={15}
-              className={cn(
-                "text-emerald-100/45 transition",
-                accountOpen && "rotate-180",
-              )}
-            />
-          </button>
         </div>
       </aside>
     </>

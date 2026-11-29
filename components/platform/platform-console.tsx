@@ -13,6 +13,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { Badge, Button } from "@/components/ui/primitives";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { AppLoader } from "@/components/ui/app-loader";
 import { hasErrors, isEmail, PASSWORD_RULES, passwordProblems, subdomainProblem, toastError, toastFieldErrors, type FieldErrors } from "@/lib/validation";
 
 type Admin = { id: string; name: string; email: string };
@@ -52,7 +53,7 @@ export function PlatformConsole() {
 
   async function signOut() { await api.post("/api/platform/auth/logout", {}); router.replace("/platform/login"); }
 
-  if (!me) return <div className="grid min-h-screen place-items-center bg-[#093f36] text-sm font-semibold text-emerald-100/70"><span className="flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />Checking platform session…</span></div>;
+  if (!me) return <AppLoader dark message="Checking platform session" />;
 
   return <div className="min-h-screen bg-[#eef5f2]">
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[250px] flex-col bg-[#093f36] p-4 text-emerald-100/70 lg:flex">
@@ -65,7 +66,7 @@ export function PlatformConsole() {
     </aside>
     <div className="lg:pl-[250px]">
       <header className="sticky top-0 z-20 flex min-h-[64px] items-center gap-3 border-b border-[#dce8e3] bg-white/90 px-4 backdrop-blur sm:px-6">
-        <select value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Section" className="h-10 rounded-xl border border-[#dce8e3] px-2 text-sm font-bold lg:hidden">{nav.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}</select>
+        <CustomSelect variant="compact" aria-label="Section" value={view} onValueChange={(v) => setView(v as View)} options={nav.map((n) => ({ value: n.id, label: n.label }))} containerClassName="w-auto lg:hidden" className="h-10 min-w-[160px] text-sm" />
         <h1 className="hidden text-lg font-black text-[#153d34] lg:block">{nav.find((n) => n.id === view)?.label}</h1>
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#edf7f4] px-3 py-1 text-xs font-black text-[#0f5448]"><ShieldCheck size={14} />Application owner</span>
         <button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-xl border border-[#dce8e3] text-[#54736b] lg:hidden"><LogOut size={16} /></button>
@@ -114,7 +115,7 @@ function CompaniesView({ onCredentials }: { onCredentials: (c: Credentials) => v
   return <div className="space-y-4">
     <div className="flex flex-col gap-3 rounded-2xl border border-[#dce8e3] bg-white p-3 shadow-sm sm:flex-row">
       <label className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Search company name, subdomain or email…" className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] pl-9 pr-3 text-sm outline-none placeholder:text-[#8ba099] focus:border-[#66a595]" /></label>
-      <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status filter" className="h-11 rounded-xl border border-[#dce8e3] bg-white px-3 text-sm font-bold text-[#54736b]"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
+      <CustomSelect variant="compact" aria-label="Status filter" value={status} onValueChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "suspended", label: "Suspended" }]} containerClassName="w-auto" className="h-11 min-w-[150px] text-sm" />
       <button onClick={() => setCreating(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-black text-white shadow-lg shadow-orange-950/10 hover:bg-[#db5729]"><Plus size={16} />New company</button>
     </div>
     <div className="overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-sm">

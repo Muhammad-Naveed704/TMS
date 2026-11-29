@@ -146,12 +146,8 @@ export function ComplianceWorkspace() {
         <div><h3 className="text-base font-black text-[#153d34]">Document expiry register</h3><p className="mt-1 text-xs text-[#789088]">Driving licenses, vehicle insurance, fitness certificates and service dates</p></div>
         <div className="flex flex-wrap items-center gap-2">
           {(["all", "expired", "expiring", "valid"] as const).map((item) => <button key={item} onClick={() => { setDocState(item); setDocPage(1); }} className={cn("h-9 rounded-xl px-3 text-xs font-bold capitalize transition", docState === item ? "bg-[#0f5448] text-white" : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]")}>{item}{item !== "all" && ` (${data.documents.filter((d) => d.state === item).length})`}</button>)}
-          <select value={docEntity} onChange={(e) => { setDocEntity(e.target.value as typeof docEntity); setDocPage(1); }} aria-label="Entity type" className="h-9 rounded-xl border border-[#dce8e3] bg-white px-2 text-xs font-bold text-[#45665d] outline-none">
-            <option value="all">Drivers & vehicles</option><option value="driver">Drivers</option><option value="vehicle">Vehicles</option>
-          </select>
-          <select value={windowDays} onChange={(e) => { setWindowDays(Number(e.target.value)); setDocPage(1); }} aria-label="Expiry window" className="h-9 rounded-xl border border-[#dce8e3] bg-white px-2 text-xs font-bold text-[#45665d] outline-none">
-            {[15, 30, 60, 90].map((d) => <option key={d} value={d}>Expiring within {d} days</option>)}
-          </select>
+          <CustomSelect variant="compact" aria-label="Entity type" value={docEntity} onValueChange={(v) => { setDocEntity(v as typeof docEntity); setDocPage(1); }} options={[{ value: "all", label: "Drivers & vehicles" }, { value: "driver", label: "Drivers" }, { value: "vehicle", label: "Vehicles" }]} className="h-9" />
+          <CustomSelect variant="compact" aria-label="Expiry window" value={String(windowDays)} onValueChange={(v) => { setWindowDays(Number(v)); setDocPage(1); }} options={[15, 30, 60, 90].map((d) => ({ value: String(d), label: `Expiring within ${d} days` }))} className="h-9" />
         </div>
       </div>
       <div className="overflow-x-auto">
@@ -181,10 +177,7 @@ export function ComplianceWorkspace() {
             { value: status, set: setStatus, label: "Status", options: ["open", "investigating", "resolved"] },
             { value: severity, set: setSeverity, label: "Severity", options: SEVERITIES },
             { value: type, set: setType, label: "Type", options: TYPES },
-          ].map((f) => <select key={f.label} aria-label={f.label} value={f.value} onChange={(e) => { f.set(e.target.value); setPage(1); }} className="h-11 rounded-xl border border-[#dce8e3] bg-white px-3 text-sm font-bold text-[#45665d] outline-none">
-            <option value="all">All {f.label.toLowerCase()}</option>
-            {f.options.map((o) => <option key={o} value={o}>{label(o)}</option>)}
-          </select>)}
+          ].map((f) => <CustomSelect key={f.label} variant="compact" aria-label={f.label} value={f.value} onValueChange={(v) => { f.set(v); setPage(1); }} options={[{ value: "all", label: `All ${f.label.toLowerCase()}` }, ...f.options.map((o) => ({ value: o, label: label(o) }))]} className="h-11 min-w-[150px] text-sm" />)}
         </div>
       </div>
       <div className="overflow-x-auto">

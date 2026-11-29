@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 // ---------- types ----------
 type Granularity = "day" | "week" | "month";
@@ -327,10 +328,7 @@ export function AnalyticsWorkspace() {
 // ---------- pieces ----------
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={cn("h-9 max-w-[210px] rounded-xl border px-3 text-xs font-bold outline-none transition", value ? "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]" : "border-[#dce8e3] bg-white text-[#45665d] hover:border-[#a9c2ba]")}>
-      <option value="">{label}</option>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <CustomSelect variant="compact" aria-label={label} value={value} onValueChange={onChange} options={[{ value: "", label }, ...options]} className={cn("h-9 max-w-[210px]", value && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")} />
   );
 }
 

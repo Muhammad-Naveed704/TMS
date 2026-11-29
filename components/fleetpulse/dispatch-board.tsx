@@ -103,9 +103,7 @@ export function DispatchBoard() {
       <Badge tone="info">{board.vehicles.length} vehicles available</Badge>
       <Badge tone="warning">{board.unassigned.length} shipments waiting</Badge>
       <label className="relative ml-auto w-full sm:w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={search} onChange={(e) => { setSearch(e.target.value); setLimits({}); }} placeholder="Search load, truck, driver, city, client…" className="h-10 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] pl-9 pr-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595]" /></label>
-      <select value={doneDays} onChange={(e) => { setDoneDays(Number(e.target.value)); setLimits((old) => ({ ...old, done: PAGE })); }} aria-label="Completed period" className="h-10 rounded-xl border border-[#dce8e3] bg-white px-2 text-sm font-bold text-[#45665d] outline-none">
-        <option value={1}>Completed: today</option><option value={3}>Completed: last 3 days</option><option value={7}>Completed: last 7 days</option><option value={14}>Completed: last 14 days</option>
-      </select>
+      <CustomSelect variant="compact" aria-label="Completed period" value={String(doneDays)} onValueChange={(v) => { setDoneDays(Number(v)); setLimits((old) => ({ ...old, done: PAGE })); }} options={[{ value: "1", label: "Completed: today" }, { value: "3", label: "Completed: last 3 days" }, { value: "7", label: "Completed: last 7 days" }, { value: "14", label: "Completed: last 14 days" }]} className="h-10 min-w-[190px] text-sm" />
     </div>
 
     <div className="scrollbar-thin flex gap-4 overflow-x-auto pb-2 xl:grid xl:grid-cols-4 xl:overflow-visible">
@@ -186,10 +184,7 @@ function AddToLoadMenu({ shipment, loads, onDone }: { shipment: PendingShipment;
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not add to load"); }
     finally { setSaving(false); }
   }
-  return <select disabled={saving} value="" onChange={(event) => event.target.value && add(event.target.value)} aria-label="Add to planned load" className="ml-auto max-w-[150px] rounded-lg border border-[#dce8e3] bg-[#f7faf9] px-2 py-1 text-xs font-bold text-[#0f5448] outline-none">
-    <option value="">Add to load…</option>
-    {loads.map((row) => <option key={row.id} value={row.id}>{row.load_number} · {row.registration_number}</option>)}
-  </select>;
+  return <CustomSelect variant="compact" aria-label="Add to planned load" placeholder="Add to load…" disabled={saving} value="" onValueChange={(v) => v && add(v)} options={loads.map((row) => ({ value: row.id, label: `${row.load_number} · ${row.registration_number}` }))} className="ml-auto h-8 max-w-[150px] bg-[#f7faf9] text-[#0f5448]" containerClassName="ml-auto w-auto" />;
 }
 
 /** Mounted fresh (keyed) each time it opens, so initial state comes straight from props. */

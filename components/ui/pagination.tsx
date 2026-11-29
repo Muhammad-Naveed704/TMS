@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -27,9 +28,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
         {onPageSizeChange && (
           <label className="flex items-center gap-1.5">
             Rows
-            <select value={pageSize} onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }} className="h-8 rounded-lg border border-[#dce8e3] bg-white px-2 font-bold text-[#153d34] outline-none">
-              {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
+            <CustomSelect variant="compact" aria-label="Rows per page" value={String(pageSize)} onValueChange={(v) => { onPageSizeChange(Number(v)); onPageChange(1); }} options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))} containerClassName="w-auto" className="h-8 min-w-[64px] px-2 text-[#153d34]" />
           </label>
         )}
       </div>

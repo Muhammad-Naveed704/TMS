@@ -13,6 +13,7 @@ import { FloatingInput } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Pagination, type Paged } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { DocumentDialog } from "@/components/print/document-dialog";
 
 type RecordRow = Record<string, string | number | boolean | null> & { id: string };
 type Field = {
@@ -23,8 +24,8 @@ type Field = {
 type ResourceConfig = {
   title: string; description: string; singular: string; icon: typeof Truck; search: string;
   statusFilter?: { label: string; options: string[] };
-  /** optional printable document for a row (opens in a new tab) */
-  printHref?: (row: RecordRow) => string;
+  /** optional printable document for a row (opens in a dialog on this page) */
+  printKind?: "invoice";
   fields: Field[];
   columns: { key: string; label: string; format?: (row: RecordRow) => React.ReactNode }[];
 };
@@ -67,7 +68,7 @@ const configs: Record<CRMResource, ResourceConfig> = {
     columns: [{ key: "employee_code", label: "ID" }, { key: "name", label: "Driver" }, { key: "phone", label: "Phone" }, { key: "license_number", label: "License" }, { key: "license_expires_on", label: "Licence expiry", format: (r) => <span className={cn(r.license_expires_on && String(r.license_expires_on) < isoToday() && "font-black text-rose-600")}>{day(r.license_expires_on)}</span> }, { key: "safety_score", label: "Safety", format: (r) => <strong className="text-emerald-700">{r.safety_score}/100</strong> }, { key: "current_hours", label: "Hours today", format: (r) => `${r.current_hours}h` }, { key: "status", label: "Status", format: (r) => statusBadge(r.status) }],
   },
   vehicles: {
-    title: "Fleet assets", description: "Vehicle registry, capacity, telemetry and maintenance readiness.", singular: "vehicle", icon: Truck, search: "Search registration, make, model or location...",
+    title: "Vehicles", description: "Vehicle registry, capacity, telemetry and maintenance readiness.", singular: "vehicle", icon: Truck, search: "Search registration, make, model or location...",
     statusFilter: { label: "All statuses", options: ["available", "on_route", "maintenance", "offline"] },
     fields: [
       { key: "registration_number", label: "Registration number", required: true, example: "e.g. LES-4419" }, { key: "make", label: "Make", required: true, example: "e.g. Hino" },
@@ -81,7 +82,7 @@ const configs: Record<CRMResource, ResourceConfig> = {
   },
   invoices: {
     title: "Accounts & billing", description: "Invoice lifecycle, receivables and payment reconciliation.", singular: "invoice", icon: WalletCards, search: "Search invoice, shipment or client...",
-    printHref: (row) => `/print/invoice/${row.id}`,
+    printKind: "invoice",
     statusFilter: { label: "All statuses", options: ["draft", "sent", "paid", "overdue", "void"] },
     fields: [
       { key: "invoice_number", label: "Invoice number", required: true, example: "e.g. INV-2026-00125" }, { key: "shipment_id", label: "Delivered shipment", type: "shipment", required: true, example: "Select a delivered shipment to bill", wide: true },
@@ -123,6 +124,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   const [loading, setLoading] = useState(true); const [open, setOpen] = useState(false); const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [form, setForm] = useState<Record<string, string | number>>({});
+  const [printId, setPrintId] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]); const [shipments, setShipments] = useState<ShipmentOption[]>([]);
 
   const load = useCallback(async () => {
@@ -204,7 +206,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     <Card className="overflow-hidden border-[#dce8e3]">
       <div className="flex flex-col gap-3 border-b border-[#edf2ef] p-4 lg:flex-row">
         <label className="relative flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder={config.search} className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f6faf8] pl-10 pr-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white focus:ring-4 focus:ring-emerald-50" /></label>
-        {config.statusFilter && <select aria-label="Status filter" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="h-11 rounded-xl border border-[#dce8e3] bg-white px-3 text-sm font-bold capitalize text-[#45665d] outline-none"><option value="">{config.statusFilter.label}</option>{config.statusFilter.options.map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}</select>}
+        {config.statusFilter && <CustomSelect variant="compact" aria-label="Status filter" value={status} onValueChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: config.statusFilter.label }, ...config.statusFilter.options.map((option) => ({ value: option, label: option.replaceAll("_", " ") }))]} className="h-11 min-w-[160px] text-sm capitalize" />}
         <button onClick={load} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-sm font-bold text-[#54736b]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Refresh</button>
         <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#eef7f4] px-3 text-xs font-bold text-[#0f5448]"><Database size={15} />{total.toLocaleString()} records</span>
       </div>
@@ -213,7 +215,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
         <tbody className="divide-y divide-[#edf2ef]">
           {rows.map((row, index) => <motion.tr initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * .02, .2) }} key={row.id} className="hover:bg-[#f8fbfa]">
             {config.columns.map((column) => <td key={column.key} className="max-w-[240px] truncate px-4 py-4 text-[13px] font-semibold text-[#46675e] first:pl-5">{column.format ? column.format(row) : String(row[column.key] ?? "—")}</td>)}
-            <td className="px-5 py-4"><div className="flex justify-end gap-1">{config.printHref && <a href={config.printHref(row)} target="_blank" rel="noreferrer" aria-label="Print" title="Print / save as PDF" className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Printer size={15} /></a>}<button aria-label="Edit" onClick={() => showEdit(row)} className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Pencil size={15} /></button><button aria-label="Delete" onClick={() => remove(row)} className="grid size-8 place-items-center rounded-lg text-[#9aa9a5] hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button></div></td>
+            <td className="px-5 py-4"><div className="flex justify-end gap-1">{config.printKind && <button type="button" onClick={() => setPrintId(row.id)} aria-label="View / print" title="View / print / save as PDF" className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Printer size={15} /></button>}<button aria-label="Edit" onClick={() => showEdit(row)} className="grid size-8 place-items-center rounded-lg text-[#5f7e75] hover:bg-[#e9f5f1] hover:text-[#0f5448]"><Pencil size={15} /></button><button aria-label="Delete" onClick={() => remove(row)} className="grid size-8 place-items-center rounded-lg text-[#9aa9a5] hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button></div></td>
           </motion.tr>)}
           {!loading && rows.length === 0 && <tr><td colSpan={config.columns.length + 1} className="px-5 py-16 text-center"><Database size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 font-bold text-[#54736b]">No records found</p><p className="mt-1 text-sm text-[#91a49f]">Add the first {config.singular} or adjust your search and filters.</p></td></tr>}
         </tbody>
@@ -235,5 +237,6 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
         </form>
       </Dialog.Content>
     </Dialog.Portal></Dialog.Root>
+    {printId && config.printKind && <DocumentDialog kind={config.printKind} id={printId} onClose={() => setPrintId(null)} />}
   </div>;
 }

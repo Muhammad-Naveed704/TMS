@@ -122,3 +122,12 @@ section[aria-labelledby="recent-expenses-title"] > div {
   .page-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .page-grid > * { grid-column: 1 / -1 !important; }
 }
+
+/* Branded loader */
+@keyframes fp-spin { to { transform: rotate(360deg); } }
+@keyframes fp-progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+@keyframes fp-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.fp-loader-ring { background: conic-gradient(from 0deg, transparent 0 55%, #ef6c3b 75%, #0f5448 100%); animation: fp-spin 1.1s linear infinite; }
+.fp-loader-bar { animation: fp-progress 1.4s cubic-bezier(.4,0,.2,1) infinite; }
+.fp-loader-float { animation: fp-float 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fp-loader-ring, .fp-loader-bar, .fp-loader-float { animation-duration: 0s; animation-iteration-count: 1; } }

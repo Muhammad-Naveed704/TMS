@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
 import type { MapStop } from "./leaflet-map";
 
 type TrackedVehicle = {
@@ -104,9 +105,7 @@ export function TrackingWorkspace() {
 
       {/* Mobile: compact selector since the side list is hidden */}
       <div className="absolute left-4 right-4 top-16 z-[500] lg:hidden">
-        <select value={selected?.id ?? ""} onChange={(e) => choose(e.target.value)} aria-label="Select vehicle" className="h-10 w-full rounded-xl border border-[#dce8e3] bg-white px-3 text-sm font-bold text-[#153d34]">
-          <option value="">Select a truck to see its route</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.registration_number} · {statusLabel[v.status]}</option>)}
-        </select>
+        <CustomSelect variant="compact" aria-label="Select vehicle" placeholder="Select a truck to see its route" value={selected?.id ?? ""} onValueChange={choose} options={vehicles.map((v) => ({ value: v.id, label: `${v.registration_number} · ${statusLabel[v.status]}` }))} className="h-10 bg-white text-sm" />
       </div>
 
       {/* Below xl the details are a collapsible bottom sheet so the map stays visible */}

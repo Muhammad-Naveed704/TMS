@@ -173,7 +173,7 @@ export function CustomSelect({
               sideOffset={6}
               align="start"
               className={cn(
-                "radix-select-content z-[100] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-[#d3e2dc] bg-white p-1.5",
+                "radix-select-content z-[1200] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-[#d3e2dc] bg-white p-1.5",
                 "shadow-[0_18px_48px_rgba(9,63,54,0.16),0_4px_12px_rgba(9,63,54,0.06)]",
               )}
             >

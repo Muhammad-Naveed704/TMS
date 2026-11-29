@@ -14,11 +14,11 @@ import { useNotifications } from "./use-notifications";
 import { ProfileMenu } from "./profile-menu";
 
 const titles: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "Control tower", subtitle: "Live operational overview" },
+  "/": { title: "Dashboard", subtitle: "Live operational overview" },
   "/shipments": { title: "Shipments", subtitle: "Manage loads and delivery execution" },
   "/tracking": { title: "Live tracking", subtitle: "Real-time vehicle visibility" },
   "/routes": { title: "Routes & dispatch", subtitle: "Plan and optimize daily movement" },
-  "/fleet": { title: "Fleet", subtitle: "Vehicles, assets and utilization" },
+  "/fleet": { title: "Vehicles", subtitle: "Trucks, capacity and service readiness" },
   "/drivers": { title: "Drivers", subtitle: "Performance, hours and availability" },
   "/clients": { title: "Customer CRM", subtitle: "Shippers, contacts and commercial terms" },
   "/maintenance": { title: "Maintenance", subtitle: "Service schedules and work orders" },

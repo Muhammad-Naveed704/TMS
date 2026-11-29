@@ -2,14 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Bot,
   CalendarDays,
   Check,
-  ChevronDown,
   Clock3,
   Database,
   Download,
@@ -20,9 +18,8 @@ import {
   RefreshCw,
   Route,
   Search,
-  Send,
-  Sparkles,
   Truck,
+  UserRound,
   X,
 } from "lucide-react";
 import {
@@ -146,6 +143,7 @@ function Metric({
   label,
   value,
   change,
+  tag,
   note,
   icon: Icon,
   accent,
@@ -155,7 +153,10 @@ function Metric({
 }: {
   label: string;
   value: string;
-  change: string;
+  /** trend vs comparison period, e.g. "+12%" (coloured up/down badge) */
+  change?: string;
+  /** neutral badge when there is no trend, e.g. "84 on route" */
+  tag?: string;
   note: string;
   icon: typeof Truck;
   accent: string;
@@ -164,7 +165,7 @@ function Metric({
   invert?: boolean;
   delay?: number;
 }) {
-  const up = !change.startsWith("-");
+  const up = change ? !change.startsWith("-") : true;
   const positive = invert ? !up : up;
   return (
     <motion.article
@@ -188,19 +189,23 @@ function Metric({
         >
           <Icon size={20} />
         </span>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold",
-            featured
-              ? "bg-white/18 text-white"
-              : positive
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-rose-50 text-rose-700",
-          )}
-        >
-          {up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-          {change}
-        </span>
+        {change ? (
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold",
+              featured
+                ? "bg-white/18 text-white"
+                : positive
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-rose-50 text-rose-700",
+            )}
+          >
+            {up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+            {change}
+          </span>
+        ) : tag ? (
+          <span className="inline-flex items-center rounded-full bg-[#f2f7f5] px-2 py-1 text-xs font-extrabold text-[#45665d]">{tag}</span>
+        ) : null}
       </div>
       <p
         className={cn(
@@ -456,8 +461,6 @@ export function ExecutiveDashboard() {
     "day" | "week" | "month"
   >("day");
   const [refreshing, setRefreshing] = useState(false);
-  const [aiInput, setAiInput] = useState("");
-  const [aiMessages, setAiMessages] = useState<string[]>([]);
   const query = useMemo(() => {
     const params = new URLSearchParams({ from: range.from, to: range.to, compare, page: String(page), pageSize: String(pageSize) });
     Object.entries(filters).forEach(([key, value]) => value && params.set(key, value));
@@ -554,23 +557,6 @@ export function ExecutiveDashboard() {
     () => Math.max(0, ...chartData.map((item) => Number(item[chartMode]))),
     [chartData, chartMode],
   );
-  function askAi(event: React.FormEvent) {
-    event.preventDefault();
-    if (!aiInput.trim()) return;
-    const question = aiInput;
-    setAiInput("");
-    const q = question.toLowerCase();
-    const c = data.current, ch = data.change;
-    let answer: string;
-    if (/(cost|expense|kharch|fuel|diesel)/.test(q)) answer = `Operating expenses are ${currency(c.expenses)} for ${prettyDate(data.period.from)} – ${prettyDate(data.period.to)}, ${signed(ch.expenses)} vs the comparison period, while revenue moved ${signed(ch.revenue)}. ${ch.expenses > ch.revenue ? "Costs are growing faster than revenue — review fuel per trip and empty return legs." : "Revenue is outpacing cost growth, so margins are improving."}`;
-    else if (/(margin|profit|munafa)/.test(q)) answer = `Profit is ${currency(c.profit)} on ${currency(c.revenue)} revenue — a ${c.margin}% contribution margin (${signed(ch.margin, " pts")} vs comparison).`;
-    else if (/(fleet|truck|vehicle|utili|gari)/.test(q)) answer = `${data.fleet.on_route} of ${data.fleet.total} vehicles are on route (${data.fleet.utilization}% utilization), ${data.fleet.available} available and ${data.fleet.maintenance} in maintenance.`;
-    else if (/(delay|late|on.?time|exception)/.test(q)) answer = `On-time delivery is ${c.on_time_rate}% (${signed(ch.on_time_rate, " pts")}). ${data.shipments.exceptions} shipment(s) are running late right now and ${data.shipments.pending} are waiting for a truck.`;
-    else if (/(collect|receiv|invoice|payment|overdue)/.test(q)) answer = `Open receivables are ${currency(data.finance.receivables)}, of which ${currency(data.finance.overdue)} is overdue. Chase overdue invoices first in Accounts & billing.`;
-    else if (/(revenue|sales|income|freight)/.test(q)) answer = `Freight revenue is ${currency(c.revenue)} from ${c.shipments} shipments (${signed(ch.revenue)} revenue, ${signed(ch.shipments)} volume vs comparison).`;
-    else answer = data.insight;
-    setAiMessages((items) => [...items, `“${question}” — ${answer}`]);
-  }
 
   return (
     <div className="space-y-5">
@@ -687,24 +673,16 @@ export function ExecutiveDashboard() {
             ["client_id", "All clients", data.options.clients.map((x) => ({ value: x.id, label: x.name }))],
             ["driver_id", "All drivers", data.options.drivers.map((x) => ({ value: x.id, label: x.name }))],
           ] as const).map(([key, placeholder, options]) => (
-            <label
+            <CustomSelect
               key={key}
-              className={cn(
-                "relative inline-flex h-9 items-center rounded-xl border bg-white text-xs font-bold hover:border-[#a9c2ba]",
-                filters[key] ? "border-[#0f5448] text-[#0f5448]" : "border-[#dce8e3] text-[#45665d]",
-              )}
-            >
-              <select
-                aria-label={placeholder}
-                value={filters[key]}
-                onChange={(e) => setFilter(key, e.target.value)}
-                className="h-full max-w-[180px] cursor-pointer appearance-none bg-transparent pl-3 pr-8 outline-none"
-              >
-                <option value="">{placeholder}</option>
-                {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-              </select>
-              <ChevronDown size={13} className="pointer-events-none absolute right-2.5" />
-            </label>
+              variant="compact"
+              aria-label={placeholder}
+              value={filters[key]}
+              onValueChange={(value) => setFilter(key, value)}
+              options={[{ value: "", label: placeholder }, ...options]}
+              containerClassName="w-auto"
+              className={cn("h-9 max-w-[200px]", filters[key] && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")}
+            />
           ))}
           {activeFilters > 0 && (
             <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); setPage(1); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#df5d2d] hover:bg-orange-50">
@@ -717,7 +695,7 @@ export function ExecutiveDashboard() {
         </div>
       </motion.section>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <Metric
           featured
           label="Gross freight revenue"
@@ -755,6 +733,24 @@ export function ExecutiveDashboard() {
           icon={Clock3}
           accent="bg-emerald-50 text-emerald-600"
           delay={0.2}
+        />
+        <Metric
+          label="Total vehicles"
+          value={data.fleet.total.toLocaleString()}
+          tag={`${data.fleet.on_route} on route`}
+          note={`${data.fleet.available} available · ${data.fleet.maintenance} in maintenance`}
+          icon={Truck}
+          accent="bg-orange-50 text-[#ef6c3b]"
+          delay={0.26}
+        />
+        <Metric
+          label="Total drivers"
+          value={data.drivers.total.toLocaleString()}
+          tag={`${data.drivers.available} available`}
+          note={`Safety average ${data.drivers.average_score} · ${data.drivers.hours_alerts} near hours limit`}
+          icon={UserRound}
+          accent="bg-sky-50 text-sky-600"
+          delay={0.32}
         />
       </div>
 
@@ -974,15 +970,15 @@ export function ExecutiveDashboard() {
                 className="h-9 w-64 rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-3 text-xs outline-none focus:border-[#66a595]"
               />
             )}
-            <select
+            <CustomSelect
+              variant="compact"
               aria-label="Status filter"
               value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-              className="h-9 rounded-xl border border-[#dce8e3] bg-white px-2 text-xs font-bold text-[#45665d] outline-none"
-            >
-              <option value="">All statuses</option>
-              {["pending", "assigned", "in_transit", "delayed", "delivered", "cancelled"].map((status) => <option key={status} value={status}>{status.replace("_", " ")}</option>)}
-            </select>
+              onValueChange={(value) => { setStatusFilter(value); setPage(1); }}
+              options={[{ value: "", label: "All statuses" }, ...["pending", "assigned", "in_transit", "delayed", "delivered", "cancelled"].map((status) => ({ value: status, label: status.replace("_", " ") }))]}
+              containerClassName="w-auto"
+              className="h-9 min-w-[130px] capitalize"
+            />
             <button onClick={exportCsv} disabled={exporting || !data.recentTotal} className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#45665d] disabled:opacity-50">
               {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
               Export
@@ -1079,69 +1075,6 @@ export function ExecutiveDashboard() {
         <Pagination page={page} pageSize={pageSize} total={data.recentTotal} onPageChange={setPage} onPageSizeChange={setPageSize} />
       </motion.section>
 
-      <motion.section
-        variants={fadeUp}
-        initial="hidden"
-        animate="visible"
-        transition={{ delay: 0.4 }}
-        className="relative overflow-hidden rounded-[26px] border border-[#23695b] bg-[linear-gradient(125deg,#0a4339,#0f584b_60%,#173c34)] p-5 text-white shadow-[0_18px_50px_rgba(8,55,47,.2)]"
-      >
-        <div className="absolute -right-14 -top-20 size-72 rounded-full bg-orange-400/10 blur-2xl" />
-        <div className="relative flex flex-col gap-5 lg:flex-row">
-          <div className="flex-1">
-            <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-2xl bg-white/10 text-[#ff9168]">
-                <Sparkles size={21} />
-              </span>
-              <div>
-                <h3 className="text-lg font-black">
-                  FleetPulse AI Operations Brief
-                </h3>
-                <p className="text-xs text-emerald-100/65">
-                  Grounded in current dashboard metrics
-                </p>
-              </div>
-              <span className="ml-auto hidden rounded-full bg-[#ef6c3b] px-3 py-1 text-[11px] font-extrabold sm:block">
-                Numbers verified
-              </span>
-            </div>
-            <AnimatePresence mode="popLayout">
-              <motion.div
-                key={aiMessages.length}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-5 rounded-2xl border border-white/10 bg-black/10 p-4 text-sm leading-7 text-emerald-50"
-              >
-                {aiMessages.at(-1) ?? data.insight}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-          <form
-            onSubmit={askAi}
-            className="flex w-full flex-col justify-end gap-3 lg:w-[380px]"
-          >
-            <label className="text-xs font-bold text-emerald-100/70">
-              Ask about margins, fleet, delays or collections
-            </label>
-            <div className="flex gap-2 rounded-2xl border border-white/15 bg-black/15 p-2">
-              <input
-                value={aiInput}
-                onChange={(e) => setAiInput(e.target.value)}
-                placeholder="Why are costs rising?"
-                className="min-w-0 flex-1 bg-transparent px-2 text-sm text-white outline-none placeholder:text-emerald-100/35"
-              />
-              <button className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ef6c3b] text-white hover:bg-[#ff7d4d]">
-                <Send size={17} />
-              </button>
-            </div>
-            <p className="text-[11px] text-emerald-100/45">
-              <Bot size={12} className="mr-1 inline" />
-              Rule-based local insight engine; connect an AI provider later if
-              needed.
-            </p>
-          </form>
-        </div>
-      </motion.section>
     </div>
   );
 }
