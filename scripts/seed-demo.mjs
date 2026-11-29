@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Pool } from "pg";
+import { pgConnection } from "./db-ssl.mjs";
 
 try { process.loadEnvFile?.(resolve(process.cwd(), ".env.local")); } catch { /* may already be set */ }
 if (!process.env.DATABASE_URL) { console.error("DATABASE_URL is missing (.env.local)."); process.exit(1); }
@@ -274,7 +275,7 @@ const drivingNow = new Set(rows.loads.filter((l) => l.status === "in_transit").m
 drivers.forEach((d, i) => { d.status = drivingNow.has(d.id) ? "driving" : i === drivers.length - 1 ? "suspended" : i === drivers.length - 2 ? "off_duty" : "available"; d.hours = d.status === "driving" ? round(between(2, 9.5), 1) : 0; });
 
 // ---------- write ----------
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined });
+const pool = new Pool(pgConnection(process.env.DATABASE_URL));
 async function bulk(client, table, columns, data) {
   for (let i = 0; i < data.length; i += 500) {
     const chunk = data.slice(i, i + 500);

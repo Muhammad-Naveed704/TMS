@@ -1,5 +1,6 @@
 import "server-only";
 import { Pool, type PoolClient, types } from "pg";
+import { pgConnection } from "./db-ssl";
 
 types.setTypeParser(1700, (value: string) => Number(value));
 types.setTypeParser(20, (value: string) => Number(value));
@@ -15,11 +16,10 @@ function createPool() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not configured. Copy .env.example to .env.local.");
   return new Pool({
-    connectionString,
+    ...pgConnection(connectionString),
     max: process.env.NODE_ENV === "production" ? 20 : 5,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 8_000,
-    ssl: connectionString.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined,
   });
 }
 

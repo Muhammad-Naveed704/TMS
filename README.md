@@ -106,6 +106,7 @@ Add these to `.env.local` locally and to the Vercel project's environment variab
 | `RESEND_API_KEY` | API key from [resend.com](https://resend.com) used to send password-reset emails. Without it (local dev) the reset link is printed in the server console. **Required in production.** |
 | `MAIL_FROM` | Sender, e.g. `FleetPulse <no-reply@yourdomain.com>` (the domain must be verified in Resend). |
 | `APP_URL` | Public base URL used in emailed links, e.g. `https://app.yourdomain.com`. |
+| `DATABASE_CA_CERT` | *(optional)* PEM text of the database's root CA (Supabase: Project Settings → Database → SSL certificate). Used to **verify** the TLS connection. If not set, the app reads `cert/prod-ca-2021.crt`. Without either, TLS is used but the server is not verified. |
 
 Built-in protections: 5 failed sign-ins per email (20 per IP) in 15 minutes triggers a temporary block; reset links are single-use and expire in 30 minutes; sessions end after 24 hours of inactivity (7 days max); passwords need 10+ characters with upper, lower and a number.
 

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Pool } from "pg";
+import { pgConnection } from "./db-ssl.mjs";
 
 try { process.loadEnvFile?.(resolve(process.cwd(), ".env.local")); } catch { /* DATABASE_URL may already be in the environment */ }
 
@@ -9,10 +10,7 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined,
-});
+const pool = new Pool(pgConnection(process.env.DATABASE_URL));
 
 try {
   const schema = await readFile(resolve(process.cwd(), "database/schema.sql"), "utf8");
