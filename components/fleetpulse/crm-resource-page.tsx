@@ -14,6 +14,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { Pagination, type Paged } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
 import { DocumentDialog } from "@/components/print/document-dialog";
+import { PageLoader } from "@/components/ui/app-loader";
 
 type RecordRow = Record<string, string | number | boolean | null> & { id: string };
 type Field = {
@@ -121,7 +122,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   const [rows, setRows] = useState<RecordRow[]>([]); const [total, setTotal] = useState(0);
   const [query, setQuery] = useState(initialQuery); const [status, setStatus] = useState(initialStatus);
   const [page, setPage] = useState(1); const [pageSize, setPageSize] = useState(10);
-  const [loading, setLoading] = useState(true); const [open, setOpen] = useState(false); const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false); const [open, setOpen] = useState(false); const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [form, setForm] = useState<Record<string, string | number>>({});
   const [printId, setPrintId] = useState<string | null>(null);
@@ -136,7 +137,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
       const result = await api.get<Paged<RecordRow>>(`/api/crm/${resource}?${params}`);
       setRows(result.rows); setTotal(result.total);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Database request failed"); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setReady(true); }
   }, [query, status, page, pageSize, resource]);
   useEffect(() => { const timer = setTimeout(load, 220); return () => clearTimeout(timer); }, [load]);
 
@@ -198,6 +199,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     catch (error) { toast.error(error instanceof Error ? error.message : "Delete failed"); }
   }
 
+  if (!ready) return <PageLoader message="Loading records" />;
   return <div>
     <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><Icon size={21} /></span><div><h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{config.title}</h2><p className="mt-1 text-sm text-[#789088]">{config.description}</p></div></div>

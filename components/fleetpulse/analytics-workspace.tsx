@@ -16,6 +16,7 @@ import { api } from "@/lib/api-client";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { PageLoader } from "@/components/ui/app-loader";
 
 // ---------- types ----------
 type Granularity = "day" | "week" | "month";
@@ -103,7 +104,7 @@ export function AnalyticsWorkspace() {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [preset, setPreset] = useState<PresetKey>("12m");
   const [data, setData] = useState<Analytics | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
   const query = useMemo(() => {
@@ -116,7 +117,7 @@ export function AnalyticsWorkspace() {
     setLoading(true);
     try { setData(await api.get<Analytics>(`/api/analytics?${query}`)); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not load analytics"); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setReady(true); }
   }, [query]);
   useEffect(() => { const timer = setTimeout(load, 120); return () => clearTimeout(timer); }, [load]);
 
@@ -149,6 +150,7 @@ export function AnalyticsWorkspace() {
     toast.success("Trend exported", { description: `${data.series.length} rows downloaded as CSV` });
   }
 
+  if (!ready) return <PageLoader message="Loading analytics" />;
   return (
     <div className="space-y-5">
       {/* header */}

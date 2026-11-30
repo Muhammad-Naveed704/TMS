@@ -39,6 +39,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
+import { PageLoader } from "@/components/ui/app-loader";
 
 type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number };
 type DashboardData = {
@@ -558,6 +559,7 @@ export function ExecutiveDashboard() {
     [chartData, chartMode],
   );
 
+  if (mode === "loading") return <PageLoader message="Loading dashboard" />;
   return (
     <div className="space-y-5">
       <motion.section

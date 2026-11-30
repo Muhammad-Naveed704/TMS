@@ -10,6 +10,7 @@ import { Badge, Button } from "@/components/ui/primitives";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { cn } from "@/lib/utils";
+import { PageLoader } from "@/components/ui/app-loader";
 
 type PendingShipment = {
   id: string; shipment_number: string; consignment_number: string; client_name: string;
@@ -37,7 +38,7 @@ const empty: Board = { loads: [], unassigned: [], vehicles: [], drivers: [] };
 
 export function DispatchBoard() {
   const [board, setBoard] = useState<Board>(empty);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadedAt, setLoadedAt] = useState(0);
   const [dialog, setDialog] = useState<{ mode: "create"; preselect?: string } | { mode: "edit"; load: Load } | null>(null);
@@ -46,7 +47,7 @@ export function DispatchBoard() {
     setLoading(true);
     try { setBoard(await api.get<Board>("/api/loads")); setLoadedAt(Date.now()); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not load dispatch board"); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setReady(true); }
   }, []);
   useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
 
@@ -84,6 +85,7 @@ export function DispatchBoard() {
     { key: "done", title: "Completed", tone: "bg-emerald-500", count: done.length },
   ] as const;
 
+  if (!ready) return <PageLoader message="Loading dispatch board" />;
   return <>
     <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>

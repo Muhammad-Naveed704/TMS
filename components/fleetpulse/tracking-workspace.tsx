@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
 import type { MapStop } from "./leaflet-map";
+import { PageLoader } from "@/components/ui/app-loader";
 
 type TrackedVehicle = {
   id: string; registration_number: string; make: string; model: string; vehicle_type: string; capacity_tons: number;
@@ -33,7 +34,7 @@ export function TrackingWorkspace() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | TrackedVehicle["status"]>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [detailOpen, setDetailOpen] = useState(true);
   const [fitAll, setFitAll] = useState(0);
@@ -42,7 +43,7 @@ export function TrackingWorkspace() {
     setLoading(true);
     try { setData(await api.get<TrackingData>("/api/tracking")); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not load fleet positions"); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setReady(true); }
   }, []);
 
   useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
@@ -63,6 +64,7 @@ export function TrackingWorkspace() {
   const secondsAgo = data ? Math.max(0, Math.round((now - new Date(data.fetched_at).getTime()) / 1000)) : null;
   const choose = (id: string) => { setSelectedId(id); setDetailOpen(true); };
 
+  if (!ready) return <PageLoader message="Loading live fleet" />;
   return <div className="-m-4 flex h-[calc(100vh-76px)] min-h-[680px] overflow-hidden sm:-m-6 lg:-m-7">
     <aside className="hidden w-[330px] shrink-0 border-r border-[#dce8e3] bg-white lg:flex lg:flex-col">
       <div className="border-b border-[#edf2ef] p-4">

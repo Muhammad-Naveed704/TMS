@@ -45,3 +45,8 @@ export function SectionLoader({ message = "Loading", className }: { message?: st
     </div>
   </div>;
 }
+
+/** Loader that fills a tab's content area until its first data fetch finishes. */
+export function PageLoader({ message = "Loading" }: { message?: string }) {
+  return <SectionLoader message={message} className="min-h-[calc(100vh-190px)]" />;
+}

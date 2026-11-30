@@ -12,6 +12,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { Pagination, paginate, type Paged } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { PageLoader } from "@/components/ui/app-loader";
 
 type DocumentRow = { entity_type: "driver" | "vehicle"; entity_id: string; entity_name: string; entity_code: string; document_type: string; expires_on: string; days_left: number; state: "expired" | "expiring" | "valid" };
 type Summary = { expired_documents: number; expiring_documents: number; total_documents: number; compliance_score: number; open_incidents: number; incidents_this_month: number; incident_cost_ytd: number; open_high_severity: number };
@@ -36,7 +37,7 @@ export function ComplianceWorkspace() {
   const [docState, setDocState] = useState<"all" | "expired" | "expiring" | "valid">("all");
   const [docEntity, setDocEntity] = useState<"all" | "driver" | "vehicle">("all");
   const [docPage, setDocPage] = useState(1); const [docSize, setDocSize] = useState(10);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
 
   const [incidents, setIncidents] = useState<Paged<Incident>>({ rows: [], total: 0, page: 1, pageSize: 10 });
   const [q, setQ] = useState(""); const [status, setStatus] = useState("all"); const [severity, setSeverity] = useState("all"); const [type, setType] = useState("all");
@@ -48,7 +49,7 @@ export function ComplianceWorkspace() {
     setLoading(true);
     try { setData(await api.get<ComplianceData>(`/api/compliance?window=${windowDays}`)); }
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not load compliance data"); }
-    finally { setLoading(false); }
+    finally { setLoading(false); setReady(true); }
   }, [windowDays]);
 
   const loadIncidents = useCallback(async () => {
@@ -86,6 +87,7 @@ export function ComplianceWorkspace() {
     { label: "Incident cost (YTD)", value: money(s.incident_cost_ytd), note: "Fines, repairs and claims", icon: CircleDollarSign, tone: "bg-indigo-50 text-indigo-700" },
   ];
 
+  if (!ready) return <PageLoader message="Loading compliance" />;
   return <div className="space-y-5">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>

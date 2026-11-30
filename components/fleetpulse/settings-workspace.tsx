@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { ProfilesPanel } from "./profiles-panel";
 import { UserTabsDialog } from "./user-tabs-dialog";
+import { SectionLoader } from "@/components/ui/app-loader";
 
 type TabKey = "general" | "notifications" | "tracking" | "team" | "profiles" | "security";
 type Role = {
@@ -751,11 +752,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
           </nav>
         </aside>
         <main className="min-w-0 space-y-5">
-          {loading && (
-            <div className="grid h-56 place-items-center rounded-[16px] border border-[#d8e5e0] bg-white">
-              <RefreshCw className="animate-spin text-[#0f5448]" />
-            </div>
-          )}
+          {loading && <SectionLoader message="Loading settings" className="min-h-[50vh] rounded-[16px] border border-[#d8e5e0] bg-white" />}
           {!loading && tab === "general" && org && (
             <>
               <Panel
