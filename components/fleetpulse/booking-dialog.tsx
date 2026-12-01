@@ -124,10 +124,12 @@ type BookingDialogProps = {
   onSaved?: (shipment: SavedShipment, mode: "create" | "edit") => void;
   /** Open the bilty for printing right after a new booking (default true). */
   printAfterCreate?: boolean;
+  /** Render the booking form inline in the current page instead of in a modal. */
+  presentation?: "modal" | "page";
 };
 
 /** New booking / edit booking dialog. After a new booking it opens the bilty so it can be printed. */
-export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger, onSaved, printAfterCreate = true }: BookingDialogProps) {
+export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger, onSaved, printAfterCreate = true, presentation = "modal" }: BookingDialogProps) {
   const t = useT();
   const [openState, setOpenState] = useState(false);
   const [biltyId, setBiltyId] = useState<string | null>(null);
@@ -142,6 +144,15 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
     setOpen(false);
     onSaved?.(record, editing ? "edit" : "create");
     if (!editing && printAfterCreate) setBiltyId(record.id);
+  }
+
+  if (presentation === "page") {
+    if (!open) return null;
+    return (
+      <section className="mx-auto w-full max-w-5xl overflow-hidden rounded-[24px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
+        <BookingForm shipmentId={shipment?.id} onSaved={saved} onCancel={() => setOpen(false)} />
+      </section>
+    );
   }
 
   return (
@@ -175,7 +186,7 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
                 <X size={18} />
               </Dialog.Close>
             </div>
-            <BookingForm shipmentId={shipment?.id} onSaved={saved} />
+            <BookingForm shipmentId={shipment?.id} onSaved={saved} onCancel={() => setOpen(false)} />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
@@ -185,7 +196,7 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
 }
 
 /** Mounted fresh each time the dialog opens, so the form always starts clean (or from the saved booking). */
-function BookingForm({ shipmentId, onSaved }: { shipmentId?: string; onSaved: (shipment: SavedShipment) => void }) {
+function BookingForm({ shipmentId, onSaved, onCancel }: { shipmentId?: string; onSaved: (shipment: SavedShipment) => void; onCancel: () => void }) {
   const t = useT();
   const cityListId = useId();
   const [clients, setClients] = useState<Client[]>([]);
@@ -368,11 +379,9 @@ function BookingForm({ shipmentId, onSaved }: { shipmentId?: string; onSaved: (s
       )}
 
       <div className="mt-2 flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
-        <Dialog.Close asChild>
-          <Button type="button" variant="secondary">
-            {t("Close")}
-          </Button>
-        </Dialog.Close>
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          {t(shipmentId ? "Cancel" : "Close")}
+        </Button>
         <button
           disabled={saving}
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white hover:bg-[#0b4138] disabled:opacity-60"

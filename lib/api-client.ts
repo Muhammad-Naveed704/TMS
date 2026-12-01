@@ -33,7 +33,11 @@ function readableError(body: { error?: string; details?: { fieldErrors?: Record<
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
+    const headers = new Headers(init?.headers);
+    if (!(typeof FormData !== "undefined" && init?.body instanceof FormData) && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    response = await fetch(url, { ...init, headers });
   } catch {
     throw new ApiClientError(tr("Cannot reach the server. Check your connection and try again."), 0);
   }
@@ -46,6 +50,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   get: <T>(url: string) => request<T>(url),
   post: <T>(url: string, data: unknown) => request<T>(url, { method: "POST", body: JSON.stringify(data) }),
+  postForm: <T>(url: string, data: FormData) => request<T>(url, { method: "POST", body: data }),
   patch: <T>(url: string, data: unknown) => request<T>(url, { method: "PATCH", body: JSON.stringify(data) }),
   delete: (url: string) => request<{ success: true }>(url, { method: "DELETE" }),
 };

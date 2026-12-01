@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
+import { subMonths } from "date-fns";
 import {
+  ArrowLeft,
   ArrowDownRight,
   ArrowUpRight,
-  CalendarDays,
   Clock3,
   Database,
   Download,
   Fuel,
   MapPin,
   PackageCheck,
+  Plus,
   RefreshCw,
   Route,
   Search,
@@ -32,12 +34,13 @@ import {
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { Badge } from "@/components/ui/primitives";
-import { Pagination } from "@/components/ui/pagination";
+import { DateRangePicker, type DateRangePreset } from "@/components/ui/date-range-picker";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
 import { label } from "@/lib/labels";
 import { PageLoader } from "@/components/ui/app-loader";
 import { BookingDialog } from "./booking-dialog";
+import { DocumentDialog } from "@/components/print/document-dialog";
 import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
 
@@ -115,15 +118,23 @@ const fallback: DashboardData = {
 const isoDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 const presetRange = (preset: string) => {
   const to = new Date();
-  const from = new Date(to);
-  if (preset === "Today") { /* same day */ }
-  else if (preset === "7 days") from.setDate(to.getDate() - 6);
+  const from = preset === "6 months" ? subMonths(to, 6) : new Date(to);
+  if (preset === "7 days") from.setDate(to.getDate() - 6);
   else if (preset === "30 days") from.setDate(to.getDate() - 29);
   else if (preset === "90 days") from.setDate(to.getDate() - 89);
   else if (preset === "12 months") from.setFullYear(to.getFullYear() - 1);
   else if (preset === "2 years") from.setFullYear(to.getFullYear() - 2);
   return { from: isoDay(from), to: isoDay(to) };
 };
+const DASHBOARD_DATE_PRESETS: DateRangePreset[] = [
+  { key: "today", label: "Today", description: "Current day", getRange: () => presetRange("Today") },
+  { key: "7d", label: "7 days", description: "This week", getRange: () => presetRange("7 days") },
+  { key: "30d", label: "30 days", description: "Recent sales", getRange: () => presetRange("30 days") },
+  { key: "90d", label: "90 days", description: "Quarter", getRange: () => presetRange("90 days") },
+  { key: "6m", label: "6 months", description: "Half year", getRange: () => presetRange("6 months") },
+  { key: "12m", label: "12 months", description: "Yearly view", getRange: () => presetRange("12 months") },
+  { key: "2y", label: "2 years", description: "Two-year view", getRange: () => presetRange("2 years") },
+];
 const signed = (value: number, unit = "%") => `${value >= 0 ? "+" : ""}${value}${unit}`;
 const prettyDate = (value: string) => value ? new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00`)) : "—";
 
@@ -265,32 +276,36 @@ export function ExecutiveDashboard() {
   const t = useT();
   const [data, setData] = useState<DashboardData>(fallback);
   const [mode, setMode] = useState<"live" | "error" | "loading">("loading");
-  const [period, setPeriod] = useState("90 days");
   const [range, setRange] = useState(() => presetRange("90 days"));
   const [compare, setCompare] = useState<CompareMode>("previous");
   const [filters, setFilters] = useState<Filters>({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" });
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [visibleShipments, setVisibleShipments] = useState<LiveShipment[]>([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [exporting, setExporting] = useState(false);
   const [chartMode, setChartMode] = useState<"revenue" | "loads">("revenue");
   const [chartGranularity, setChartGranularity] = useState<
     "day" | "week" | "month"
   >("day");
   const [refreshing, setRefreshing] = useState(false);
+  const [creatingBooking, setCreatingBooking] = useState(false);
+  const [createdBiltyId, setCreatedBiltyId] = useState<string | null>(null);
   const query = useMemo(() => {
-    const params = new URLSearchParams({ from: range.from, to: range.to, compare, page: String(page), pageSize: String(pageSize) });
+    const params = new URLSearchParams({ from: range.from, to: range.to, compare, page: "1", pageSize: "200" });
     Object.entries(filters).forEach(([key, value]) => value && params.set(key, value));
     if (search.trim()) params.set("q", search.trim());
     if (statusFilter) params.set("status", statusFilter);
     return params.toString();
-  }, [range, compare, filters, search, statusFilter, page, pageSize]);
+  }, [range, compare, filters, search, statusFilter]);
   const load = useCallback(async () => {
     setRefreshing(true);
     try {
-      setData(await api.get<DashboardData>(`/api/dashboard?${query}`));
+      const nextData = await api.get<DashboardData>(`/api/dashboard?${query}`);
+      setData(nextData);
+      setVisibleShipments(nextData.recentShipments);
       setMode("live");
     } catch (error) {
       setMode("error");
@@ -299,14 +314,29 @@ export function ExecutiveDashboard() {
       setRefreshing(false);
     }
   }, [query]);
+  const loadMoreShipments = useCallback(async () => {
+    if (loadingMoreRef.current || visibleShipments.length >= data.recentTotal) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams(query);
+      params.set("page", String(Math.floor(visibleShipments.length / 200) + 1));
+      const nextData = await api.get<DashboardData>(`/api/dashboard?${params}`);
+      setVisibleShipments((current) => [...current, ...nextData.recentShipments]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr("Could not load dashboard"));
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [data.recentTotal, query, visibleShipments.length]);
   useEffect(() => {
     const timer = setTimeout(load, search ? 300 : 0);
     return () => clearTimeout(timer);
   }, [load, search]);
-  const setFilter = (key: keyof Filters, value: string) => { setFilters((old) => ({ ...old, [key]: value })); setPage(1); };
+  const setFilter = (key: keyof Filters, value: string) => { setFilters((old) => ({ ...old, [key]: value })); };
   const activeFilters = Object.values(filters).filter(Boolean).length;
-  function choosePreset(item: string) { setPeriod(item); setRange(presetRange(item)); setPage(1); }
-  function setDate(key: "from" | "to", value: string) { if (!value) return; setPeriod("Custom"); setRange((old) => ({ ...old, [key]: value })); setPage(1); }
   async function exportCsv() {
     setExporting(true);
     try {
@@ -379,6 +409,40 @@ export function ExecutiveDashboard() {
   );
 
   if (mode === "loading") return <PageLoader message={t("Loading dashboard")} />;
+  if (createdBiltyId) {
+    return <DocumentDialog kind="bilty" id={createdBiltyId} presentation="page" onClose={() => setCreatedBiltyId(null)} />;
+  }
+  if (creatingBooking) {
+    return (
+      <div className="space-y-6">
+        <header className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setCreatingBooking(false)}
+            aria-label={t("Back to dashboard")}
+            className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]"
+          >
+            <ArrowLeft size={17} className="rtl:rotate-180" />
+          </button>
+          <div>
+            <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t("New booking")}</h2>
+            <p className="mt-1 text-sm text-[#789088]">{t("Fill the 6 boxes marked * and save. The bilty opens for printing.")}</p>
+          </div>
+        </header>
+        <BookingDialog
+          open={creatingBooking}
+          presentation="page"
+          printAfterCreate={false}
+          onOpenChange={(open) => !open && setCreatingBooking(false)}
+          onSaved={(record, saveMode) => {
+            setCreatingBooking(false);
+            void load();
+            if (saveMode === "create") setCreatedBiltyId(record.id);
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <motion.section
@@ -425,7 +489,14 @@ export function ExecutiveDashboard() {
                 className={refreshing ? "animate-spin" : ""}
               />
             </button>
-            <BookingDialog onSaved={() => load()} />
+            <button
+              type="button"
+              onClick={() => setCreatingBooking(true)}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]"
+            >
+              <Plus size={16} />
+              {t("New booking")}
+            </button>
           </div>
         </div>
         <div className="grid gap-4 p-4 xl:grid-cols-[1.3fr_1fr]">
@@ -433,31 +504,11 @@ export function ExecutiveDashboard() {
             <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
               {t("Period")}
             </span>
-            <label className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
-              <CalendarDays size={14} />
-              <input type="date" aria-label={t("From date")} value={range.from} max={range.to} onChange={(e) => setDate("from", e.target.value)} className="bg-transparent outline-none" />
-            </label>
-            <span className="text-[#9ab0a9]">—</span>
-            <label className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
-              <CalendarDays size={14} />
-              <input type="date" aria-label={t("To date")} value={range.to} min={range.from} max={isoDay(new Date())} onChange={(e) => setDate("to", e.target.value)} className="bg-transparent outline-none" />
-            </label>
-            {["Today", "7 days", "30 days", "90 days", "12 months", "2 years"].map(
-              (item) => (
-                <button
-                  key={item}
-                  onClick={() => choosePreset(item)}
-                  className={cn(
-                    "h-9 rounded-xl px-3 text-xs font-bold transition",
-                    period === item
-                      ? "bg-[#0f5448] text-white shadow-lg shadow-emerald-950/15"
-                      : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]",
-                  )}
-                >
-                  {t(item)}
-                </button>
-              ),
-            )}
+            <DateRangePicker
+              value={range}
+              presets={DASHBOARD_DATE_PRESETS}
+              onApply={(nextRange) => setRange(nextRange)}
+            />
           </div>
           <div className="flex flex-wrap items-center justify-start gap-2 xl:justify-end">
             <span className="text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
@@ -505,7 +556,7 @@ export function ExecutiveDashboard() {
             />
           ))}
           {activeFilters > 0 && (
-            <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); setPage(1); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#df5d2d] hover:bg-orange-50">
+            <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#df5d2d] hover:bg-orange-50">
               <X size={13} /> {t("Clear {count}", { count: activeFilters })}
             </button>
           )}
@@ -784,7 +835,7 @@ export function ExecutiveDashboard() {
               <input
                 autoFocus
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("Order, bilty no., client, city, truck, driver…")}
                 className="h-9 w-64 rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-3 text-xs outline-none focus:border-[#66a595]"
               />
@@ -793,7 +844,7 @@ export function ExecutiveDashboard() {
               variant="compact"
               aria-label={t("Status filter")}
               value={statusFilter}
-              onValueChange={(value) => { setStatusFilter(value); setPage(1); }}
+              onValueChange={setStatusFilter}
               options={[{ value: "", label: t("All statuses") }, ...["pending", "assigned", "in_transit", "delayed", "delivered", "cancelled"].map((status) => ({ value: status, label: t(label("shipment", status)) }))]}
               containerClassName="w-auto"
               className="h-9 min-w-[130px] capitalize"
@@ -802,26 +853,34 @@ export function ExecutiveDashboard() {
               {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
               {t("Export")}
             </button>
-            <button onClick={() => { if (searchOpen && search) { setSearch(""); setPage(1); } setSearchOpen((v) => !v); }} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-xs font-bold text-[#0f5448]">
+            <button onClick={() => { if (searchOpen && search) setSearch(""); setSearchOpen((v) => !v); }} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-xs font-bold text-[#0f5448]">
               {searchOpen ? <X size={14} /> : <Search size={14} />}
               {searchOpen ? t("Close search") : t("Search orders")}
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div
+          className="max-h-[65vh] overflow-auto"
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            if (element.scrollHeight - element.scrollTop - element.clientHeight < 120) {
+              void loadMoreShipments();
+            }
+          }}
+        >
           <table className="w-full min-w-[980px] text-start">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.09em] text-[#86a099]">
-                <th className="px-5 py-3.5">{t("Order & bilty")}</th>
-                <th className="px-4 py-3.5">{t("Customer & route")}</th>
-                <th className="px-4 py-3.5">{t("Truck & driver")}</th>
-                <th className="px-4 py-3.5">{t("Progress")}</th>
-                <th className="px-4 py-3.5">{t("Charges")}</th>
-                <th className="px-5 py-3.5">{t("Status")}</th>
+                <th className="px-5 py-3.5 text-start">{t("Order & bilty")}</th>
+                <th className="px-4 py-3.5 text-start">{t("Customer & route")}</th>
+                <th className="px-4 py-3.5 text-start">{t("Truck & driver")}</th>
+                <th className="px-4 py-3.5 text-start">{t("Progress")}</th>
+                <th className="px-4 py-3.5 text-start">{t("Charges")}</th>
+                <th className="px-5 py-3.5 text-start">{t("Status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#edf2ef]">
-              {data.recentShipments.map((shipment) => (
+              {visibleShipments.map((shipment) => (
                 <tr
                   key={shipment.id}
                   className="group transition hover:bg-[#f8fbfa]"
@@ -885,13 +944,15 @@ export function ExecutiveDashboard() {
                   </td>
                 </tr>
               ))}
-              {!data.recentShipments.length && (
+              {!visibleShipments.length && (
                 <tr><td colSpan={6} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? t("Loading…") : t("No orders match these filters.")}</td></tr>
+              )}
+              {loadingMore && (
+                <tr><td colSpan={6} className="py-4 text-center text-xs font-semibold text-[#789088]">{t("Loading…")}</td></tr>
               )}
             </tbody>
           </table>
         </div>
-        <Pagination page={page} pageSize={pageSize} total={data.recentTotal} onPageChange={setPage} onPageSizeChange={setPageSize} />
       </motion.section>
 
     </div>

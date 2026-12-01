@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import {
-  ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, Clock3, Download, FileText,
+  ArrowDownRight, ArrowUpRight, BarChart3, Check, Clock3, Download, FileText,
   Layers, Package, Printer, RefreshCw, RotateCcw, Sparkles, TrendingUp, Truck, Wallet, X,
 } from "lucide-react";
 import {
@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { Pagination, paginate } from "@/components/ui/pagination";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { PageLoader } from "@/components/ui/app-loader";
@@ -66,12 +67,12 @@ function change(current: number | null, previous: number | null) {
 const palette = ["#0f5448", "#ef6c3b", "#0ea5e9", "#eab308", "#6366f1", "#8b5cf6", "#94a3b8"];
 
 const PRESETS = [
-  { key: "7d", label: "7 days", granularity: "day" as Granularity },
-  { key: "30d", label: "30 days", granularity: "day" as Granularity },
-  { key: "90d", label: "90 days", granularity: "week" as Granularity },
-  { key: "12m", label: "12 months", granularity: "month" as Granularity },
-  { key: "ytd", label: "This year", granularity: "month" as Granularity },
-  { key: "all", label: "All (2 years)", granularity: "month" as Granularity },
+  { key: "7d", label: "7 days", description: "This week", granularity: "day" as Granularity },
+  { key: "30d", label: "30 days", description: "Recent sales", granularity: "day" as Granularity },
+  { key: "90d", label: "90 days", description: "Quarter", granularity: "week" as Granularity },
+  { key: "12m", label: "12 months", description: "Yearly view", granularity: "month" as Granularity },
+  { key: "ytd", label: "This year", description: "Year to date", granularity: "month" as Granularity },
+  { key: "all", label: "All (2 years)", description: "Full history", granularity: "month" as Granularity },
 ] as const;
 type PresetKey = (typeof PRESETS)[number]["key"] | "custom";
 
@@ -108,7 +109,6 @@ const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, (c
 export function AnalyticsWorkspace() {
   const t = useT();
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const [preset, setPreset] = useState<PresetKey>("12m");
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -128,12 +128,7 @@ export function AnalyticsWorkspace() {
   useEffect(() => { const timer = setTimeout(load, 120); return () => clearTimeout(timer); }, [load]);
 
   const set = (patch: Partial<Filters>) => setFilters((old) => ({ ...old, ...patch }));
-  function choosePreset(key: PresetKey) {
-    const item = PRESETS.find((p) => p.key === key);
-    setPreset(key);
-    set({ ...presetRange(key, data?.data_range.min ?? null), ...(item ? { granularity: item.granularity } : {}) });
-  }
-  function reset() { setPreset("12m"); setFilters(defaultFilters()); }
+  function reset() { setFilters(defaultFilters()); }
   const activeFilters = [filters.client_id, filters.vehicle_type, filters.origin, filters.destination].filter(Boolean).length;
 
   const k = data?.kpis; const p = data?.previous;
@@ -179,18 +174,17 @@ export function AnalyticsWorkspace() {
       <section className="rounded-[22px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
         <div className="flex flex-wrap items-center gap-2 border-b border-[#edf2ef] p-4">
           <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">{t("Period")}</span>
-          {PRESETS.map((item) => (
-            <button key={item.key} onClick={() => choosePreset(item.key)} className={cn("min-h-9 rounded-xl px-3 text-xs font-bold transition", preset === item.key ? "bg-[#0f5448] text-white shadow-lg shadow-emerald-950/15" : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]")}>{t(item.label)}</button>
-          ))}
-          <div className="flex items-center gap-1.5">
-            <label className="flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-2 text-xs font-bold text-[#31584f]"><CalendarDays size={14} />
-              <input type="date" aria-label={t("From date")} value={filters.from} max={filters.to} onChange={(e) => { if (e.target.value) { setPreset("custom"); set({ from: e.target.value }); } }} className="bg-transparent outline-none" />
-            </label>
-            <span className="text-[#9ab0a9]">—</span>
-            <label className="flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-2 text-xs font-bold text-[#31584f]"><CalendarDays size={14} />
-              <input type="date" aria-label={t("To date")} value={filters.to} min={filters.from} max={todayIso()} onChange={(e) => { if (e.target.value) { setPreset("custom"); set({ to: e.target.value }); } }} className="bg-transparent outline-none" />
-            </label>
-          </div>
+          <DateRangePicker
+            value={filters}
+            presets={PRESETS.map((item) => ({
+              ...item,
+              getRange: () => presetRange(item.key, data?.data_range.min ?? null),
+            }))}
+            onApply={(range, presetKey) => {
+              const selectedPreset = PRESETS.find((item) => item.key === presetKey);
+              set({ ...range, ...(selectedPreset ? { granularity: selectedPreset.granularity } : {}) });
+            }}
+          />
           <div className="ms-auto flex rounded-lg bg-[#f1f6f4] p-1">
             {(["day", "week", "month"] as const).map((g) => (
               <button key={g} onClick={() => set({ granularity: g })} className={cn("rounded-md px-3 py-1.5 text-xs font-extrabold capitalize", filters.granularity === g ? "bg-[#ef6c3b] text-white shadow" : "text-[#698078]")}>{t(g)}</button>

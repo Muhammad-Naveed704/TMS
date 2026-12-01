@@ -101,7 +101,9 @@ const listColumns: Record<CRMResource, string> = {
   drivers: "t.*", vehicles: "t.*",
   // status = shown status (a sent invoice past its due date is "overdue").
   invoices: `t.id, t.organization_id, t.invoice_number, t.shipment_id, t.client_id, t.subtotal, t.tax_amount, t.total_amount,
-    ${invoiceDisplayStatusSql("t")} AS status, t.issued_on, t.due_on, t.paid_at, t.created_at, t.updated_at,
+    ${invoiceDisplayStatusSql("t")} AS status, t.issued_on, t.due_on, t.paid_at, t.payment_bank_name, t.payer_account_number, t.payer_iban, t.payment_reference,
+    EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = t.id AND pr.organization_id = t.organization_id) AS has_payment_receipt,
+    t.created_at, t.updated_at,
     s.shipment_number, c.name AS client_name, c.payment_terms_days,
     COALESCE(${invoiceBilties}, s.consignment_number) AS bilty_numbers,
     (SELECT COUNT(*) FROM invoice_items bc WHERE bc.invoice_id = t.id)::int AS bilty_count`,

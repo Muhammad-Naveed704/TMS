@@ -21,6 +21,7 @@ export type InvoiceLine = {
 };
 export type Invoice = {
   invoice_number: string; subtotal: number; tax_amount: number; total_amount: number; status: string; issued_on: string; due_on: string; paid_at: string | null;
+  payment_bank_name: string | null; payer_account_number: string | null; payer_iban: string | null; payment_reference: string | null; has_payment_receipt: boolean;
   items: InvoiceLine[];
   client_name: string; client_code: string; client_contact: string | null; client_phone: string | null; client_email: string | null; payment_terms_days: number;
   company_name: string; company_address: string | null; company_phone: string | null; company_email: string | null; company_ntn: string | null; company_strn: string | null;
@@ -30,6 +31,7 @@ export const BILTY_COPIES = [{ key: "consignor", label: "Sender copy" }, { key: 
 const date = (v: string | null) => (v ? new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(String(v).length === 10 ? `${v}T00:00:00` : v)) : "—");
 const amount = (v: number, decimals = 0) => new Intl.NumberFormat("en-PK", { minimumFractionDigits: decimals, maximumFractionDigits: 2 }).format(Number(v));
 const sheet = "print-sheet bg-white p-8 text-[#153d34] shadow-[0_10px_40px_rgba(15,84,72,.12)]";
+const biltySheet = "print-sheet bg-white p-6 text-[#153d34] shadow-[0_10px_40px_rgba(15,84,72,.12)]";
 
 /**
  * Print language of a document. It is chosen separately from the app language:
@@ -81,27 +83,27 @@ export function PrintLangPicker({ value, onChange, title }: { value: PrintLang; 
 export function BiltySheets({ data, copies, lang = "en" }: { data: Bilty; copies: string[]; lang?: PrintLang }) {
   const { L, S } = printText(lang);
   const selected = BILTY_COPIES.filter((c) => copies.includes(c.key));
-  return <>{selected.map((copy, index) => <article key={copy.key} {...sheetProps(lang)} className={`${sheet} mb-6 ${index < selected.length - 1 ? "page-break" : ""}`}>
+  return <>{selected.map((copy, index) => <article key={copy.key} {...sheetProps(lang)} className={`${biltySheet} mb-4 ${index < selected.length - 1 ? "page-break" : ""}`}>
     <Letterhead company={{ name: data.company_name, address: data.company_address, phone: data.company_phone, email: data.company_email, ntn: data.company_ntn, strn: data.company_strn }} docTitle={L("Bilty")} docNumber={data.consignment_number}
       right={<><p className="mt-1 text-xs text-[#46675e]">{L("Date:")} <b>{date(data.created_at)}</b></p><p className="mt-1 inline-block rounded border border-[#153d34] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">{L(copy.label)}</p></>} />
-    <section className="mt-5 grid grid-cols-2 gap-4 text-sm">
-      <Box title={L("From")}><p className="text-base font-black">{data.origin_city}</p><p className="text-xs text-[#46675e]">{data.origin_address ?? "—"}</p></Box>
-      <Box title={L("To")}><p className="text-base font-black">{data.destination_city}</p><p className="text-xs text-[#46675e]">{data.destination_address ?? "—"}</p></Box>
-      <Box title={L("Sender")}><p className="font-black">{data.client_name}</p><p className="text-xs text-[#46675e]">{[data.client_code, data.client_contact, data.client_phone].filter(Boolean).join(" · ")}</p></Box>
-      <Box title={L("Receiver")}><p className="font-black">{data.consignee_name ?? L("As told by sender")}</p><p className="text-xs text-[#46675e]">{data.consignee_phone ?? "—"}</p></Box>
+    <section className="mt-4 grid grid-cols-2 gap-3 text-xs">
+      <Box title={L("From")}><p className="text-sm font-black">{data.origin_city}</p><p className="text-[11px] text-[#46675e]">{data.origin_address ?? "—"}</p></Box>
+      <Box title={L("To")}><p className="text-sm font-black">{data.destination_city}</p><p className="text-[11px] text-[#46675e]">{data.destination_address ?? "—"}</p></Box>
+      <Box title={L("Sender")}><p className="text-sm font-black">{data.client_name}</p><p className="text-[11px] text-[#46675e]">{[data.client_code, data.client_contact, data.client_phone].filter(Boolean).join(" · ")}</p></Box>
+      <Box title={L("Receiver")}><p className="text-sm font-black">{data.consignee_name ?? L("As told by sender")}</p><p className="text-[11px] text-[#46675e]">{data.consignee_phone ?? "—"}</p></Box>
     </section>
-    <table className="mt-5 w-full border-collapse text-sm">
-      <thead><tr className="bg-[#0f5448] text-start text-[11px] uppercase tracking-wider text-white"><th className="border border-[#0f5448] px-3 py-2 text-start">{L("Description of goods")}</th><th className="border border-[#0f5448] px-3 py-2 text-center">{L("Packages (nag)")}</th><th className="border border-[#0f5448] px-3 py-2 text-center">{L("Weight")}</th><th className="border border-[#0f5448] px-3 py-2 text-end">{L("Transport charges (PKR)")}</th></tr></thead>
-      <tbody><tr><td className="border border-[#cfdcd7] px-3 py-3 font-semibold">{data.cargo_description}</td><td className="border border-[#cfdcd7] px-3 py-3 text-center">{data.packages ?? "—"}</td><td className="border border-[#cfdcd7] px-3 py-3 text-center">{S("{weight} t", { weight: Number(data.cargo_weight_tons) })}</td><td className="border border-[#cfdcd7] px-3 py-3 text-end font-black">{amount(data.freight_amount)}</td></tr></tbody>
+    <table className="mt-4 w-full border-collapse text-xs">
+      <thead><tr className="bg-[#0f5448] text-start text-[10px] uppercase tracking-wider text-white"><th className="border border-[#0f5448] px-2 py-1.5 text-start">{L("Description of goods")}</th><th className="border border-[#0f5448] px-2 py-1.5 text-center">{L("Packages (nag)")}</th><th className="border border-[#0f5448] px-2 py-1.5 text-center">{L("Weight")}</th><th className="border border-[#0f5448] px-2 py-1.5 text-end">{L("Transport charges (PKR)")}</th></tr></thead>
+      <tbody><tr><td className="border border-[#cfdcd7] px-2 py-2 font-semibold">{data.cargo_description}</td><td className="border border-[#cfdcd7] px-2 py-2 text-center">{data.packages ?? "—"}</td><td className="border border-[#cfdcd7] px-2 py-2 text-center">{S("{weight} t", { weight: Number(data.cargo_weight_tons) })}</td><td className="border border-[#cfdcd7] px-2 py-2 text-end font-black">{amount(data.freight_amount)}</td></tr></tbody>
     </table>
-    <div className="mt-2 flex items-center justify-between gap-4 text-xs"><p className="text-[#46675e]">{L("In words:")} <b className="text-[#153d34]" dir="ltr">{rupeesInWords(data.freight_amount)}</b></p><p className="shrink-0 rounded-md border-2 border-[#ef6c3b] px-3 py-1 text-sm font-black uppercase text-[#ef6c3b]">{L(label("payment", data.payment_mode) || label("payment", "on_account"))}</p></div>
-    <section className="mt-5 grid grid-cols-4 gap-3 text-xs">
+    <div className="mt-2 flex items-center justify-between gap-3 text-[11px]"><p className="text-[#46675e]">{L("In words:")} <b className="text-[#153d34]" dir="ltr">{rupeesInWords(data.freight_amount)}</b></p><p className="shrink-0 rounded-md border-2 border-[#ef6c3b] px-2 py-0.5 text-xs font-black uppercase text-[#ef6c3b]">{L(label("payment", data.payment_mode) || label("payment", "on_account"))}</p></div>
+    <section className="mt-4 grid grid-cols-4 gap-2 text-[11px]">
       <Field label={L("Vehicle no.")} value={data.registration_number} /><Field label={L("Vehicle type")} value={data.vehicle_type} /><Field label={L("Driver")} value={data.driver_name} /><Field label={L("Driver phone")} value={data.driver_phone} />
       <Field label={L("Order no.")} value={data.shipment_number} /><Field label={L("Load / trip")} value={data.load_number} /><Field label={L("Pickup")} value={date(data.pickup_at)} /><Field label={L("Expected delivery")} value={date(data.eta)} />
     </section>
-    {data.notes && <p className="mt-4 rounded-lg bg-[#f7faf9] p-3 text-xs"><b>{L("Remarks:")}</b> {data.notes}</p>}
-    <section className="mt-10 grid grid-cols-3 gap-6 text-center text-xs text-[#46675e]">{["Sender signature", "Driver signature", "Receiver signature & stamp"].map((s) => <div key={s}><div className="h-12 border-b border-[#153d34]" /><p className="mt-1.5 font-semibold">{L(s)}</p></div>)}</section>
-    <p className="mt-6 border-t border-[#dce8e3] pt-3 text-[10px] leading-relaxed text-[#789088]">{L("Goods are carried at owner's risk unless insured. The company is not responsible for leakage, breakage or loss due to improper packing. Please check goods at the time of delivery; claims are not accepted after the receiver signs. Computer-made bilty — {company}.", { company: data.company_name }, true)}</p>
+    {data.notes && <p className="mt-3 rounded-lg bg-[#f7faf9] p-2.5 text-[11px]"><b>{L("Remarks:")}</b> {data.notes}</p>}
+    <section className="mt-7 grid grid-cols-3 gap-4 text-center text-[11px] text-[#46675e]">{["Sender signature", "Driver signature", "Receiver signature & stamp"].map((s) => <div key={s}><div className="h-9 border-b border-[#153d34]" /><p className="mt-1 font-semibold">{L(s)}</p></div>)}</section>
+    <p className="mt-4 border-t border-[#dce8e3] pt-2 text-[9px] leading-relaxed text-[#789088]">{L("Goods are carried at owner's risk unless insured. The company is not responsible for leakage, breakage or loss due to improper packing. Please check goods at the time of delivery; claims are not accepted after the receiver signs. Computer-made bilty — {company}.", { company: data.company_name }, true)}</p>
   </article>)}</>;
 }
 
@@ -139,16 +141,71 @@ export function InvoiceSheet({ data, lang = "en" }: { data: Invoice; lang?: Prin
     </tbody></table></div>
     <p className="mt-2 rounded-lg bg-[#f7faf9] px-3 py-2 text-xs">{L("Amount in words:")} <b dir="ltr">{rupeesInWords(data.total_amount)}</b></p>
     <section className="mt-6 grid grid-cols-2 gap-6 text-xs text-[#46675e]">
-      <div><p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Credit days")}</p><p>{L("Pay within {days} days of the invoice date (by {date}). Please quote invoice no. {number} with your payment.", { days: data.payment_terms_days, date: date(data.due_on), number: <b>{data.invoice_number}</b> }, true)}</p><p className="mt-2">{L("Bank:")} ____________________ &nbsp; {L("Account title:")} {data.company_name}</p><p>{L("Account / IBAN:")} ________________________________</p></div>
+      {data.status === "paid" ? <div className="rounded-lg border border-[#cfdcd7] p-3">
+        <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Payment details")}</p>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <ReceiptDetail label={L("Payment date")} value={date(data.paid_at)} />
+          <ReceiptDetail label={L("Payer bank")} value={data.payment_bank_name} />
+          <ReceiptDetail label={L("Payer account number")} value={data.payer_account_number} />
+          <ReceiptDetail label={L("Payer IBAN")} value={data.payer_iban} />
+          <ReceiptDetail label={L("Payment reference / transaction ID")} value={data.payment_reference} />
+        </dl>
+      </div> : <div>
+        <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Credit days")}</p>
+        <p>{L("Pay within {days} days of the invoice date (by {date}). Please quote invoice no. {number} with your payment.", { days: data.payment_terms_days, date: date(data.due_on), number: <b>{data.invoice_number}</b> }, true)}</p>
+        <p className="mt-2">{L("Bank:")} ____________________ &nbsp; {L("Account title:")} {data.company_name}</p>
+        <p>{L("Account / IBAN:")} ________________________________</p>
+      </div>}
       <div className="flex flex-col justify-end text-center"><div className="h-12 border-b border-[#153d34]" /><p className="mt-1.5 font-semibold">{L("Authorised signature & stamp")}</p></div>
     </section>
     <p className="mt-6 border-t border-[#dce8e3] pt-3 text-[10px] text-[#789088]">{L("Computer-made invoice by {company}. Check provincial sales tax with your tax advisor.", { company: data.company_name }, true)}</p>
   </article>;
 }
 
+/** A printable proof that the invoice total was received. */
+export function PaidReceiptSheet({ data, lang = "en" }: { data: Invoice; lang?: PrintLang }) {
+  const { L } = printText(lang);
+  return <article {...sheetProps(lang)} className={sheet}>
+    <Letterhead company={{ name: data.company_name, address: data.company_address, phone: data.company_phone, email: data.company_email, ntn: data.company_ntn, strn: data.company_strn }} docTitle={L("Payment receipt")} docNumber={`RCPT-${data.invoice_number}`}
+      right={<div className="mt-1 space-y-1 text-xs text-[#46675e]"><p>{L("Receipt date:")} <b>{date(data.paid_at)}</b></p><p>{L("Invoice no.:")} <b>{data.invoice_number}</b></p><p className="inline-block rounded border-2 border-emerald-600 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700">{L("Paid in full")}</p></div>} />
+    <section className="mt-6 grid grid-cols-2 gap-4 text-sm">
+      <div className="rounded-lg border border-[#cfdcd7] p-4">
+        <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Received from")}</p>
+        <p className="font-black">{data.client_name}</p>
+        <p className="text-xs text-[#46675e]">{[data.client_code, data.client_contact, data.client_phone, data.client_email].filter(Boolean).join(" · ") || "—"}</p>
+      </div>
+      <div className="rounded-lg border border-[#cfdcd7] p-4">
+        <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Amount received")}</p>
+        <p className="text-xl font-black text-[#0f5448]" dir="ltr">PKR {amount(data.total_amount, 2)}</p>
+        <p className="mt-1 text-xs text-[#46675e]">{L("Invoice")} {data.invoice_number}</p>
+      </div>
+    </section>
+    <p className="mt-4 rounded-lg bg-[#f7faf9] px-4 py-3 text-sm">{L("Amount in words:")} <b dir="ltr">{rupeesInWords(data.total_amount)}</b></p>
+    <section className="mt-6 rounded-lg border border-[#cfdcd7] p-4 text-sm">
+      <h2 className="mb-3 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Payment details")}</h2>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
+        <ReceiptDetail label={L("Payment date")} value={date(data.paid_at)} />
+        <ReceiptDetail label={L("Payer bank")} value={data.payment_bank_name} />
+        <ReceiptDetail label={L("Payer account number")} value={data.payer_account_number} />
+        <ReceiptDetail label={L("Payer IBAN")} value={data.payer_iban} />
+        <ReceiptDetail label={L("Payment reference / transaction ID")} value={data.payment_reference} />
+      </dl>
+    </section>
+    <section className="mt-12 grid grid-cols-2 gap-8 text-center text-xs text-[#46675e]">
+      <div><div className="h-10 border-b border-[#153d34]" /><p className="mt-2 font-semibold">{L("Received by")}</p></div>
+      <div><div className="h-10 border-b border-[#153d34]" /><p className="mt-2 font-semibold">{L("Authorised signature & stamp")}</p></div>
+    </section>
+    <p className="mt-8 border-t border-[#dce8e3] pt-3 text-[10px] text-[#789088]">{L("Computer-made payment receipt by {company}.", { company: data.company_name }, true)}</p>
+  </article>;
+}
+
+function ReceiptDetail({ label, value }: { label: React.ReactNode; value: string | null | undefined }) {
+  return <div><dt className="text-[10px] font-bold uppercase tracking-wide text-[#789088]">{label}</dt><dd className="mt-1 break-all font-semibold text-[#153d34]">{value || "—"}</dd></div>;
+}
+
 function Box({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
-  return <div className="rounded-lg border border-[#cfdcd7] p-3"><p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{title}</p>{children}</div>;
+  return <div className="rounded-lg border border-[#cfdcd7] p-2.5"><p className="mb-1 text-[9px] font-black uppercase tracking-wider text-[#ef6c3b]">{title}</p>{children}</div>;
 }
 function Field({ label, value }: { label: React.ReactNode; value: string | null | undefined }) {
-  return <div className="rounded-md border border-[#e3ece8] px-2.5 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-[#789088]">{label}</p><p className="mt-0.5 truncate font-bold">{value || "—"}</p></div>;
+  return <div className="rounded-md border border-[#e3ece8] px-2 py-1.5"><p className="text-[8px] font-bold uppercase tracking-wider text-[#789088]">{label}</p><p className="mt-0.5 truncate text-[10px] font-bold">{value || "—"}</p></div>;
 }

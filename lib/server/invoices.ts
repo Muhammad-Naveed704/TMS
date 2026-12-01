@@ -44,8 +44,16 @@ const createSchema = z.object({
 });
 const updateSchema = createSchema.partial();
 type UpdateInput = z.infer<typeof updateSchema>;
+const paymentSchema = z.object({
+  paid_at: z.iso.datetime(),
+  payment_bank_name: z.string().trim().max(120).optional().nullable(),
+  payer_account_number: z.string().trim().max(80).optional().nullable(),
+  payer_iban: z.string().trim().max(80).optional().nullable(),
+  payment_reference: z.string().trim().max(120).optional().nullable(),
+});
 
 type ShipmentRow = { id: string; shipment_number: string; consignment_number: string; client_id: string; status: string; freight_amount: number; billed_on: string | null };
+export type InvoiceReceiptUpload = { fileName: string; mimeType: string; data: Buffer };
 
 /** Locks and checks the chosen bilties: same customer, delivered, not on another invoice. */
 async function checkShipments(client: PoolClient, organizationId: string, clientId: string, ids: string[], invoiceId: string | null) {
@@ -101,10 +109,10 @@ export async function createInvoice(organizationId: string, input: unknown) {
         await client.query("SAVEPOINT invoice_insert");
         const inserted = await client.query(
           `INSERT INTO invoices (organization_id, invoice_number, shipment_id, client_id, subtotal, tax_amount, status, issued_on, due_on, paid_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::date, CURRENT_DATE), COALESCE($9::date, COALESCE($8::date, CURRENT_DATE) + $10::int),
-             CASE WHEN $7 = 'paid' THEN COALESCE($11::timestamptz, now()) END)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::invoice_status, COALESCE($8::date, CURRENT_DATE), COALESCE($9::date, COALESCE($8::date, CURRENT_DATE) + $10::int),
+             CASE WHEN $12::boolean THEN COALESCE($11::timestamptz, now()) END)
            RETURNING *`,
-          [organizationId, invoiceNumber, first, data.client_id, subtotal, taxAmount, status, data.issued_on ?? null, data.due_on ?? null, customer.rows[0].payment_terms_days, data.paid_at ?? null],
+          [organizationId, invoiceNumber, first, data.client_id, subtotal, taxAmount, status, data.issued_on ?? null, data.due_on ?? null, customer.rows[0].payment_terms_days, data.paid_at ?? null, status === "paid"],
         );
         await client.query("RELEASE SAVEPOINT invoice_insert");
         const invoice = inserted.rows[0];
@@ -118,6 +126,35 @@ export async function createInvoice(organizationId: string, input: unknown) {
         throw error;
       }
     }
+  });
+}
+
+export async function recordInvoicePayment(organizationId: string, id: string, input: unknown, receipt?: InvoiceReceiptUpload) {
+  const data = paymentSchema.parse(input);
+  return transaction(async (client) => {
+    const found = await client.query("SELECT id, status FROM invoices WHERE id = $1 AND organization_id = $2 FOR UPDATE", [id, organizationId]);
+    if (!found.rowCount) throw new HttpError("Invoice not found", 404);
+    if (found.rows[0].status === "void") throw new HttpError("A cancelled invoice cannot be marked as paid", 409);
+    if (found.rows[0].status === "paid") throw new HttpError("This invoice is already marked as paid", 409);
+
+    const updated = await client.query(
+      `UPDATE invoices SET status = 'paid', paid_at = $3::timestamptz, payment_bank_name = $4,
+         payer_account_number = $5, payer_iban = $6, payment_reference = $7, updated_at = now()
+       WHERE id = $1 AND organization_id = $2
+       RETURNING id, invoice_number, status, paid_at`,
+      [id, organizationId, data.paid_at, data.payment_bank_name ?? null, data.payer_account_number ?? null, data.payer_iban ?? null, data.payment_reference ?? null],
+    );
+
+    if (receipt) {
+      await client.query(
+        `INSERT INTO invoice_payment_receipts (invoice_id, organization_id, file_name, mime_type, file_data)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (invoice_id) DO UPDATE SET file_name = EXCLUDED.file_name, mime_type = EXCLUDED.mime_type,
+           file_data = EXCLUDED.file_data, uploaded_at = now()`,
+        [id, organizationId, receipt.fileName, receipt.mimeType, receipt.data],
+      );
+    }
+    return updated.rows[0];
   });
 }
 

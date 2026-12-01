@@ -2,16 +2,15 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
-import { Ban, Building2, Check, CircleCheck, Database, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UserRound, WalletCards, Wrench, X } from "lucide-react";
+import { ArrowLeft, Ban, Building2, Check, CircleCheck, Database, Eye, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UserRound, WalletCards, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { confirmToast } from "@/lib/confirm-toast";
 import { api, crmApi, type CRMResource } from "@/lib/api-client";
-import { Badge, Button, Card } from "@/components/ui/primitives";
+import { Badge, Card } from "@/components/ui/primitives";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
-import { Pagination, type Paged } from "@/components/ui/pagination";
+import type { Paged } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
 import { DocumentDialog } from "@/components/print/document-dialog";
 import { PageLoader } from "@/components/ui/app-loader";
@@ -38,7 +37,7 @@ type ResourceConfig = {
   statusFilter?: { label: string; options: string[] };
   /** label kind used to show status codes in words */
   statusKind?: LabelKind;
-  /** optional printable document for a row (opens in a dialog on this page) */
+  /** optional printable document for a row */
   printKind?: "invoice";
   fields: Field[];
   /** labels stay English here and are translated when shown; `format` gets `t` for any words it prints */
@@ -67,6 +66,7 @@ const isoToday = (offsetDays = 0) => { const d = new Date(); d.setDate(d.getDate
 const addDays = (iso: string, days: number) => { const [y, m, d] = iso.split("-").map(Number); if (!y || !m || !d) return ""; return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10); };
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const DEFAULT_TAX_RATE = 16;
+const PAGE_SIZE = 50;
 
 const configs: Record<CRMResource, ResourceConfig> = {
   clients: {
@@ -144,26 +144,50 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   const item = t(config.singular);
   const [rows, setRows] = useState<RecordRow[]>([]); const [total, setTotal] = useState(0);
   const [query, setQuery] = useState(initialQuery); const [status, setStatus] = useState(initialStatus);
-  const [page, setPage] = useState(1); const [pageSize, setPageSize] = useState(10);
-  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false); const [open, setOpen] = useState(false); const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false); const [ready, setReady] = useState(false); const [saving, setSaving] = useState(false);
+  const loadingMoreRef = useRef(false); const requestRef = useRef(0);
   const [editing, setEditing] = useState<RecordRow | null>(null);
+  const [viewing, setViewing] = useState<RecordRow | null>(null); const [creating, setCreating] = useState(false); const [paying, setPaying] = useState<RecordRow | null>(null);
   const [form, setForm] = useState<Record<string, string | number>>({});
   const [invoiceDefaults, setInvoiceDefaults] = useState({ invoice_number: "", issued_on: "" });
   const [printId, setPrintId] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
 
   const load = useCallback(async () => {
+    const requestId = ++requestRef.current;
+    loadingMoreRef.current = false; setLoadingMore(false);
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+      const params = new URLSearchParams({ page: "1", pageSize: String(PAGE_SIZE) });
       if (query) params.set("q", query);
       if (status) params.set("status", status);
       const result = await api.get<Paged<RecordRow>>(`/api/crm/${resource}?${params}`);
-      setRows(result.rows); setTotal(result.total);
-    } catch (error) { toast.error(error instanceof Error ? error.message : t("Could not load data")); }
-    finally { setLoading(false); setReady(true); }
-  }, [query, status, page, pageSize, resource, t]);
+      if (requestRef.current === requestId) { setRows(result.rows); setTotal(result.total); }
+    } catch (error) {
+      if (requestRef.current === requestId) toast.error(error instanceof Error ? error.message : t("Could not load data"));
+    } finally {
+      if (requestRef.current === requestId) { setLoading(false); setReady(true); }
+    }
+  }, [query, status, resource, t]);
   useEffect(() => { const timer = setTimeout(load, 220); return () => clearTimeout(timer); }, [load]);
+
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMoreRef.current || rows.length >= total) return;
+    const requestId = requestRef.current;
+    const page = Math.floor(rows.length / PAGE_SIZE) + 1;
+    loadingMoreRef.current = true; setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+      if (query) params.set("q", query);
+      if (status) params.set("status", status);
+      const result = await api.get<Paged<RecordRow>>(`/api/crm/${resource}?${params}`);
+      if (requestRef.current === requestId) { setRows((current) => [...current, ...result.rows]); setTotal(result.total); }
+    } catch (error) {
+      if (requestRef.current === requestId) toast.error(error instanceof Error ? error.message : t("Could not load more data"));
+    } finally {
+      if (requestRef.current === requestId) { loadingMoreRef.current = false; setLoadingMore(false); }
+    }
+  }, [loading, rows.length, total, query, status, resource, t]);
 
   async function loadReferences() {
     try {
@@ -173,16 +197,37 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
 
   function showCreate() {
     setEditing(null);
+    setViewing(null);
+    setCreating(true);
     const blank: Record<string, string | number> = Object.fromEntries(config.fields.map((field) => [field.key, field.type === "boolean" ? "true" : ""]));
     const stamp = `${Date.now()}`.slice(-5);
     if (isInvoices) setInvoiceDefaults({ invoice_number: `INV-${new Date().getFullYear()}-${stamp}`, issued_on: isoToday() });
     if (resource === "maintenance") Object.assign(blank, { work_order_number: `WO-${stamp}` });
-    setForm(blank); setOpen(true); loadReferences();
+    setForm(blank); loadReferences();
   }
   function showEdit(row: RecordRow) {
     setEditing(row);
+    setViewing(null);
+    setCreating(false);
     setForm(Object.fromEntries(config.fields.map((field) => { const value = row[field.key]; return [field.key, typeof value === "boolean" ? String(value) : field.type === "date" && value ? String(value).slice(0, 10) : value ?? ""]; })));
-    setOpen(true); loadReferences();
+    loadReferences();
+  }
+  function showView(row: RecordRow) {
+    setEditing(null);
+    setCreating(false);
+    setViewing(row);
+  }
+  function closePage() {
+    setEditing(null);
+    setViewing(null);
+    setCreating(false);
+    setPaying(null);
+  }
+  function markFiltersLoading() {
+    requestRef.current += 1;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setLoading(true);
   }
   function pickVehicle(id: string) {
     const vehicle = vehicles.find((v) => v.id === id);
@@ -202,7 +247,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     const payload = Object.fromEntries(entries);
     try {
       if (editing) await crmApi.update(resource, editing.id, payload); else await crmApi.create(resource, payload);
-      toast.success(editing ? t("{item} updated", { item }) : t("{item} created", { item })); setOpen(false); load();
+      toast.success(editing ? t("{item} updated", { item }) : t("{item} created", { item })); closePage(); load();
     } catch (error) { toast.error(error instanceof Error ? error.message : t("Save failed")); }
     finally { setSaving(false); }
   }
@@ -213,16 +258,22 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   }
   /** One-click invoice actions: Mark sent, Mark paid, Cancel invoice. */
   async function setInvoiceStatus(row: RecordRow, next: "sent" | "paid" | "void") {
+    if (next === "paid") {
+      setEditing(null);
+      setViewing(null);
+      setCreating(false);
+      setPaying(row);
+      return;
+    }
     const number = String(row.invoice_number);
-    const question = next === "sent" ? t("Mark invoice {number} as sent?", { number }) : next === "paid" ? t("Mark invoice {number} as paid?", { number }) : t("Cancel invoice {number}?", { number });
+    const question = next === "sent" ? t("Mark invoice {number} as sent?", { number }) : t("Cancel invoice {number}?", { number });
     const description = next === "sent" ? t("Do this after you give or send the invoice to the customer.")
-      : next === "paid" ? t("{amount} received from {customer}.", { amount: money(row.total_amount), customer: row.client_name == null ? t("the customer") : String(row.client_name) })
       : t("The invoice stays in the list as Cancelled and its bilties can be billed again. This cannot be undone.");
     const ok = await confirmToast(question, { description, confirmLabel: next === "void" ? t("Cancel invoice") : t("Yes"), cancelLabel: next === "void" ? t("Keep it") : t("No") });
     if (!ok) return;
     try {
       await crmApi.update("invoices", row.id, { status: next });
-      toast.success(next === "sent" ? t("Invoice marked as sent") : next === "paid" ? t("Invoice marked as paid") : t("Invoice cancelled"));
+      toast.success(next === "sent" ? t("Invoice marked as sent") : t("Invoice cancelled"));
       load();
     } catch (error) { toast.error(error instanceof Error ? error.message : t("Could not update the invoice")); }
   }
@@ -235,6 +286,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     // Sent / paid invoices are never deleted: cancel them instead.
     const canDelete = !isInvoices || ["draft", "void"].includes(invoiceStatus);
     return <div className="flex items-center justify-end gap-1">
+      <button type="button" onClick={() => showView(row)} aria-label={t("View")} title={t("View")} className={actionButton}><Eye size={15} /></button>
       {isInvoices && invoiceStatus === "draft" && <button type="button" onClick={() => setInvoiceStatus(row, "sent")} className={textButton} title={t("Mark as sent to customer")}><Send size={13} />{t("Mark sent")}</button>}
       {isInvoices && ["sent", "overdue"].includes(invoiceStatus) && <button type="button" onClick={() => setInvoiceStatus(row, "paid")} className={cn(textButton, "border-emerald-200 text-emerald-700 hover:bg-emerald-50")} title={t("Money received")}><CircleCheck size={13} />{t("Mark paid")}</button>}
       {config.printKind && <button type="button" onClick={() => setPrintId(row.id)} aria-label={t("View / print")} title={t("View / print / save as PDF")} className={actionButton}><Printer size={15} /></button>}
@@ -245,36 +297,83 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   }
 
   if (!ready) return <PageLoader message={t("Loading")} />;
-  return <div>
-    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><Icon size={21} /></span><div><h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t(config.title)}</h2><p className="mt-1 text-sm text-[#789088]">{t(config.description)}</p></div></div>
-      <button onClick={showCreate} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-lg shadow-orange-950/10 hover:bg-[#db5729]"><Plus size={17} />{t("Add {item}", { item })}</button>
-    </div>
-    <Card className="overflow-hidden border-[#dce8e3]">
-      <div className="flex flex-col gap-3 border-b border-[#edf2ef] p-4 lg:flex-row">
-        <label className="relative flex-1"><Search size={17} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder={t(config.search)} className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f6faf8] ps-10 pe-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white focus:ring-4 focus:ring-emerald-50" /></label>
-        {config.statusFilter && <CustomSelect variant="compact" aria-label={t("Status filter")} value={status} onValueChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: t(config.statusFilter.label) }, ...config.statusFilter.options.map((option) => ({ value: option, label: resource === "clients" ? (option === "active" ? t("Active") : t("Inactive")) : t(codeText(config.statusKind, option)) }))]} className="h-11 min-w-[160px] text-sm capitalize" />}
-        <button onClick={load} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-sm font-bold text-[#54736b]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} />{t("Refresh")}</button>
-        <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#eef7f4] px-3 text-xs font-bold text-[#0f5448]"><Database size={15} />{t("{count} entries", { count: total.toLocaleString() })}</span>
-      </div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-start">
-        <thead><tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">{config.columns.map((column) => <th key={column.key} className="px-4 py-3.5 first:ps-5">{t(column.label)}</th>)}<th className="px-5 py-3.5 text-end">{t("Actions")}</th></tr></thead>
-        <tbody className="divide-y divide-[#edf2ef]">
-          {rows.map((row, index) => <motion.tr initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * .02, .2) }} key={row.id} className="hover:bg-[#f8fbfa]">
-            {config.columns.map((column) => <td key={column.key} className="max-w-[240px] truncate px-4 py-4 text-[13px] font-semibold text-[#46675e] first:ps-5">{column.format ? column.format(row, t) : String(row[column.key] ?? "—")}</td>)}
-            <td className="px-5 py-4">{rowActions(row)}</td>
-          </motion.tr>)}
-          {!loading && rows.length === 0 && <tr><td colSpan={config.columns.length + 1} className="px-5 py-16 text-center"><Database size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 font-bold text-[#54736b]">{t("Nothing found")}</p><p className="mt-1 text-sm text-[#91a49f]">{t("Add a new {item} or change your search.", { item })}</p></td></tr>}
-        </tbody>
-      </table></div>
-      <Pagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={setPageSize} />
-    </Card>
-
-    <Dialog.Root open={open} onOpenChange={setOpen}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
-      <Dialog.Content className={cn("fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[25px] bg-white shadow-2xl outline-none", isInvoices ? "max-w-3xl" : "max-w-2xl")}>
-        <div className="flex items-center justify-between bg-[#0f5448] px-6 py-5 text-white"><div><Dialog.Title className="text-lg font-black capitalize">{editing ? t("Edit {item}", { item }) : t("Add {item}", { item })}</Dialog.Title><Dialog.Description className="mt-1 text-xs text-emerald-100/65">{isInvoices ? t("Pick the customer, then tick the bilties to bill.") : t("Fields marked required must be filled.")}</Dialog.Description></div><Dialog.Close aria-label={t("Close")} className="grid size-9 place-items-center rounded-xl bg-white/10"><X size={18} /></Dialog.Close></div>
-        {isInvoices ? (open && <InvoiceForm key={editing?.id ?? `new-${invoiceDefaults.invoice_number}`} editing={editing} defaults={invoiceDefaults} onSaved={() => { setOpen(false); load(); }} />)
-        : <form onSubmit={save} className="grid gap-4 p-6 sm:grid-cols-2">
+  if (printId && config.printKind) {
+    return <DocumentDialog key={printId} kind={config.printKind} id={printId} presentation="page" onClose={() => setPrintId(null)} />;
+  }
+  if (paying) {
+    return <div className="space-y-6">
+      <header className="flex items-center gap-3">
+        <button type="button" onClick={() => setPaying(null)} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]">
+          <ArrowLeft size={17} className="rtl:rotate-180" />
+        </button>
+        <div>
+          <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t("Record invoice payment")}</h2>
+          <p className="mt-1 text-sm text-[#789088]">{t("{invoice} · {amount}", { invoice: String(paying.invoice_number), amount: money(paying.total_amount) })}</p>
+        </div>
+      </header>
+      <InvoicePaymentForm
+        invoice={paying}
+        onCancel={() => setPaying(null)}
+        onSaved={() => { setPaying(null); load(); }}
+      />
+    </div>;
+  }
+  if (viewing || editing || creating) {
+    const pageTitle = viewing ? t("View {item}", { item }) : editing ? t("Edit {item}", { item }) : t("Add {item}", { item });
+    const pageDescription = viewing
+      ? String(viewing[config.columns[0]?.key] ?? "")
+      : isInvoices ? t("Pick the customer, then tick the bilties to bill.") : t("Fields marked required must be filled.");
+    return <div className="space-y-6">
+      <header className="flex items-center gap-3">
+        <button type="button" onClick={closePage} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]">
+          <ArrowLeft size={17} className="rtl:rotate-180" />
+        </button>
+        <div>
+          <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{pageTitle}</h2>
+          <p className="mt-1 text-sm text-[#789088]">{pageDescription || t(config.description)}</p>
+        </div>
+      </header>
+      <Card className="mx-auto w-full max-w-5xl overflow-hidden border-[#dce8e3]">
+        {viewing ? <div className="p-5 sm:p-7">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {config.columns.map((column) => (
+              <div key={column.key} className="min-w-0 rounded-xl border border-[#e6eeeb] bg-[#f8fbfa] p-4">
+                <p className="text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">{t(column.label)}</p>
+                <div className="mt-2 break-words text-sm font-bold text-[#31584f]">{column.format ? column.format(viewing, t) : String(viewing[column.key] ?? "—")}</div>
+              </div>
+            ))}
+          </div>
+          {isInvoices && String(viewing.status) === "paid" && <section className="mt-4 rounded-xl border border-[#dce8e3] bg-[#f8fbfa] p-4 sm:col-span-2 xl:col-span-3">
+            <h3 className="text-sm font-black text-[#153d34]">{t("Payment details")}</h3>
+            <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {[
+                [t("Payment date"), day(viewing.paid_at)],
+                [t("Payer bank"), String(viewing.payment_bank_name || "—")],
+                [t("Payer account number"), String(viewing.payer_account_number || "—")],
+                [t("Payer IBAN"), String(viewing.payer_iban || "—")],
+                [t("Payment reference / transaction ID"), String(viewing.payment_reference || "—")],
+              ].map(([labelText, value]) => <div key={labelText}>
+                <dt className="text-[10px] font-black uppercase tracking-wide text-[#89a099]">{labelText}</dt>
+                <dd className="mt-1 break-all text-sm font-semibold text-[#31584f]">{value}</dd>
+              </div>)}
+            </dl>
+            {viewing.has_payment_receipt === true && <a href={`/api/crm/invoices/${encodeURIComponent(viewing.id)}/receipt`} className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] hover:bg-[#f2f7f5]">
+              <Printer size={14} />{t("Download payment proof")}
+            </a>}
+          </section>}
+          <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-[#edf2ef] pt-5">
+            {config.printKind && <button type="button" onClick={() => setPrintId(viewing.id)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]"><Printer size={15} />{t("View / print")}</button>}
+            {(!isInvoices || String(viewing.status) !== "void") && <button type="button" onClick={() => showEdit(viewing)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-extrabold text-white hover:bg-[#0b4239]"><Pencil size={15} />{t("Edit {item}", { item })}</button>}
+          </div>
+        </div>
+        : isInvoices ? <InvoiceForm
+          key={editing?.id ?? `new-${invoiceDefaults.invoice_number}`}
+          editing={editing}
+          defaults={invoiceDefaults}
+          onCancel={closePage}
+          onSaved={() => { closePage(); load(); }}
+        />
+        : <form onSubmit={save} className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
           {config.fields.filter((field) => !field.hidden && !(field.auto && !editing)).map((field) => <div key={field.key} className={cn(field.wide && "sm:col-span-2")}>
             {field.type === "select" ? <CustomSelect required={field.required} label={t(field.label)} placeholder={field.example && t(field.example)} value={String(form[field.key] ?? "")} onValueChange={(value) => setForm({ ...form, [field.key]: value })} options={(field.options ?? []).map((option) => ({ value: option, label: t(codeText(field.labelKind, option)) }))} />
             : field.type === "boolean" ? <CustomSelect label={t(field.label)} value={String(form[field.key] ?? "true")} onValueChange={(value) => setForm({ ...form, [field.key]: value })} options={[{ value: "true", label: t("Active") }, { value: "false", label: t("Inactive") }]} />
@@ -283,16 +382,136 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
             : <FloatingInput required={field.required} type={field.type ?? "text"} label={t(field.label)} placeholder={field.example && t(field.example)} value={form[field.key] ?? ""} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })} />}
           </div>)}
           {!editing && config.fields.some((field) => field.auto) && <p className="text-xs text-[#789088] sm:col-span-2">{t("The {field} is made automatically when you save.", { field: t(config.fields.find((field) => field.auto)?.label ?? "").toLowerCase() })}</p>}
-          <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2"><Dialog.Close asChild><Button type="button" variant="secondary">{t("Cancel")}</Button></Dialog.Close><button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b4239] disabled:opacity-60">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Save {item}", { item })}</button></div>
+          <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
+            <button type="button" onClick={closePage} className="inline-flex h-11 items-center rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]">{t("Cancel")}</button>
+            <button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b4239] disabled:opacity-60">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Save {item}", { item })}</button>
+          </div>
         </form>}
-      </Dialog.Content>
-    </Dialog.Portal></Dialog.Root>
-    {printId && config.printKind && <DocumentDialog kind={config.printKind} id={printId} onClose={() => setPrintId(null)} />}
+      </Card>
+    </div>;
+  }
+
+  return <div>
+    <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><Icon size={21} /></span><div><h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t(config.title)}</h2><p className="mt-1 text-sm text-[#789088]">{t(config.description)}</p></div></div>
+      <button onClick={showCreate} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-lg shadow-orange-950/10 hover:bg-[#db5729]"><Plus size={17} />{t("Add {item}", { item })}</button>
+    </div>
+    <Card className="overflow-hidden border-[#dce8e3]">
+      <div className="flex flex-col gap-3 border-b border-[#edf2ef] p-4 lg:flex-row">
+        <label className="relative min-w-[220px] flex-1">
+          {loading ? <RefreshCw size={19} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-[#0f5448]" /> : <Search size={19} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" />}
+          <input value={query} onChange={(e) => { setQuery(e.target.value); markFiltersLoading(); }} placeholder={t(config.search)} className="h-12 w-full rounded-xl border border-[#dce8e3] bg-[#f6faf8] ps-11 pe-3 text-base outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white focus:ring-4 focus:ring-emerald-50" />
+        </label>
+        {config.statusFilter && <CustomSelect variant="compact" aria-label={t("Status filter")} value={status} onValueChange={(v) => { setStatus(v); markFiltersLoading(); }} options={[{ value: "", label: t(config.statusFilter.label) }, ...config.statusFilter.options.map((option) => ({ value: option, label: resource === "clients" ? (option === "active" ? t("Active") : t("Inactive")) : t(codeText(config.statusKind, option)) }))]} containerClassName="w-auto" className="h-9 min-w-[132px] px-2 text-xs capitalize" />}
+        <button type="button" onClick={load} aria-label={t("Refresh")} className="inline-flex h-9 items-center gap-2 self-start rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#54736b] lg:self-center"><RefreshCw size={14} className={loading ? "animate-spin" : ""} />{t("Refresh")}</button>
+        <span className="inline-flex h-9 items-center gap-2 self-start rounded-xl bg-[#eef7f4] px-3 text-xs font-bold text-[#0f5448] lg:self-center"><Database size={14} />{t("{count} entries", { count: total.toLocaleString() })}</span>
+      </div>
+      <div className="max-h-[65vh] overflow-auto" onScroll={(event) => {
+        const element = event.currentTarget;
+        if (element.scrollHeight - element.scrollTop - element.clientHeight < 120) void loadMore();
+      }}><table className="w-full min-w-[900px] text-start">
+        <thead className="sticky top-0 z-10"><tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">{config.columns.map((column) => <th key={column.key} className="bg-[#f7faf9] px-4 py-3.5 text-start first:ps-5">{t(column.label)}</th>)}<th className="bg-[#f7faf9] px-5 py-3.5 text-end">{t("Actions")}</th></tr></thead>
+        <tbody className="divide-y divide-[#edf2ef]">
+          {rows.map((row, index) => <motion.tr initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * .02, .2) }} key={row.id} className="hover:bg-[#f8fbfa]">
+            {config.columns.map((column) => <td key={column.key} className="max-w-[240px] truncate px-4 py-4 text-[13px] font-semibold text-[#46675e] first:ps-5">{column.format ? column.format(row, t) : String(row[column.key] ?? "—")}</td>)}
+            <td className="px-5 py-4">{rowActions(row)}</td>
+          </motion.tr>)}
+          {loading && rows.length === 0 && <tr><td colSpan={config.columns.length + 1} className="py-12 text-center text-sm font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />{t("Loading")}</span></td></tr>}
+          {!loading && rows.length === 0 && <tr><td colSpan={config.columns.length + 1} className="px-5 py-16 text-center"><Database size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 font-bold text-[#54736b]">{t("Nothing found")}</p><p className="mt-1 text-sm text-[#91a49f]">{t("Add a new {item} or change your search.", { item })}</p></td></tr>}
+          {loading && rows.length > 0 && <tr><td colSpan={config.columns.length + 1} className="py-3 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Updating results")}</span></td></tr>}
+          {loadingMore && <tr><td colSpan={config.columns.length + 1} className="py-3 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more")}</span></td></tr>}
+        </tbody>
+      </table></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088]">
+        <span>{t("Showing {shown} of {total}", { shown: rows.length.toLocaleString(), total: total.toLocaleString() })}</span>
+        {loading || loadingMore ? <span className="inline-flex items-center gap-2 font-semibold"><RefreshCw size={13} className="animate-spin" />{loadingMore ? t("Loading more") : t("Loading")}</span> : rows.length < total ? <span>{t("Scroll to load more")}</span> : <span>{t("All entries loaded")}</span>}
+      </div>
+    </Card>
   </div>;
 }
 
+/** Records payment details and optional proof before an invoice can be marked paid. */
+function InvoicePaymentForm({ invoice, onSaved, onCancel }: { invoice: RecordRow; onSaved: () => void; onCancel: () => void }) {
+  const t = useT();
+  const [paidOn, setPaidOn] = useState(isoToday());
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [iban, setIban] = useState("");
+  const [reference, setReference] = useState("");
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!paidOn) return void toast.error(t("Enter the payment date"));
+    const form = new FormData();
+    form.set("paid_at", new Date(`${paidOn}T12:00:00`).toISOString());
+    form.set("payment_bank_name", bankName);
+    form.set("payer_account_number", accountNumber);
+    form.set("payer_iban", iban);
+    form.set("payment_reference", reference);
+    if (receipt) form.set("receipt", receipt);
+    setSaving(true);
+    try {
+      await api.postForm(`/api/crm/invoices/${encodeURIComponent(invoice.id)}/payment`, form);
+      toast.success(t("Invoice marked as paid"));
+      onSaved();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("Could not record payment"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Card className="mx-auto w-full max-w-5xl overflow-hidden border-[#dce8e3]">
+    <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
+      <div className="rounded-xl bg-[#f7faf9] p-4 sm:col-span-2">
+        <p className="text-xs font-bold text-[#789088]">{t("Payment received from {customer}", { customer: String(invoice.client_name ?? t("the customer")) })}</p>
+        <p className="mt-1 text-xl font-black text-[#153d34]">{money(invoice.total_amount)}</p>
+      </div>
+      <FloatingInput required type="date" label={t("Payment date")} value={paidOn} max={isoToday()} onChange={(event) => setPaidOn(event.target.value)} />
+      <FloatingInput label={t("Payer bank")} placeholder={t("e.g. HBL")} value={bankName} onChange={(event) => setBankName(event.target.value)} />
+      <FloatingInput label={t("Payer account number")} value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} />
+      <FloatingInput label={t("Payer IBAN")} placeholder={t("e.g. PK00BANK0000000000000000")} value={iban} onChange={(event) => setIban(event.target.value)} />
+      <FloatingInput label={t("Payment reference / transaction ID")} containerClassName="sm:col-span-2" value={reference} onChange={(event) => setReference(event.target.value)} />
+      <label className="rounded-xl border border-dashed border-[#cbdcd5] bg-[#f8fbfa] p-4 sm:col-span-2">
+        <span className="block text-sm font-bold text-[#31584f]">{t("Upload payment proof (optional)")}</span>
+        <span className="mt-1 block text-xs text-[#789088]">{t("PDF, JPG or PNG · up to 5 MB")}</span>
+        <input
+          ref={receiptInputRef}
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"
+          className="mt-3 block w-full text-sm text-[#54736b] file:me-3 file:rounded-lg file:border-0 file:bg-[#e8f5f1] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#0f5448]"
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            if (file && file.size > 5 * 1024 * 1024) {
+              toast.error(t("Receipt files may be up to 5 MB"));
+              event.currentTarget.value = "";
+              setReceipt(null);
+              return;
+            }
+            setReceipt(file);
+          }}
+        />
+        {receipt && <span className="mt-2 flex items-center justify-between gap-3 text-xs font-semibold text-[#54736b]">
+          <span className="truncate">{receipt.name}</span>
+          <button type="button" onClick={() => { setReceipt(null); if (receiptInputRef.current) receiptInputRef.current.value = ""; }} className="shrink-0 rounded px-2 py-1 text-[#a14437] hover:bg-rose-50">{t("Remove file")}</button>
+        </span>}
+      </label>
+      <p className="text-xs text-[#789088] sm:col-span-2">{t("After saving, you can print a payment receipt and download the uploaded proof from the invoice.")}</p>
+      <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
+        <button type="button" onClick={onCancel} className="inline-flex h-11 items-center rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]">{t("Cancel")}</button>
+        <button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b4239] disabled:opacity-60">
+          {saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Record payment")}
+        </button>
+      </div>
+    </form>
+  </Card>;
+}
+
 /** Invoice form: one customer, many delivered bilties, editable sales tax %. */
-function InvoiceForm({ editing, defaults, onSaved }: { editing: RecordRow | null; defaults: { invoice_number: string; issued_on: string }; onSaved: () => void }) {
+function InvoiceForm({ editing, defaults, onSaved, onCancel }: { editing: RecordRow | null; defaults: { invoice_number: string; issued_on: string }; onSaved: () => void; onCancel: () => void }) {
   const t = useT();
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [clientId, setClientId] = useState(String(editing?.client_id ?? ""));
@@ -373,7 +592,8 @@ function InvoiceForm({ editing, defaults, onSaved }: { editing: RecordRow | null
 
   const customerOptions = clients.filter((c) => c.active !== false || c.id === clientId).map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }));
   if (editing && clientId && !customerOptions.some((o) => o.value === clientId)) customerOptions.unshift({ value: clientId, label: editing.client_name == null ? t("Current customer") : String(editing.client_name) });
-  const statusOptions = ["draft", "sent", "paid"].map((code) => ({ value: code, label: t(label("invoice", code)) }));
+  const statusCodes = editing?.status === "paid" ? ["paid"] : ["draft", "sent"];
+  const statusOptions = statusCodes.map((code) => ({ value: code, label: t(label("invoice", code)) }));
 
   return <form onSubmit={save} className="grid gap-4 p-6 sm:grid-cols-2">
     <FloatingInput readOnly tabIndex={-1} label={t("Invoice number")} hint={t("Made automatically")} value={editing ? String(editing.invoice_number ?? "") : defaults.invoice_number || t("Made when you save")} className="cursor-default bg-[#f4f8f6] text-[#54736b]" />
@@ -413,6 +633,6 @@ function InvoiceForm({ editing, defaults, onSaved }: { editing: RecordRow | null
       <div className="mt-1 flex justify-between border-t border-[#dce8e3] pt-2 font-black text-[#0f5448]"><span>{t("Total")}</span><span className="text-base">{money(subtotal + tax)}</span></div>
     </div>
 
-    <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2"><Dialog.Close asChild><Button type="button" variant="secondary">{t("Cancel")}</Button></Dialog.Close><button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b4239] disabled:opacity-60">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Save invoice")}</button></div>
+    <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2"><button type="button" onClick={onCancel} className="inline-flex h-11 items-center rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]">{t("Cancel")}</button><button disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white transition hover:bg-[#0b4239] disabled:opacity-60">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Save invoice")}</button></div>
   </form>;
 }

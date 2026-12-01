@@ -11,6 +11,8 @@ export async function GET(_request: Request, { params }: Context) {
     const { id } = await params;
     const result = await db().query(
       `SELECT i.id, i.invoice_number, i.subtotal, i.tax_amount, i.total_amount, i.issued_on, i.due_on, i.paid_at,
+         i.payment_bank_name, i.payer_account_number, i.payer_iban, i.payment_reference,
+         EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = i.id AND pr.organization_id = i.organization_id) AS has_payment_receipt,
          CASE WHEN i.status = 'sent' AND i.due_on < CURRENT_DATE THEN 'overdue' ELSE i.status::text END AS status,
          c.name AS client_name, c.code AS client_code, c.contact_name AS client_contact, c.phone AS client_phone, c.email AS client_email, c.payment_terms_days,
          o.name AS company_name, o.address AS company_address, o.phone AS company_phone, o.operations_email AS company_email, o.ntn AS company_ntn, o.strn AS company_strn
