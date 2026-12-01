@@ -2,7 +2,8 @@ import { z } from "zod";
 import { apiError, created, HttpError, ok } from "@/lib/server/api";
 import { db, transaction } from "@/lib/server/db";
 import { audit, requirePermission } from "@/lib/server/auth";
-import { assertCapacity, assertResourcesFree, attachShipments } from "@/lib/server/loads";
+import { assertCapacity, attachShipments } from "@/lib/server/loads";
+import { assertFreeForNewTrip, freeDrivers, freeTrucks } from "@/lib/server/availability";
 
 const createLoadSchema = z.object({
   vehicle_id: z.uuid(),
@@ -51,25 +52,11 @@ export async function GET() {
          ORDER BY s.created_at`,
         [orgId],
       ),
-      db().query(
-        `SELECT v.id, v.registration_number, v.make, v.model, v.vehicle_type, v.capacity_tons, v.current_location
-         FROM vehicles v
-         WHERE v.organization_id = $1 AND v.status = 'available'
-           AND NOT EXISTS (SELECT 1 FROM loads l WHERE l.vehicle_id = v.id AND l.status IN ('planned', 'in_transit'))
-         ORDER BY v.registration_number`,
-        [orgId],
-      ),
-      db().query(
-        `SELECT d.id, d.name, d.employee_code, d.phone
-         FROM drivers d
-         WHERE d.organization_id = $1 AND d.status = 'available'
-           AND NOT EXISTS (SELECT 1 FROM loads l WHERE l.driver_id = d.id AND l.status IN ('planned', 'in_transit'))
-         ORDER BY d.name`,
-        [orgId],
-      ),
+      freeTrucks(orgId),
+      freeDrivers(orgId),
       db().query("SELECT COALESCE((settings->>'route_optimization')::boolean, true) AS route_optimization FROM organizations WHERE id = $1", [orgId]),
     ]);
-    return ok({ loads: loads.rows, unassigned: unassigned.rows, vehicles: vehicles.rows, drivers: drivers.rows, route_optimization: settings.rows[0]?.route_optimization ?? true });
+    return ok({ loads: loads.rows, unassigned: unassigned.rows, vehicles, drivers, route_optimization: settings.rows[0]?.route_optimization ?? true });
   } catch (error) { return apiError(error); }
 }
 
@@ -79,7 +66,7 @@ export async function POST(request: Request) {
     const orgId = user.organizationId;
     const input = createLoadSchema.parse(await request.json());
     const record = await transaction(async (client) => {
-      await assertResourcesFree(client, orgId, input.vehicle_id, input.driver_id);
+      await assertFreeForNewTrip(client, orgId, input.vehicle_id, input.driver_id);
       const picked = await client.query(
         "SELECT id, origin_city, destination_city FROM shipments WHERE id = ANY($1::uuid[]) AND organization_id = $2 AND status = 'pending' AND load_id IS NULL ORDER BY array_position($1::uuid[], id)",
         [input.shipment_ids, orgId],

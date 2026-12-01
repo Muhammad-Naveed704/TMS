@@ -10,16 +10,29 @@ export function printNode(node: HTMLElement, title: string) {
   document.body.appendChild(iframe);
   const doc = iframe.contentDocument!;
   const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((el) => el.outerHTML).join("\n");
+  // next/font puts the font CSS variables (--font-sans, --font-urdu) on <html>/<body> classes, so copy those
+  // (and lang / dir) too — otherwise Urdu (Nastaleeq) and Inter don't apply in the printed copy.
+  const attr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const root = document.documentElement;
+  const htmlAttrs = `lang="${attr(root.lang || "en")}" dir="${attr(root.dir || "ltr")}" class="${attr(root.className)}"`;
   doc.open();
-  doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title.replace(/</g, "&lt;")}</title><base href="${location.origin}/">${styles}
-    <style>@page { size: A4; margin: 10mm; } html, body { background: #fff !important; margin: 0; } .print-sheet { box-shadow: none !important; margin: 0 0 0 0 !important; } .page-break { break-after: page; }</style>
-    </head><body>${node.innerHTML}</body></html>`);
+  doc.write(`<!doctype html><html ${htmlAttrs}><head><meta charset="utf-8"><title>${title.replace(/</g, "&lt;")}</title><base href="${location.origin}/">${styles}
+    <style>@page { size: A4; margin: 10mm; } html, body { background: #fff !important; margin: 0; } .print-sheet { box-shadow: none !important; margin: 0 0 0 0 !important; } .page-break { break-after: page; }
+    .print-sheet .urdu { font-family: var(--font-urdu), var(--font-sans), ui-sans-serif, sans-serif; letter-spacing: 0 !important; text-transform: none !important; }</style>
+    </head><body class="${attr(document.body.className)}">${node.innerHTML}</body></html>`);
   doc.close();
   const win = iframe.contentWindow!;
+  let fired = false;
   const fire = () => {
-    win.focus();
-    win.print();
-    setTimeout(() => iframe.remove(), 1000);
+    if (fired) return;
+    fired = true;
+    // Also wait (briefly) for web fonts such as Nastaleeq, which only start loading once the text is shown.
+    const fonts = doc.fonts?.ready ?? Promise.resolve();
+    void Promise.race([fonts, new Promise((resolve) => setTimeout(resolve, 2000))]).then(() => {
+      win.focus();
+      win.print();
+      setTimeout(() => iframe.remove(), 1000);
+    });
   };
   // Wait for copied stylesheets (and fonts) to load so the print looks exactly like the preview.
   const links = Array.from(doc.querySelectorAll('link[rel="stylesheet"]')) as HTMLLinkElement[];

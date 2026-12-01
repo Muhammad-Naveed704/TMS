@@ -5,6 +5,7 @@ import { useEffect, useMemo } from "react";
 import L from "leaflet";
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { resolvePoint } from "@/lib/geo";
+import { useT } from "@/components/i18n/language-provider";
 
 export type MapStop = { shipment_number: string; client_name: string; status: string; origin_city: string; origin_address: string | null; destination_city: string; destination_address: string | null };
 export type MapVehicle = {
@@ -56,19 +57,20 @@ function Camera({ vehicle, route, fitAll, points }: { vehicle: MapVehicle | null
 }
 
 export default function LeafletMap({ vehicles, selectedId, onSelect, fitAll }: { vehicles: MapVehicle[]; selectedId: string | null; onSelect: (id: string) => void; fitAll: number }) {
+  const t = useT();
   const selected = vehicles.find((v) => v.id === selectedId) ?? null;
   const route = useRoute(selected);
   const points = useMemo(() => vehicles.filter((v) => v.latitude != null && v.longitude != null).map((v) => [Number(v.latitude), Number(v.longitude)] as [number, number]), [vehicles]);
 
-  return <MapContainer bounds={PAKISTAN} className="size-full" zoomControl={false} attributionControl preferCanvas>
+  return <MapContainer bounds={PAKISTAN} className="keep-ltr size-full" zoomControl={false} attributionControl preferCanvas>
     <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={18} />
     <Camera vehicle={selected} route={route} fitAll={fitAll} points={points} />
 
     {route && <>
       {route.pickups.map((p) => <Polyline key={`a-${p.label}`} positions={[p.point, route.started ? route.truck : route.drops[0]?.point ?? route.truck]} pathOptions={{ color: "#0f5448", weight: 4, opacity: route.started ? 0.85 : 0.4 }} />)}
       {route.drops.map((d) => <Polyline key={`b-${d.label}`} positions={[route.truck, d.point]} pathOptions={{ color: "#ef6c3b", weight: 4, opacity: 0.9, dashArray: "8 8" }} />)}
-      {route.pickups.map((p, i) => <Marker key={`pa-${p.label}-${i}`} position={p.point} icon={pin("A", "#0f5448")}><Tooltip direction="top" offset={[0, -12]} permanent className="!rounded-lg !border-0 !px-2 !py-0.5 !text-[11px] !font-bold !shadow">Pickup · {p.label}</Tooltip></Marker>)}
-      {route.drops.map((d, i) => <Marker key={`pb-${d.label}-${i}`} position={d.point} icon={pin(route.drops.length > 1 ? String(i + 1) : "B", "#ef6c3b")}><Tooltip direction="top" offset={[0, -12]} permanent className="!rounded-lg !border-0 !px-2 !py-0.5 !text-[11px] !font-bold !shadow">Drop · {d.label}</Tooltip></Marker>)}
+      {route.pickups.map((p, i) => <Marker key={`pa-${p.label}-${i}`} position={p.point} icon={pin("A", "#0f5448")}><Tooltip direction="top" offset={[0, -12]} permanent className="!rounded-lg !border-0 !px-2 !py-0.5 !text-[11px] !font-bold !shadow">{t("Pickup")} · {p.label}</Tooltip></Marker>)}
+      {route.drops.map((d, i) => <Marker key={`pb-${d.label}-${i}`} position={d.point} icon={pin(route.drops.length > 1 ? String(i + 1) : "B", "#ef6c3b")}><Tooltip direction="top" offset={[0, -12]} permanent className="!rounded-lg !border-0 !px-2 !py-0.5 !text-[11px] !font-bold !shadow">{t("Drop")} · {d.label}</Tooltip></Marker>)}
     </>}
 
     {vehicles.filter((v) => v.latitude != null && v.longitude != null).map((v) => {

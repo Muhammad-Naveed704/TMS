@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 
 export interface FloatingInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "placeholder"> {
@@ -54,8 +55,9 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
     const inputId = id ?? generatedId;
     const [focused, setFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+    const t = useT();
     // Every field shows a light-grey hint; fall back to one built from the label.
-    const hintText = placeholder ?? `Enter ${label.replace(/\s*\(.*\)$/, "").toLowerCase()}`;
+    const hintText = placeholder ?? t("Enter {field}", { field: label.replace(/\s*\(.*\)$/, "").toLowerCase() });
 
     const isPassword = type === "password";
     const resolvedType = isPassword && showPassword ? "text" : type;
@@ -83,7 +85,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
           {leftIcon && (
             <span
               className={cn(
-                "pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 transition-colors duration-200",
+                "pointer-events-none absolute start-3.5 top-1/2 z-10 -translate-y-1/2 transition-colors duration-200",
                 focused ? "text-[#0f5448]" : "text-[#7d978f]",
               )}
             >
@@ -115,8 +117,8 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
               "disabled:cursor-not-allowed disabled:bg-[#f4f8f6] disabled:text-[#789088] disabled:opacity-75",
               error &&
                 "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15",
-              leftIcon && "pl-10",
-              (isPassword || rightSlot) && "pr-11",
+              leftIcon && "ps-10",
+              (isPassword || rightSlot) && "pe-11",
               type === "color" && "cursor-pointer p-1.5",
               className,
             )}
@@ -126,8 +128,8 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
           <label
             htmlFor={inputId}
             className={cn(
-              "pointer-events-none absolute origin-left select-none transition-all duration-200 ease-out",
-              leftIcon && !floated ? "left-10" : "left-3",
+              "pointer-events-none absolute origin-left select-none transition-all duration-200 ease-out rtl:origin-right",
+              leftIcon && !floated ? "start-10" : "start-3",
               floated
                 ? cn(
                     "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
@@ -140,14 +142,14 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
                   )
                 : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
               // CSS peer fallback for uncontrolled inputs
-              "peer-focus:left-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-extrabold peer-focus:text-[#0f5448]",
-              "peer-[:not(:placeholder-shown)]:left-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-extrabold",
+              "peer-focus:start-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-extrabold peer-focus:text-[#0f5448]",
+              "peer-[:not(:placeholder-shown)]:start-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-extrabold",
               floated || "peer-focus:bg-white peer-[:not(:placeholder-shown)]:bg-white",
             )}
           >
             {label}
             {props.required && (
-              <span className="ml-0.5 text-[#ef6c3b]" aria-hidden="true">
+              <span className="ms-0.5 text-[#ef6c3b]" aria-hidden="true">
                 *
               </span>
             )}
@@ -157,16 +159,16 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
             <button
               type="button"
               tabIndex={-1}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? t("Hide password") : t("Show password")}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-[#789088] transition hover:bg-[#edf7f4] hover:text-[#0f5448]"
+              className="absolute end-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-[#789088] transition hover:bg-[#edf7f4] hover:text-[#0f5448]"
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           )}
 
           {!isPassword && rightSlot && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+            <div className="absolute end-3 top-1/2 -translate-y-1/2">
               {rightSlot}
             </div>
           )}
@@ -222,7 +224,8 @@ export const FloatingTextarea = forwardRef<
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [focused, setFocused] = useState(false);
-  const hintText = placeholder ?? `Enter ${label.toLowerCase()}`;
+  const t = useT();
+  const hintText = placeholder ?? t("Enter {field}", { field: label.toLowerCase() });
 
   const hasValue =
     value !== undefined
@@ -267,7 +270,7 @@ export const FloatingTextarea = forwardRef<
         <label
           htmlFor={inputId}
           className={cn(
-            "pointer-events-none absolute left-3 origin-left select-none transition-all duration-200 ease-out",
+            "pointer-events-none absolute start-3 origin-left select-none transition-all duration-200 ease-out rtl:origin-right",
             floated
               ? cn(
                   "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
@@ -285,7 +288,7 @@ export const FloatingTextarea = forwardRef<
         >
           {label}
           {props.required && (
-            <span className="ml-0.5 text-[#ef6c3b]" aria-hidden="true">
+            <span className="ms-0.5 text-[#ef6c3b]" aria-hidden="true">
               *
             </span>
           )}

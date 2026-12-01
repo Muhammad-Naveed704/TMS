@@ -1,6 +1,7 @@
 import { apiError, ok } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
+import { label } from "@/lib/labels";
 
 type Item = { id: string; type: string; severity: "info" | "warning" | "danger"; title: string; detail: string; href: string; at: string | null };
 
@@ -46,11 +47,11 @@ export async function GET() {
 
     const items: Item[] = [];
     if (on("dispatch_alerts") && (can("nav.shipments") || can("nav.routes"))) {
-      for (const s of late.rows) items.push({ id: `late-${s.id}`, type: "dispatch", severity: "danger", title: `${s.shipment_number} is running late`, detail: `${s.origin_city} → ${s.destination_city} · ETA was ${new Date(s.eta).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" })}`, href: `/shipments?q=${encodeURIComponent(s.shipment_number)}`, at: s.eta });
-      if (pending.rows[0].n) items.push({ id: `pending-${pending.rows[0].n}`, type: "dispatch", severity: "warning", title: `${pending.rows[0].n} shipment(s) waiting for a truck`, detail: "Plan them on a load in Routes & dispatch", href: "/routes", at: pending.rows[0].oldest });
+      for (const s of late.rows) items.push({ id: `late-${s.id}`, type: "dispatch", severity: "danger", title: `${s.shipment_number} is running late`, detail: `${s.origin_city} → ${s.destination_city} · Expected arrival was ${new Date(s.eta).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" })}`, href: `/shipments?q=${encodeURIComponent(s.shipment_number)}`, at: s.eta });
+      if (pending.rows[0].n) items.push({ id: `pending-${pending.rows[0].n}`, type: "dispatch", severity: "warning", title: `${pending.rows[0].n} shipment(s) waiting for a truck`, detail: "Put them on a truck in Trip planning", href: "/routes", at: pending.rows[0].oldest });
     }
     if (on("maintenance_alerts") && (can("nav.maintenance") || can("nav.fleet"))) {
-      for (const v of service.rows) items.push({ id: `service-${v.id}`, type: "maintenance", severity: v.next_service_on < new Date().toISOString().slice(0, 10) ? "danger" : "warning", title: `${v.registration_number} service ${v.next_service_on < new Date().toISOString().slice(0, 10) ? "overdue" : "due"}`, detail: `Scheduled for ${v.next_service_on}`, href: `/maintenance?q=${encodeURIComponent(v.registration_number)}`, at: v.next_service_on });
+      for (const v of service.rows) items.push({ id: `service-${v.id}`, type: "maintenance", severity: v.next_service_on < new Date().toISOString().slice(0, 10) ? "danger" : "warning", title: `${v.registration_number} service ${v.next_service_on < new Date().toISOString().slice(0, 10) ? "overdue" : "due"}`, detail: `Service date ${v.next_service_on}`, href: `/maintenance?q=${encodeURIComponent(v.registration_number)}`, at: v.next_service_on });
     }
     if (on("maintenance_alerts") && (can("nav.compliance") || can("nav.fleet") || can("nav.drivers"))) {
       for (const d of documents.rows) {
@@ -59,13 +60,13 @@ export async function GET() {
       }
     }
     if (on("invoice_alerts") && can("nav.invoices") && overdue.rows[0].n) {
-      items.push({ id: `overdue-${overdue.rows[0].n}`, type: "finance", severity: "warning", title: `${overdue.rows[0].n} overdue invoice(s)`, detail: `PKR ${Math.round(Number(overdue.rows[0].amount)).toLocaleString("en-PK")} outstanding past due date`, href: "/invoices?status=overdue", at: null });
+      items.push({ id: `overdue-${overdue.rows[0].n}`, type: "finance", severity: "warning", title: `${overdue.rows[0].n} overdue invoice(s)`, detail: `PKR ${Math.round(Number(overdue.rows[0].amount)).toLocaleString("en-PK")} unpaid after due date`, href: "/invoices?status=overdue", at: null });
     }
     if (on("email_alerts") && can("nav.compliance")) {
-      for (const x of incidents.rows) items.push({ id: `inc-${x.id}`, type: "incident", severity: x.severity === "critical" ? "danger" : "warning", title: `${x.incident_number}: ${x.incident_type.replace("_", " ")} (${x.severity})`, detail: x.location ?? "Open incident", href: "/compliance", at: x.occurred_at });
+      for (const x of incidents.rows) items.push({ id: `inc-${x.id}`, type: "incident", severity: x.severity === "critical" ? "danger" : "warning", title: `${x.incident_number}: ${label("incidentType", x.incident_type)} (${label("severity", x.severity)})`, detail: x.location ?? "Open problem", href: "/compliance", at: x.occurred_at });
     }
     if (on("driver_hours_alerts") && can("nav.drivers")) {
-      for (const d of hours.rows) items.push({ id: `hours-${d.id}`, type: "drivers", severity: Number(d.current_hours) >= 9 ? "danger" : "warning", title: `${d.name} near hours limit`, detail: `${d.current_hours} driving hours today`, href: `/drivers?q=${encodeURIComponent(d.name)}`, at: null });
+      for (const d of hours.rows) items.push({ id: `hours-${d.id}`, type: "drivers", severity: Number(d.current_hours) >= 9 ? "danger" : "warning", title: `${d.name} close to driving-hours limit`, detail: `${d.current_hours} driving hours today`, href: `/drivers?q=${encodeURIComponent(d.name)}`, at: null });
     }
 
     const c = counts.rows[0];

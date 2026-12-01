@@ -1,20 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarDays,
-  Check,
   Clock3,
   Database,
   Download,
   Fuel,
   MapPin,
   PackageCheck,
-  Plus,
   RefreshCw,
   Route,
   Search,
@@ -33,17 +30,21 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
-import { api, crmApi } from "@/lib/api-client";
-import { Badge, Button } from "@/components/ui/primitives";
+import { api } from "@/lib/api-client";
+import { Badge } from "@/components/ui/primitives";
 import { Pagination } from "@/components/ui/pagination";
-import { FloatingInput } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
+import { label } from "@/lib/labels";
 import { PageLoader } from "@/components/ui/app-loader";
+import { BookingDialog } from "./booking-dialog";
+import { useT } from "@/components/i18n/language-provider";
+import { tr } from "@/lib/i18n";
 
-type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number };
+type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number; on_time_measured: number };
 type DashboardData = {
   period: { from: string; to: string; compareFrom: string; compareTo: string; compare: CompareMode };
+  options: { hubs: string[]; corridors: string[]; vehicle_types: string[]; clients: { id: string; name: string }[]; drivers: { id: string; name: string }[] };
   current: Kpis;
   previous: Kpis;
   change: { revenue: number; shipments: number; on_time_rate: number; expenses: number; profit: number; margin: number };
@@ -73,9 +74,8 @@ type DashboardData = {
   recentShipments: LiveShipment[];
   recentTotal: number;
   alerts: { type: string; title: string; due: string }[];
-  options: { hubs: string[]; corridors: string[]; vehicle_types: string[]; clients: { id: string; name: string }[]; drivers: { id: string; name: string }[] };
-  insight: string;
 };
+
 type CompareMode = "previous" | "last_year" | "last_month";
 type Filters = { origin: string; corridor: string; vehicle_type: string; client_id: string; driver_id: string };
 
@@ -94,11 +94,11 @@ type LiveShipment = {
   registration_number: string | null;
   created_at?: string;
 };
-type Client = { id: string; name: string; code: string };
 
-const emptyKpis: Kpis = { revenue: 0, expenses: 0, profit: 0, margin: 0, shipments: 0, delivered: 0, cancelled: 0, tonnage: 0, on_time_rate: 0 };
+const emptyKpis: Kpis = { revenue: 0, expenses: 0, profit: 0, margin: 0, shipments: 0, delivered: 0, cancelled: 0, tonnage: 0, on_time_rate: 0, on_time_measured: 0 };
 const fallback: DashboardData = {
   period: { from: "", to: "", compareFrom: "", compareTo: "", compare: "previous" },
+  options: { hubs: [], corridors: [], vehicle_types: [], clients: [], drivers: [] },
   current: emptyKpis,
   previous: emptyKpis,
   change: { revenue: 0, shipments: 0, on_time_rate: 0, expenses: 0, profit: 0, margin: 0 },
@@ -110,8 +110,6 @@ const fallback: DashboardData = {
   recentShipments: [],
   recentTotal: 0,
   alerts: [],
-  options: { hubs: [], corridors: [], vehicle_types: [], clients: [], drivers: [] },
-  insight: "Loading live operations insight…",
 };
 
 const isoDay = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -201,7 +199,7 @@ function Metric({
                   : "bg-rose-50 text-rose-700",
             )}
           >
-            {up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+            {up ? <ArrowUpRight size={13} className="rtl:-scale-x-100" /> : <ArrowDownRight size={13} className="rtl:-scale-x-100" />}
             {change}
           </span>
         ) : tag ? (
@@ -227,7 +225,7 @@ function Metric({
       </p>
       <span
         className={cn(
-          "absolute -bottom-10 -right-8 size-28 rounded-full blur-2xl transition-transform group-hover:scale-125",
+          "absolute -bottom-10 -end-8 size-28 rounded-full blur-2xl transition-transform group-hover:scale-125",
           featured ? "bg-white/20" : "bg-emerald-100/50",
         )}
       />
@@ -244,6 +242,7 @@ function DashboardTooltip({
   payload?: Array<{ value: number; name: string; color: string }>;
   label?: string;
 }) {
+  const t = useT();
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-[#dfe8e4] bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
@@ -254,7 +253,7 @@ function DashboardTooltip({
           className="mt-1 font-semibold"
           style={{ color: item.color }}
         >
-          {item.name}:{" "}
+          {item.name === "revenue" ? t("Income") : item.name === "loads" ? t("Shipments") : item.name}:{" "}
           {item.name === "revenue" ? currency(item.value) : item.value}
         </p>
       ))}
@@ -262,189 +261,8 @@ function DashboardTooltip({
   );
 }
 
-export function BookingDialog({
-  onCreated,
-  trigger,
-}: {
-  onCreated?: () => void;
-  /** Optional custom trigger element (must accept a ref, e.g. a <button>). */
-  trigger?: React.ReactNode;
-}) {
-  const [clients, setClients] = useState<Client[]>([]);
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const emptyForm = {
-    client_id: "",
-    origin_city: "",
-    origin_address: "",
-    destination_city: "",
-    destination_address: "",
-    cargo_description: "",
-    cargo_weight_tons: "",
-    freight_amount: "",
-    consignee_name: "",
-    consignee_phone: "",
-    packages: "",
-    payment_mode: "",
-  };
-  const [form, setForm] = useState(emptyForm);
-
-  useEffect(() => {
-    if (open)
-      crmApi
-        .list<Client>("clients")
-        .then(setClients)
-        .catch(() => undefined);
-  }, [open]);
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await api.post("/api/shipments", {
-        ...form,
-        cargo_weight_tons: Number(form.cargo_weight_tons),
-        freight_amount: Number(form.freight_amount),
-        consignee_name: form.consignee_name || null,
-        consignee_phone: form.consignee_phone || null,
-        packages: form.packages ? Number(form.packages) : null,
-        payment_mode: form.payment_mode || "on_account",
-      });
-      toast.success("Freight booking created", {
-        description: "Consignment note generated and added to dispatch.",
-      });
-      setOpen(false);
-      setForm(emptyForm);
-      onCreated?.();
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not create booking",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger asChild>
-        {trigger ?? (
-          <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]">
-            <Plus size={17} />
-            New booking
-          </button>
-        )}
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[26px] border border-white/40 bg-white shadow-2xl outline-none">
-          <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
-            <div>
-              <Dialog.Title className="text-xl font-black tracking-tight">
-                New freight booking
-              </Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-emerald-100/80">
-                Create an order and issue a digital consignment note.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20">
-              <X size={18} />
-            </Dialog.Close>
-          </div>
-          <form onSubmit={submit} className="grid gap-4 p-6 sm:grid-cols-2">
-            <CustomSelect
-              required
-              label="Shipper / client"
-              placeholder="Select the customer who is booking"
-              containerClassName="sm:col-span-2"
-              value={form.client_id}
-              onValueChange={(value) =>
-                setForm({ ...form, client_id: value })
-              }
-              options={clients.map((client) => ({
-                value: client.id,
-                label: client.name,
-              }))}
-            />
-            {(
-              [
-                ["origin_city", "Origin city", "e.g. Karachi"],
-                ["origin_address", "Origin address", "e.g. Port Qasim, Plot 12"],
-                ["destination_city", "Destination city", "e.g. Lahore"],
-                ["destination_address", "Destination address", "e.g. Sundar Industrial Estate"],
-              ] as const
-            ).map(([key, label, example]) => (
-              <FloatingInput
-                key={key}
-                required
-                label={label}
-                placeholder={example}
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-              />
-            ))}
-            <FloatingInput
-              required
-              label="Cargo description"
-              placeholder="e.g. Textile rolls, 400 cartons"
-              containerClassName="sm:col-span-2"
-              value={form.cargo_description}
-              onChange={(e) =>
-                setForm({ ...form, cargo_description: e.target.value })
-              }
-            />
-            <FloatingInput
-              required
-              min="0.1"
-              step="0.1"
-              type="number"
-              label="Weight (tons)"
-              placeholder="e.g. 18.5"
-              value={form.cargo_weight_tons}
-              onChange={(e) =>
-                setForm({ ...form, cargo_weight_tons: e.target.value })
-              }
-            />
-            <FloatingInput
-              required
-              min="0"
-              type="number"
-              label="Agreed freight (PKR)"
-              placeholder="e.g. 185000"
-              value={form.freight_amount}
-              onChange={(e) =>
-                setForm({ ...form, freight_amount: e.target.value })
-              }
-            />
-            <p className="text-[11px] font-black uppercase tracking-[.12em] text-[#ef6c3b] sm:col-span-2">Bilty details (printed on the consignment note)</p>
-            <FloatingInput label="Consignee (receiver) name" placeholder="e.g. Al-Noor Traders, Lahore" value={form.consignee_name} onChange={(e) => setForm({ ...form, consignee_name: e.target.value })} />
-            <FloatingInput label="Consignee phone" placeholder="e.g. +92 42 3577 2000" value={form.consignee_phone} onChange={(e) => setForm({ ...form, consignee_phone: e.target.value })} />
-            <FloatingInput type="number" min="0" label="Packages (nag)" placeholder="e.g. 400" value={form.packages} onChange={(e) => setForm({ ...form, packages: e.target.value })} />
-            <CustomSelect label="Freight payment" placeholder="Select who pays (On account if empty)" value={form.payment_mode} onValueChange={(payment_mode) => setForm({ ...form, payment_mode })} options={[{ value: "to_pay", label: "To pay (receiver pays on delivery)" }, { value: "paid", label: "Paid (sender paid at booking)" }, { value: "on_account", label: "On account (billed by invoice)" }]} />
-            <div className="mt-2 flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
-              <Dialog.Close asChild>
-                <Button type="button" variant="secondary">
-                  Cancel
-                </Button>
-              </Dialog.Close>
-              <button
-                disabled={saving}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white hover:bg-[#0b4138] disabled:opacity-60"
-              >
-                {saving ? (
-                  <RefreshCw size={16} className="animate-spin" />
-                ) : (
-                  <Check size={16} />
-                )}
-                Confirm & issue bilty
-              </button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
 export function ExecutiveDashboard() {
+  const t = useT();
   const [data, setData] = useState<DashboardData>(fallback);
   const [mode, setMode] = useState<"live" | "error" | "loading">("loading");
   const [period, setPeriod] = useState("90 days");
@@ -476,7 +294,7 @@ export function ExecutiveDashboard() {
       setMode("live");
     } catch (error) {
       setMode("error");
-      toast.error(error instanceof Error ? error.message : "Could not load dashboard");
+      toast.error(error instanceof Error ? error.message : tr("Could not load dashboard"));
     } finally {
       setRefreshing(false);
     }
@@ -497,22 +315,23 @@ export function ExecutiveDashboard() {
         const params = new URLSearchParams(query); params.set("page", String(p)); params.set("pageSize", "200");
         rows.push(...(await api.get<DashboardData>(`/api/dashboard?${params}`)).recentShipments);
       }
-      const header = ["Shipment", "Consignment", "Client", "Origin", "Destination", "Vehicle", "Driver", "Status", "Progress %", "Freight (PKR)", "Booked on"];
-      const csv = [header, ...rows.map((r) => [r.shipment_number, r.consignment_number, r.client_name, r.origin_city, r.destination_city, r.registration_number ?? "", r.driver_name ?? "", r.status, r.progress, r.freight_amount, r.created_at?.slice(0, 10) ?? ""])]
+      const header = [t("Shipment"), t("Bilty no."), t("Customer"), t("From"), t("To"), t("Vehicle"), t("Driver"), t("Status"), t("Progress %"), t("Transport charges (PKR)"), t("Booked on")];
+      const csv = [header, ...rows.map((r) => [r.shipment_number, r.consignment_number, r.client_name, r.origin_city, r.destination_city, r.registration_number ?? "", r.driver_name ?? "", t(label("shipment", r.status)), r.progress, r.freight_amount, r.created_at?.slice(0, 10) ?? ""])]
         .map((line) => line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n");
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      link.download = `consignments_${range.from}_${range.to}.csv`;
+      link.download = `orders_${range.from}_${range.to}.csv`;
       link.click();
       URL.revokeObjectURL(link.href);
-      toast.success("Export ready", { description: `${rows.length} consignments downloaded` });
+      toast.success(t("File downloaded"), { description: t("{count} orders downloaded", { count: rows.length }) });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Export failed");
+      toast.error(error instanceof Error ? error.message : t("Export failed"));
     } finally {
       setExporting(false);
     }
   }
   const grossMargin = data.current.margin;
+  const onTimeKnown = Number(data.current.on_time_measured) > 0;
   const chartData = useMemo(() => {
     if (chartGranularity === "day") return data.trend;
     if (chartGranularity === "week") {
@@ -559,7 +378,7 @@ export function ExecutiveDashboard() {
     [chartData, chartMode],
   );
 
-  if (mode === "loading") return <PageLoader message="Loading dashboard" />;
+  if (mode === "loading") return <PageLoader message={t("Loading dashboard")} />;
   return (
     <div className="space-y-5">
       <motion.section
@@ -570,14 +389,13 @@ export function ExecutiveDashboard() {
         <div className="flex flex-col gap-4 border-b border-[#edf2ef] p-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-[11px] font-black uppercase tracking-[.15em] text-[#ef6c3b]">
-              Operations intelligence · Pakistan network
+              {t("Today at a glance")}
             </p>
             <h2 className="mt-1 text-2xl font-black tracking-[-.04em] text-[#102d27]">
-              Executive Transport Dashboard
+              {t("Dashboard")}
             </h2>
             <p className="mt-1 text-sm text-[#789088]">
-              Freight, fleet, finance and service intelligence in one live
-              control plane.
+              {t("Bookings, trucks, money and drivers in one place.")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -593,10 +411,10 @@ export function ExecutiveDashboard() {
             >
               <Database size={15} />
               {mode === "live"
-                ? "PostgreSQL live"
+                ? t("Online")
                 : mode === "error"
-                  ? "Database unreachable"
-                  : "Connecting..."}
+                  ? t("No connection")
+                  : t("Connecting...")}
             </span>
             <button
               onClick={load}
@@ -607,22 +425,22 @@ export function ExecutiveDashboard() {
                 className={refreshing ? "animate-spin" : ""}
               />
             </button>
-            <BookingDialog onCreated={load} />
+            <BookingDialog onSaved={() => load()} />
           </div>
         </div>
         <div className="grid gap-4 p-4 xl:grid-cols-[1.3fr_1fr]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
-              Period
+            <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
+              {t("Period")}
             </span>
             <label className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
               <CalendarDays size={14} />
-              <input type="date" aria-label="From date" value={range.from} max={range.to} onChange={(e) => setDate("from", e.target.value)} className="bg-transparent outline-none" />
+              <input type="date" aria-label={t("From date")} value={range.from} max={range.to} onChange={(e) => setDate("from", e.target.value)} className="bg-transparent outline-none" />
             </label>
             <span className="text-[#9ab0a9]">—</span>
             <label className="flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#31584f]">
               <CalendarDays size={14} />
-              <input type="date" aria-label="To date" value={range.to} min={range.from} max={isoDay(new Date())} onChange={(e) => setDate("to", e.target.value)} className="bg-transparent outline-none" />
+              <input type="date" aria-label={t("To date")} value={range.to} min={range.from} max={isoDay(new Date())} onChange={(e) => setDate("to", e.target.value)} className="bg-transparent outline-none" />
             </label>
             {["Today", "7 days", "30 days", "90 days", "12 months", "2 years"].map(
               (item) => (
@@ -636,16 +454,16 @@ export function ExecutiveDashboard() {
                       : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]",
                   )}
                 >
-                  {item}
+                  {t(item)}
                 </button>
               ),
             )}
           </div>
           <div className="flex flex-wrap items-center justify-start gap-2 xl:justify-end">
             <span className="text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
-              Compare with
+              {t("Compare with")}
             </span>
-            {([["last_year", "Last year"], ["previous", "Previous period"], ["last_month", "Last month"]] as const).map(
+            {([["last_year", "Last year"], ["previous", "Period before"], ["last_month", "Last month"]] as const).map(
               ([value, item]) => (
                 <button
                   key={item}
@@ -658,41 +476,41 @@ export function ExecutiveDashboard() {
                       : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]",
                   )}
                 >
-                  {item}
+                  {t(item)}
                 </button>
               ),
             )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[#edf2ef] px-4 py-3">
-          <span className="mr-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
-            Filters
+          <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
+            {t("Filters")}
           </span>
           {([
-            ["origin", "All hubs", data.options.hubs.map((x) => ({ value: x, label: x }))],
-            ["corridor", "All corridors", data.options.corridors.map((x) => ({ value: x, label: x.replace(">", " → ") }))],
+            ["origin", "All from-cities", data.options.hubs.map((x) => ({ value: x, label: x }))],
+            ["corridor", "All routes", data.options.corridors.map((x) => ({ value: x, label: x.replace(">", " → ") }))],
             ["vehicle_type", "All truck types", data.options.vehicle_types.map((x) => ({ value: x, label: x }))],
-            ["client_id", "All clients", data.options.clients.map((x) => ({ value: x.id, label: x.name }))],
+            ["client_id", "All customers", data.options.clients.map((x) => ({ value: x.id, label: x.name }))],
             ["driver_id", "All drivers", data.options.drivers.map((x) => ({ value: x.id, label: x.name }))],
           ] as const).map(([key, placeholder, options]) => (
             <CustomSelect
               key={key}
               variant="compact"
-              aria-label={placeholder}
+              aria-label={t(placeholder)}
               value={filters[key]}
               onValueChange={(value) => setFilter(key, value)}
-              options={[{ value: "", label: placeholder }, ...options]}
+              options={[{ value: "", label: t(placeholder) }, ...options]}
               containerClassName="w-auto"
               className={cn("h-9 max-w-[200px]", filters[key] && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")}
             />
           ))}
           {activeFilters > 0 && (
             <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); setPage(1); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#df5d2d] hover:bg-orange-50">
-              <X size={13} /> Clear {activeFilters}
+              <X size={13} /> {t("Clear {count}", { count: activeFilters })}
             </button>
           )}
-          <span className="ml-auto hidden text-xs font-medium text-[#8ba099] lg:block">
-            {prettyDate(data.period.from)} – {prettyDate(data.period.to)} · {data.current.shipments} shipments · {data.shipments.active_shipments} active now
+          <span className="ms-auto hidden text-xs font-medium text-[#8ba099] lg:block">
+            {prettyDate(data.period.from)} – {prettyDate(data.period.to)} · {t("{count} shipments", { count: data.current.shipments })} · {t("{count} active now", { count: data.shipments.active_shipments })}
           </span>
         </div>
       </motion.section>
@@ -700,56 +518,56 @@ export function ExecutiveDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <Metric
           featured
-          label="Gross freight revenue"
+          label={t("Total transport income")}
           value={currency(data.current.revenue)}
           change={signed(data.change.revenue)}
-          note={`${grossMargin}% contribution margin · profit ${currency(data.current.profit)}`}
+          note={t("Profit {amount} ({margin}%)", { amount: currency(data.current.profit), margin: grossMargin })}
           icon={Truck}
           accent=""
           delay={0.02}
         />
         <Metric
-          label="Shipments booked"
+          label={t("Shipments booked")}
           value={data.current.shipments.toLocaleString()}
           change={signed(data.change.shipments)}
-          note={`${data.shipments.active_shipments} active now · ${data.shipments.in_transit} in transit`}
+          note={t("{active} active now · {transit} in transit", { active: data.shipments.active_shipments, transit: data.shipments.in_transit })}
           icon={PackageCheck}
           accent="bg-cyan-50 text-cyan-600"
           delay={0.08}
         />
         <Metric
           invert
-          label="Operating expenses"
+          label={t("Expenses")}
           value={currency(data.current.expenses)}
           change={signed(data.change.expenses)}
-          note={`Fleet utilization ${data.fleet.utilization}% · ${data.fleet.on_route}/${data.fleet.total} on route`}
+          note={t("Trucks busy {percent}% · {onTrip}/{total} on trip", { percent: data.fleet.utilization, onTrip: data.fleet.on_route, total: data.fleet.total })}
           icon={Route}
           accent="bg-indigo-50 text-indigo-600"
           delay={0.14}
         />
         <Metric
-          label="On-time delivery"
-          value={`${data.current.on_time_rate}%`}
-          change={signed(data.change.on_time_rate, " pts")}
-          note={`${data.shipments.exceptions} exceptions require action`}
+          label={t("On-time delivery")}
+          value={onTimeKnown ? `${data.current.on_time_rate}%` : "—"}
+          change={onTimeKnown && data.previous.on_time_measured > 0 ? t("{value} points", { value: signed(data.change.on_time_rate, "") }) : undefined}
+          note={onTimeKnown ? t("{count} shipments need attention", { count: data.shipments.exceptions }) : t("Add expected delivery date on bookings")}
           icon={Clock3}
           accent="bg-emerald-50 text-emerald-600"
           delay={0.2}
         />
         <Metric
-          label="Total vehicles"
+          label={t("Total vehicles")}
           value={data.fleet.total.toLocaleString()}
-          tag={`${data.fleet.on_route} on route`}
-          note={`${data.fleet.available} available · ${data.fleet.maintenance} in maintenance`}
+          tag={t("{count} on trip", { count: data.fleet.on_route })}
+          note={t("{available} available · {workshop} in workshop", { available: data.fleet.available, workshop: data.fleet.maintenance })}
           icon={Truck}
           accent="bg-orange-50 text-[#ef6c3b]"
           delay={0.26}
         />
         <Metric
-          label="Total drivers"
+          label={t("Total drivers")}
           value={data.drivers.total.toLocaleString()}
-          tag={`${data.drivers.available} available`}
-          note={`Safety average ${data.drivers.average_score} · ${data.drivers.hours_alerts} near hours limit`}
+          tag={t("{count} available", { count: data.drivers.available })}
+          note={t("Safety average {score} · {count} close to daily driving-hours limit", { score: data.drivers.average_score, count: data.drivers.hours_alerts })}
           icon={UserRound}
           accent="bg-sky-50 text-sky-600"
           delay={0.32}
@@ -767,10 +585,10 @@ export function ExecutiveDashboard() {
           <div className="flex flex-col gap-3 border-b border-[#edf2ef] px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h3 className="text-base font-black tracking-tight text-[#153d34]">
-                Freight performance
+                {t("Transport income")}
               </h3>
               <p className="mt-1 text-xs text-[#789088]">
-                Daily revenue and shipment volume · peak day highlighted
+                {t("Daily income and number of shipments · best day highlighted")}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -786,7 +604,7 @@ export function ExecutiveDashboard() {
                         : "text-[#698078]",
                     )}
                   >
-                    {item}
+                    {item === "revenue" ? t("Income") : t("Shipments")}
                   </button>
                 ))}
               </div>
@@ -802,13 +620,13 @@ export function ExecutiveDashboard() {
                         : "text-[#698078]",
                     )}
                   >
-                    {item}
+                    {item === "day" ? t("Day") : item === "week" ? t("Week") : t("Month")}
                   </button>
                 ))}
               </div>
             </div>
           </div>
-          <div className="h-[340px] p-4">
+          <div dir="ltr" className="keep-ltr h-[340px] p-4">
             <ResponsiveContainer>
               <BarChart
                 data={chartData}
@@ -870,10 +688,10 @@ export function ExecutiveDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-black text-[#153d34]">
-                Network pulse
+                {t("Right now")}
               </h3>
               <p className="mt-1 text-xs text-[#789088]">
-                Operational health right now
+                {t("Live status")}
               </p>
             </div>
             <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
@@ -883,7 +701,7 @@ export function ExecutiveDashboard() {
           <div className="mt-6 space-y-5">
             {[
               {
-                label: "Vehicles on route",
+                label: "Trucks on trip",
                 value: data.fleet.on_route,
                 total: data.fleet.total,
                 color: "bg-[#0f5448]",
@@ -907,7 +725,7 @@ export function ExecutiveDashboard() {
             ].map((item) => (
               <div key={item.label}>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-bold text-[#55756c]">{item.label}</span>
+                  <span className="font-bold text-[#55756c]">{t(item.label)}</span>
                   <strong className="text-[#153d34]">
                     {item.value}{" "}
                     <span className="font-medium text-[#94a8a2]">
@@ -930,17 +748,16 @@ export function ExecutiveDashboard() {
           </div>
           <div className="mt-6 rounded-2xl bg-gradient-to-br from-[#ecf8f4] to-[#f7fbfa] p-4">
             <p className="text-[11px] font-black uppercase tracking-[.12em] text-[#6b8d83]">
-              Driver safety average
+              {t("Driver safety average")}
             </p>
             <div className="mt-2 flex items-end justify-between">
               <strong className="text-3xl font-black tracking-tight text-[#0f5448]">
                 {data.drivers.average_score}
               </strong>
-              <Badge tone="success">Excellent</Badge>
+              <Badge tone="success">{t("Excellent")}</Badge>
             </div>
             <p className="mt-3 text-xs text-[#789088]">
-              {data.drivers.hours_alerts} drivers approaching hours-of-service
-              limit.
+              {t("{count} drivers close to daily driving-hours limit.", { count: data.drivers.hours_alerts })}
             </p>
           </div>
         </motion.section>
@@ -956,10 +773,10 @@ export function ExecutiveDashboard() {
         <div className="flex flex-col gap-3 border-b border-[#edf2ef] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-base font-black text-[#153d34]">
-              Consignments in period
+              {t("Orders in this period")}
             </h3>
             <p className="mt-1 text-xs text-[#789088]">
-              {data.recentTotal.toLocaleString()} orders match the selected period and filters
+              {t("{count} orders match the selected period and filters", { count: data.recentTotal.toLocaleString() })}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -968,39 +785,39 @@ export function ExecutiveDashboard() {
                 autoFocus
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Order, CN, client, city, truck, driver…"
+                placeholder={t("Order, bilty no., client, city, truck, driver…")}
                 className="h-9 w-64 rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-3 text-xs outline-none focus:border-[#66a595]"
               />
             )}
             <CustomSelect
               variant="compact"
-              aria-label="Status filter"
+              aria-label={t("Status filter")}
               value={statusFilter}
               onValueChange={(value) => { setStatusFilter(value); setPage(1); }}
-              options={[{ value: "", label: "All statuses" }, ...["pending", "assigned", "in_transit", "delayed", "delivered", "cancelled"].map((status) => ({ value: status, label: status.replace("_", " ") }))]}
+              options={[{ value: "", label: t("All statuses") }, ...["pending", "assigned", "in_transit", "delayed", "delivered", "cancelled"].map((status) => ({ value: status, label: t(label("shipment", status)) }))]}
               containerClassName="w-auto"
               className="h-9 min-w-[130px] capitalize"
             />
             <button onClick={exportCsv} disabled={exporting || !data.recentTotal} className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#45665d] disabled:opacity-50">
               {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
-              Export
+              {t("Export")}
             </button>
             <button onClick={() => { if (searchOpen && search) { setSearch(""); setPage(1); } setSearchOpen((v) => !v); }} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-xs font-bold text-[#0f5448]">
               {searchOpen ? <X size={14} /> : <Search size={14} />}
-              {searchOpen ? "Close search" : "Search orders"}
+              {searchOpen ? t("Close search") : t("Search orders")}
             </button>
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left">
+          <table className="w-full min-w-[980px] text-start">
             <thead>
               <tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.09em] text-[#86a099]">
-                <th className="px-5 py-3.5">Consignment</th>
-                <th className="px-4 py-3.5">Client & corridor</th>
-                <th className="px-4 py-3.5">Assignment</th>
-                <th className="px-4 py-3.5">Progress</th>
-                <th className="px-4 py-3.5">Freight</th>
-                <th className="px-5 py-3.5">Status</th>
+                <th className="px-5 py-3.5">{t("Order & bilty")}</th>
+                <th className="px-4 py-3.5">{t("Customer & route")}</th>
+                <th className="px-4 py-3.5">{t("Truck & driver")}</th>
+                <th className="px-4 py-3.5">{t("Progress")}</th>
+                <th className="px-4 py-3.5">{t("Charges")}</th>
+                <th className="px-5 py-3.5">{t("Status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#edf2ef]">
@@ -1028,10 +845,10 @@ export function ExecutiveDashboard() {
                   </td>
                   <td className="px-4 py-4">
                     <p className="text-[13px] font-bold text-[#365c52]">
-                      {shipment.registration_number ?? "Awaiting dispatch"}
+                      {shipment.registration_number ?? t("Waiting for truck")}
                     </p>
                     <p className="mt-1 text-xs text-[#849b94]">
-                      {shipment.driver_name ?? "Unassigned"}
+                      {shipment.driver_name ?? t("No driver yet")}
                     </p>
                   </td>
                   <td className="px-4 py-4">
@@ -1063,13 +880,13 @@ export function ExecutiveDashboard() {
                               : "bg-indigo-50 text-indigo-700",
                       )}
                     >
-                      {shipment.status.replaceAll("_", " ")}
+                      {t(label("shipment", shipment.status))}
                     </span>
                   </td>
                 </tr>
               ))}
               {!data.recentShipments.length && (
-                <tr><td colSpan={6} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? "Loading…" : "No consignments match these filters."}</td></tr>
+                <tr><td colSpan={6} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? t("Loading…") : t("No orders match these filters.")}</td></tr>
               )}
             </tbody>
           </table>

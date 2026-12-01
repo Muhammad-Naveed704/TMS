@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/components/auth/auth-provider";
+import { useT } from "@/components/i18n/language-provider";
 import { useNotifications } from "./use-notifications";
 import { HelpDialog } from "./help-dialog";
 
@@ -48,7 +49,7 @@ const operations = [
     permission: "nav.tracking",
   },
   {
-    label: "Routes & dispatch",
+    label: "Trip planning",
     href: "/routes",
     icon: ClipboardList,
     permission: "nav.routes",
@@ -81,7 +82,7 @@ const management = [
     permission: "nav.expenses",
   },
   {
-    label: "Accounts & billing",
+    label: "Invoices & payments",
     href: "/invoices",
     icon: FileText,
     permission: "nav.invoices",
@@ -89,19 +90,19 @@ const management = [
 ];
 const intelligence = [
   {
-    label: "Analytics",
+    label: "Reports",
     href: "/analytics",
     icon: BarChart3,
     permission: "nav.analytics",
   },
   {
-    label: "Safety & compliance",
+    label: "Safety & documents",
     href: "/compliance",
     icon: ShieldCheck,
     permission: "nav.compliance",
   },
   {
-    label: "Data import",
+    label: "Excel upload",
     href: "/import",
     icon: Upload,
     permission: "data.import",
@@ -120,23 +121,24 @@ function NavGroup({
   const pathname = usePathname();
   const [open, setOpen] = useState(true);
   const { counts } = useNotifications();
+  const t = useT();
   return (
-    <section className="mb-5" aria-labelledby={`nav-${label.toLowerCase()}`}>
+    <section className="mb-5" aria-labelledby={`nav-${label.toLowerCase().replaceAll(" ", "-")}`}>
       <button
-        id={`nav-${label.toLowerCase()}`}
+        id={`nav-${label.toLowerCase().replaceAll(" ", "-")}`}
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="mb-2 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-bold uppercase tracking-[.12em] text-emerald-100/45 transition hover:bg-white/[.05] hover:text-emerald-100"
       >
-        <span>{label}</span>
+        <span>{t(label)}</span>
         <ChevronDown
           size={13}
-          className={cn("transition-transform", !open && "-rotate-90")}
+          className={cn("transition-transform", !open && "-rotate-90 rtl:rotate-90")}
         />
       </button>
       <nav
-        aria-label={`${label} navigation`}
+        aria-label={t("{group} navigation", { group: t(label) })}
         className={cn(
           "grid space-y-1 overflow-hidden transition-[grid-template-rows,opacity] duration-300",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-60",
@@ -169,7 +171,7 @@ function NavGroup({
                   >
                     <Icon size={18} strokeWidth={active ? 2.3 : 1.9} />
                   </span>
-                  <span className="flex-1">{itemLabel}</span>
+                  <span className="flex-1">{t(itemLabel)}</span>
                   {count > 0 && (
                     <span
                       className={cn(
@@ -200,54 +202,57 @@ export function Sidebar({
   closeMobile: () => void;
   user: SessionUser;
 }) {
+  const t = useT();
   return (
     <>
       {mobileOpen && (
         <button
-          aria-label="Close navigation"
+          aria-label={t("Close navigation")}
           className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden"
           onClick={closeMobile}
         />
       )}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col bg-[var(--sidebar)] px-3.5 py-4 text-white transition-transform duration-300 lg:translate-x-0",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          // start-0 = left edge in English, right edge in Urdu (RTL). Hidden mobile drawer slides out past that edge.
+          "fixed inset-y-0 start-0 z-50 flex w-[268px] flex-col bg-[var(--sidebar)] px-3.5 py-4 text-white transition-transform duration-300",
+          mobileOpen ? "translate-x-0" : "max-lg:-translate-x-full max-lg:rtl:translate-x-full",
         )}
       >
-        <div className="mb-4 flex h-12 shrink-0 items-center gap-3 px-2">
-          <div className="relative grid size-10 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b] shadow-[0_8px_28px_rgba(239,108,59,.3)]">
+        <div className="mb-4 flex min-h-12 shrink-0 items-center gap-3 px-2">
+          <div className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b] shadow-[0_8px_28px_rgba(239,108,59,.3)]">
             <Truck size={22} strokeWidth={2.5} />
-            <span className="absolute -bottom-2 -right-1 size-5 rounded-full bg-cyan-400/50 blur-md" />
+            <span className="absolute -bottom-2 -end-1 size-5 rounded-full bg-cyan-400/50 blur-md" />
           </div>
           <div>
             <div className="text-[17px] font-extrabold tracking-[-.03em]">
               FleetPulse
             </div>
             <div className="text-[10px] font-bold uppercase tracking-[.16em] text-orange-200">
-              Enterprise TMS + CRM
+              {t("Transport & customer system")}
             </div>
           </div>
           <button
-            className="ml-auto rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white lg:hidden"
+            aria-label={t("Close navigation")}
+            className="ms-auto rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white lg:hidden"
             onClick={closeMobile}
           >
-            <PanelLeftClose size={19} />
+            <PanelLeftClose size={19} className="rtl:-scale-x-100" />
           </button>
         </div>
-        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pe-1">
           <NavGroup
-            label="Operations"
+            label="Daily work"
             items={operations}
             permissions={user.permissions}
           />
           <NavGroup
-            label="Management"
+            label="Records"
             items={management}
             permissions={user.permissions}
           />
           <NavGroup
-            label="Intelligence"
+            label="Reports"
             items={intelligence}
             permissions={user.permissions}
           />
@@ -259,12 +264,12 @@ export function Sidebar({
             className="flex h-10 items-center justify-center gap-2 rounded-xl px-2 text-[13px] font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white"
           >
             <Settings size={17} />
-            <span>Settings</span>
+            <span>{t("Settings")}</span>
           </Link>
           <HelpDialog>
             <button className="flex h-10 w-full items-center justify-center gap-2 rounded-xl px-2 text-[13px] font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
               <LifeBuoy size={17} />
-              <span>Help</span>
+              <span>{t("Help")}</span>
             </button>
           </HelpDialog>
         </div>

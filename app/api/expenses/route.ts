@@ -9,7 +9,8 @@ const expenseSchema = z.object({
   shipment_id: z.uuid().optional().nullable(),
   load_id: z.uuid().optional().nullable(),
   category: z.enum(["fuel", "maintenance", "toll", "driver", "insurance", "parking", "other"]),
-  vendor: z.string().trim().min(2).max(160),
+  // Optional: an empty vendor is saved as the category name ("fuel" -> "Fuel").
+  vendor: z.string().trim().max(160).optional().nullable(),
   amount: z.coerce.number().positive().max(100_000_000),
   status: z.enum(["paid", "pending", "rejected"]).default("paid"),
   liters: z.coerce.number().positive().max(100_000).optional().nullable(),
@@ -34,14 +35,16 @@ export async function GET(request: Request) {
     const where = filters.join(" AND ");
     const paging = readPaging(url) ?? { page: 1, pageSize: 250, limit: 250, offset: 0 };
     const [summary, transactions, trend, breakdown, total] = await Promise.all([
+      // Spend totals follow the selected period (same window as the list) and leave out rejected expenses.
+      // Waiting-for-approval totals cover all dates.
       db().query(`SELECT
-        COALESCE(SUM(amount) FILTER (WHERE incurred_at >= date_trunc('month', CURRENT_DATE)), 0) AS month_spend,
-        COALESCE(SUM(amount) FILTER (WHERE category = 'fuel' AND incurred_at >= date_trunc('month', CURRENT_DATE)), 0) AS fuel_cost,
-        COALESCE(SUM(liters) FILTER (WHERE category = 'fuel' AND incurred_at >= date_trunc('month', CURRENT_DATE)), 0) AS fuel_liters,
+        COALESCE(SUM(amount) FILTER (WHERE status <> 'rejected' AND incurred_at >= CURRENT_DATE - ($2::int - 1)), 0) AS period_spend,
+        COALESCE(SUM(amount) FILTER (WHERE category = 'fuel' AND status <> 'rejected' AND incurred_at >= CURRENT_DATE - ($2::int - 1)), 0) AS fuel_cost,
+        COALESCE(SUM(liters) FILTER (WHERE category = 'fuel' AND status <> 'rejected' AND incurred_at >= CURRENT_DATE - ($2::int - 1)), 0) AS fuel_liters,
         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_count,
         COALESCE(SUM(amount) FILTER (WHERE status = 'pending'), 0) AS pending_amount,
-        COALESCE(ROUND(SUM(amount) FILTER (WHERE incurred_at >= date_trunc('month', CURRENT_DATE)) / NULLIF((SELECT SUM(odometer_km) FROM vehicles WHERE organization_id = $1), 0), 2), 0) AS cost_per_km
-        FROM trip_expenses WHERE organization_id = $1`, [orgId]),
+        COALESCE(ROUND(SUM(amount) FILTER (WHERE status <> 'rejected' AND incurred_at >= CURRENT_DATE - ($2::int - 1)) / NULLIF((SELECT SUM(odometer_km) FROM vehicles WHERE organization_id = $1), 0), 2), 0) AS cost_per_km
+        FROM trip_expenses WHERE organization_id = $1`, [orgId, period]),
       db().query(`SELECT e.*, v.registration_number, v.make, v.model, s.shipment_number, l.load_number
         FROM trip_expenses e LEFT JOIN vehicles v ON v.id = e.vehicle_id LEFT JOIN shipments s ON s.id = e.shipment_id LEFT JOIN loads l ON l.id = e.load_id
         WHERE ${where} ORDER BY e.incurred_at DESC LIMIT ${paging.limit} OFFSET ${paging.offset}`, values),
@@ -66,7 +69,7 @@ export async function POST(request: Request) {
     const result = await db().query(`INSERT INTO trip_expenses
       (organization_id, expense_number, vehicle_id, shipment_id, load_id, category, vendor, amount, status, liters, incurred_at, receipt_number, notes)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-      [orgId, expenseNumber, input.vehicle_id, input.shipment_id, input.load_id ?? null, input.category, input.vendor, input.amount, input.status, input.liters, input.incurred_at, input.receipt_number, input.notes]);
+      [orgId, expenseNumber, input.vehicle_id ?? null, input.shipment_id ?? null, input.load_id ?? null, input.category, input.vendor || input.category.charAt(0).toUpperCase() + input.category.slice(1), input.amount, input.status, input.liters ?? null, input.incurred_at, input.receipt_number || null, input.notes || null]);
     return created(result.rows[0]);
   } catch (error) { return apiError(error); }
 }

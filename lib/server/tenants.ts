@@ -7,10 +7,10 @@ export const RESERVED_SLUGS = new Set(["www", "admin", "api", "app", "platform",
 
 /** Starter roles every new company gets (same as the seed). Levels: 0 Super Admin … 4 staff. */
 export const DEFAULT_ROLES: { code: string; name: string; description: string; color: string; level: number; permissions: string[] | "all" }[] = [
-  { code: "super_admin", name: "Super Admin", description: "Complete workspace and security access", color: "#ef6c3b", level: 0, permissions: "all" },
-  { code: "viewer", name: "Executive Viewer", description: "Read-oriented dashboard and analytics access", color: "#64748b", level: 1, permissions: ["nav.control_tower", "nav.tracking", "nav.analytics", "nav.compliance"] },
-  { code: "dispatcher", name: "Dispatcher", description: "Bookings, dispatch, tracking, fleet and drivers", color: "#0f766e", level: 2, permissions: ["nav.control_tower", "nav.shipments", "nav.tracking", "nav.routes", "nav.fleet", "nav.drivers", "nav.clients", "nav.maintenance"] },
-  { code: "accountant", name: "Accountant", description: "Expenses, invoices and financial analytics", color: "#6366f1", level: 4, permissions: ["nav.control_tower", "nav.expenses", "nav.invoices", "nav.analytics"] },
+  { code: "super_admin", name: "Super Admin", description: "Full access to everything", color: "#ef6c3b", level: 0, permissions: "all" },
+  { code: "viewer", name: "Viewer", description: "Can only see the dashboard and reports", color: "#64748b", level: 1, permissions: ["nav.control_tower", "nav.tracking", "nav.analytics", "nav.compliance"] },
+  { code: "dispatcher", name: "Dispatcher", description: "Bookings, trips, tracking, trucks and drivers", color: "#0f766e", level: 2, permissions: ["nav.control_tower", "nav.shipments", "nav.tracking", "nav.routes", "nav.fleet", "nav.drivers", "nav.clients", "nav.maintenance"] },
+  { code: "accountant", name: "Accountant", description: "Expenses, invoices and money reports", color: "#6366f1", level: 4, permissions: ["nav.control_tower", "nav.expenses", "nav.invoices", "nav.analytics"] },
 ];
 
 export const DEFAULT_SETTINGS = { email_alerts: true, dispatch_alerts: true, maintenance_alerts: true, invoice_alerts: true, live_tracking: true, route_optimization: true, driver_hours_alerts: true };

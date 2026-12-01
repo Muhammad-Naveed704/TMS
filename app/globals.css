@@ -131,3 +131,14 @@ section[aria-labelledby="recent-expenses-title"] > div {
 .fp-loader-bar { animation: fp-progress 1.4s cubic-bezier(.4,0,.2,1) infinite; }
 .fp-loader-float { animation: fp-float 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .fp-loader-ring, .fp-loader-bar, .fp-loader-float { animation-duration: 0s; animation-iteration-count: 1; } }
+
+/* ---------- Urdu (اردو) ---------- */
+/* Nastaleeq for Urdu text; Latin letters and numbers fall back to Inter. */
+html[lang="ur"] body { font-family: var(--font-urdu), var(--font-sans), Inter, ui-sans-serif, system-ui, sans-serif; line-height: 1.9; }
+/* Letter-spacing breaks the joined Urdu letters, so switch it off everywhere in Urdu. */
+html[lang="ur"] *, html[lang="ur"] *::before, html[lang="ur"] *::after { letter-spacing: normal !important; }
+/* Nastaleeq is visually smaller than Latin at the same size, and its bold is heavy. */
+html[lang="ur"] body { font-size: 15.5px; }
+html[lang="ur"] :is(.font-black, .font-extrabold) { font-weight: 700; }
+/* Things that must stay left-to-right inside Urdu pages: charts, phone numbers, codes. */
+[dir="rtl"] .keep-ltr { direction: ltr; unicode-bidi: isolate; }

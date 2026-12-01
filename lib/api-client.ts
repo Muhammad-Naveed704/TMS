@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+
 export class ApiClientError extends Error {
   constructor(message: string, public status: number, public details?: unknown) {
     super(message);
@@ -7,16 +9,16 @@ export class ApiClientError extends Error {
 const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 /** Plain-language versions of the validator's default messages. */
 const friendly = (message: string) => message
-  .replace(/^Too small: expected string to have >=(\d+) characters?$/, "must be at least $1 characters")
-  .replace(/^Too big: expected string to have <=(\d+) characters?$/, "must be at most $1 characters")
-  .replace(/^Too small: expected number to be >=?(-?[\d.]+)$/, "must be at least $1")
-  .replace(/^Too big: expected number to be <=?(-?[\d.]+)$/, "must be at most $1")
-  .replace(/^Too small: expected array to have >=(\d+) items?$/, "needs at least $1 selection(s)")
-  .replace(/^Invalid input: expected number, received NaN$/, "must be a number")
-  .replace(/^Invalid input: expected (\w+), received undefined$/, "is required")
-  .replace(/^Invalid email address$/, "is not a valid email address")
-  .replace(/^Invalid UUID$/, "must be selected from the list")
-  .replace(/^Invalid ISO (date|datetime)$/i, "must be a valid date");
+  .replace(/^Too small: expected string to have >=(\d+) characters?$/, (_, n: string) => tr("must be at least {count} characters", { count: n }))
+  .replace(/^Too big: expected string to have <=(\d+) characters?$/, (_, n: string) => tr("must be at most {count} characters", { count: n }))
+  .replace(/^Too small: expected number to be >=?(-?[\d.]+)$/, (_, n: string) => tr("must be at least {count}", { count: n }))
+  .replace(/^Too big: expected number to be <=?(-?[\d.]+)$/, (_, n: string) => tr("must be at most {count}", { count: n }))
+  .replace(/^Too small: expected array to have >=(\d+) items?$/, (_, n: string) => tr("needs at least {count} selection(s)", { count: n }))
+  .replace(/^Invalid input: expected number, received NaN$/, () => tr("must be a number"))
+  .replace(/^Invalid input: expected (\w+), received undefined$/, () => tr("is required"))
+  .replace(/^Invalid email address$/, () => tr("is not a valid email address"))
+  .replace(/^Invalid UUID$/, () => tr("must be selected from the list"))
+  .replace(/^Invalid ISO (date|datetime)$/i, () => tr("must be a valid date"));
 
 /** Turns `{ error, details: { fieldErrors, formErrors } }` into one readable sentence for toasts. */
 function readableError(body: { error?: string; details?: { fieldErrors?: Record<string, string[] | undefined>; formErrors?: string[] } }, status: number) {
@@ -25,7 +27,7 @@ function readableError(body: { error?: string; details?: { fieldErrors?: Record<
   const parts = [...fieldErrors, ...formErrors];
   if (parts.length) return parts.join(" · ");
   if (body.error) return body.error;
-  return status >= 500 ? `Server error (${status}). Please try again.` : `Request failed (${status})`;
+  return status >= 500 ? tr("Server error ({status}). Please try again.", { status }) : tr("Request failed ({status})", { status });
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -33,7 +35,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
   } catch {
-    throw new ApiClientError("Cannot reach the server. Check your connection and try again.", 0);
+    throw new ApiClientError(tr("Cannot reach the server. Check your connection and try again."), 0);
   }
   let body: { data?: T; error?: string; details?: never } = {};
   try { body = await response.json(); } catch { /* non-JSON (e.g. a crash page) */ }

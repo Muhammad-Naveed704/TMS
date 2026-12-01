@@ -2,6 +2,7 @@
 
 import { Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 
 /** Branded logo with a spinning gradient ring. */
 function LoaderMark({ size = "lg", dark = false }: { size?: "sm" | "lg"; dark?: boolean }) {
@@ -23,25 +24,27 @@ function LoaderBar({ dark = false }: { dark?: boolean }) {
 }
 
 /** Full-screen loader used while the app checks the session or boots a workspace. */
-export function AppLoader({ message = "Preparing your workspace", dark = false }: { message?: string; dark?: boolean }) {
+export function AppLoader({ message = "Loading", dark = false }: { message?: string; dark?: boolean }) {
+  const t = useT();
   return <div role="status" aria-live="polite" className={cn("grid min-h-screen place-items-center px-6", dark ? "bg-[radial-gradient(circle_at_50%_30%,#0f5448_0,#093f36_55%,#062c26_100%)]" : "bg-[radial-gradient(circle_at_50%_30%,#ffffff_0,#edf4f1_55%,#e3eeea_100%)]")}>
     <div className="flex flex-col items-center text-center">
       <LoaderMark dark={dark} />
       <p className={cn("mt-6 text-xl font-black tracking-[-.03em]", dark ? "text-white" : "text-[#102d27]")}>FleetPulse</p>
-      <p className={cn("text-[10px] font-black uppercase tracking-[.2em]", dark ? "text-orange-200" : "text-[#ef6c3b]")}>Enterprise TMS + CRM</p>
+      <p className={cn("text-[10px] font-black uppercase tracking-[.2em]", dark ? "text-orange-200" : "text-[#ef6c3b]")}>{t("Transport & customer system")}</p>
       <div className="mt-6"><LoaderBar dark={dark} /></div>
-      <p className={cn("mt-3 text-xs font-semibold", dark ? "text-emerald-100/70" : "text-[#789088]")}>{message}…</p>
+      <p className={cn("mt-3 text-xs font-semibold", dark ? "text-emerald-100/70" : "text-[#789088]")}>{t(message)}…</p>
     </div>
   </div>;
 }
 
 /** Inline loader for panels, dialogs and page sections. */
 export function SectionLoader({ message = "Loading", className }: { message?: string; className?: string }) {
+  const t = useT();
   return <div role="status" aria-live="polite" className={cn("grid place-items-center py-14", className)}>
     <div className="flex flex-col items-center">
       <LoaderMark size="sm" />
       <div className="mt-4"><LoaderBar /></div>
-      <p className="mt-2.5 text-xs font-semibold text-[#789088]">{message}…</p>
+      <p className="mt-2.5 text-xs font-semibold text-[#789088]">{t(message)}…</p>
     </div>
   </div>;
 }

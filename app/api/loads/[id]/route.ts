@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiError, HttpError, ok } from "@/lib/server/api";
-import { transaction } from "@/lib/server/db";
-import { audit, requirePermission } from "@/lib/server/auth";
+import { db, transaction } from "@/lib/server/db";
+import { audit, requireAnyPermission, requirePermission } from "@/lib/server/auth";
 import { assertCapacity, assertResourcesFree, attachShipments, completeLoad, detachShipments, lockLoad, startLoad } from "@/lib/server/loads";
 
 const patchSchema = z.discriminatedUnion("action", [
@@ -22,6 +22,23 @@ const patchSchema = z.discriminatedUnion("action", [
 ]);
 
 type Context = { params: Promise<{ id: string }> };
+
+/** Short trip summary (used by Shipments to warn that starting one booking starts the whole trip). */
+export async function GET(_request: Request, { params }: Context) {
+  try {
+    const { id } = await params;
+    const orgId = (await requireAnyPermission(["nav.routes", "nav.shipments"])).organizationId;
+    const result = await db().query(
+      `SELECT l.id, l.load_number, l.status, l.origin_city, l.destination_city,
+         COALESCE((SELECT json_agg(json_build_object('id', s.id, 'shipment_number', s.shipment_number, 'status', s.status) ORDER BY s.created_at)
+           FROM shipments s WHERE s.load_id = l.id AND s.status <> 'cancelled'), '[]'::json) AS shipments
+       FROM loads l WHERE l.id = $1 AND l.organization_id = $2`,
+      [id, orgId],
+    );
+    if (!result.rowCount) throw new HttpError("Trip not found", 404);
+    return ok(result.rows[0]);
+  } catch (error) { return apiError(error); }
+}
 
 export async function PATCH(request: Request, { params }: Context) {
   try {

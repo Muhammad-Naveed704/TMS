@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { motion } from "motion/react";
 import {
   BellRing,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleUserRound,
   KeyRound,
@@ -20,22 +20,23 @@ import {
   Settings2,
   ShieldCheck,
   Trash2,
-  UserRound,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { confirmToast } from "@/lib/confirm-toast";
+import { confirmToastEn } from "@/lib/confirm-toast";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Badge, Button } from "@/components/ui/primitives";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
+import { label as statusLabel } from "@/lib/labels";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { ProfilesPanel } from "./profiles-panel";
 import { UserTabsDialog } from "./user-tabs-dialog";
 import { SectionLoader } from "@/components/ui/app-loader";
+import { english, type Vars } from "@/lib/i18n";
 
 type TabKey = "general" | "notifications" | "tracking" | "team" | "profiles" | "security";
 type Role = {
@@ -105,15 +106,16 @@ type AuditRow = {
 
 /** 0 = application Super Admin, 1-4 = client tiers. You manage only tiers below yours. */
 const LEVELS: Record<number, string> = { 0: "Super Admin", 1: "Top management", 2: "Middle management", 3: "Lower management", 4: "Staff / workers" };
-const levelLabel = (level: number) => `L${level} · ${LEVELS[level] ?? "No role"}`;
+type Translate = (text: string, vars?: Vars) => string;
+const levelLabel = (level: number, t: Translate) => `L${level} · ${t(LEVELS[level] ?? "No role")}`;
 
 const panels = [
   { id: "general" as const, label: "General", icon: Settings2 },
   { id: "notifications" as const, label: "Notifications", icon: BellRing },
-  { id: "tracking" as const, label: "Tracking & dispatch", icon: Navigation },
+  { id: "tracking" as const, label: "Tracking & trips", icon: Navigation },
   { id: "team" as const, label: "Team & roles", icon: Users },
   { id: "profiles" as const, label: "Profiles", icon: CircleUserRound },
-  { id: "security" as const, label: "Security & audit", icon: ShieldCheck },
+  { id: "security" as const, label: "Password & activity", icon: ShieldCheck },
 ];
 
 function Switch({
@@ -145,7 +147,7 @@ function Switch({
       <span
         className={cn(
           "absolute top-[3px] size-4 rounded-full bg-white shadow-sm transition-all",
-          checked ? "left-[22px]" : "left-[3px]",
+          checked ? "start-[22px]" : "start-[3px]",
         )}
       />
     </button>
@@ -175,8 +177,18 @@ function Panel({
     </section>
   );
 }
-const inputClass =
-  "mt-2 h-11 w-full rounded-[10px] border border-[#d8e5e0] bg-[#f7faf9] px-3 text-sm font-semibold text-[#31584f] outline-none focus:border-[#0f766e] focus:bg-white focus:ring-4 focus:ring-emerald-50";
+/** Company fields shown in the form. Time zone, currency, distance unit and company ID are not used anywhere, so they are not shown. */
+const COMPANY_FIELDS = [
+  ["name", "Company name"],
+  ["operations_email", "Office email"],
+  ["phone", "Company phone (printed on bilty)"],
+  ["ntn", "NTN (printed on invoice)"],
+  ["strn", "Sales tax reg. no. (STRN / PRA / SRB)"],
+  ["address", "Company address (printed on bilty & invoice)"],
+] as const;
+type CompanyField = (typeof COMPANY_FIELDS)[number][0];
+const companyPlaceholders: Partial<Record<CompanyField, string>> = { phone: "e.g. +92 21 3512 4488", ntn: "e.g. 1234567-8", strn: "e.g. 3277876123456", address: "e.g. Plot 12, Sector 7-A, Korangi Industrial Area, Karachi", operations_email: "e.g. ops@company.pk" };
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 function UserDialog({
   open,
@@ -191,6 +203,7 @@ function UserDialog({
   roles: Role[];
   onSaved: () => void;
 }) {
+  const t = english; // Settings stays in English
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -239,11 +252,11 @@ function UserDialog({
       };
       if (user) await api.patch(`/api/users/${user.id}`, payload);
       else await api.post("/api/users", payload);
-      toast.success(user ? "User updated" : "User created");
+      toast.success(t(user ? "User updated" : "User created"));
       onOpenChange(false);
       onSaved();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "User save failed");
+      toast.error(error instanceof Error ? error.message : t("User save failed"));
     } finally {
       setSaving(false);
     }
@@ -252,18 +265,18 @@ function UserDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#062f28]/55 backdrop-blur-sm" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[18px] bg-white shadow-2xl outline-none">
+        <Dialog.Content dir="ltr" lang="en" className="leading-normal fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[18px] bg-white shadow-2xl outline-none">
           <header className="flex items-start justify-between bg-gradient-to-r from-[#0b473d] to-[#126153] px-6 py-5 text-white">
             <div>
               <Dialog.Title className="text-xl font-black tracking-tight">
-                {user ? "Edit user" : "Create user"}
+                {t(user ? "Edit user" : "Create user")}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-emerald-100/70">
-                Account details, workspace status and role assignment.
+                {t("Name, login, status and role.")}
               </Dialog.Description>
             </div>
             <Dialog.Close
-              aria-label="Close user dialog"
+              aria-label={t("Close user dialog")}
               className="grid size-9 place-items-center rounded-xl bg-white/10 transition hover:bg-white/20"
             >
               <X size={18} />
@@ -272,24 +285,24 @@ function UserDialog({
           <form onSubmit={submit} className="grid gap-4 p-6 sm:grid-cols-2">
             <FloatingInput
               required
-              label="Full name"
+              label={t("Full name")}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
             <FloatingInput
               required
               type="email"
-              label="Email"
+              label={t("Email")}
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
             <FloatingInput
-              label="Phone"
+              label={t("Phone")}
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
             />
             <FloatingInput
-              label="Job title"
+              label={t("Designation")}
               value={form.job_title}
               onChange={(e) => setForm({ ...form, job_title: e.target.value })}
             />
@@ -297,25 +310,25 @@ function UserDialog({
               required={!user}
               minLength={10}
               type="password"
-              placeholder="Min 10 chars with A-Z, a-z and 0-9, e.g. Fleet-Start-2027"
-              label={user ? "New password (optional)" : "Temporary password"}
+              placeholder={t("Min 10 chars with A-Z, a-z and 0-9, e.g. Fleet-Start-2027")}
+              label={t(user ? "New password (optional)" : "First password")}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
             {!user?.is_self && <CustomSelect
-              label="Status"
-              placeholder="Select account status (Active if left empty)"
+              label={t("Status")}
+              placeholder={t("Select account status (Active if left empty)")}
               value={form.status}
               onValueChange={(value) => setForm({ ...form, status: value })}
               options={[
-                { value: "active", label: "Active", dotColor: "#0f9f6e" },
-                { value: "invited", label: "Invited", dotColor: "#e58a08" },
-                { value: "suspended", label: "Suspended", dotColor: "#e43c4b" },
+                { value: "active", label: t(statusLabel("user", "active")), dotColor: "#0f9f6e" },
+                { value: "invited", label: t(statusLabel("user", "invited")), dotColor: "#e58a08" },
+                { value: "suspended", label: t(statusLabel("user", "suspended")), dotColor: "#e43c4b" },
               ]}
             />}
             {!user?.is_self && <fieldset className="sm:col-span-2">
               <legend className="text-sm font-black text-[#31584f]">
-                Assigned roles
+                {t("Roles")}
               </legend>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {roles.map((role) => {
@@ -349,14 +362,14 @@ function UserDialog({
                       />
                       <span className="flex-1">
                         <span className="block text-sm font-black text-[#31584f]">
-                          {role.name}
+                          {t(role.name)}
                         </span>
                         <span className="block text-xs text-[#789088]">
-                          {role.description}
+                          {role.description && t(role.description)}
                         </span>
                       </span>
                       <Switch
-                        label={`Assign ${role.name}`}
+                        label={t("Assign {name}", { name: t(role.name) })}
                         checked={checked}
                         onChange={() =>
                           setForm({
@@ -375,7 +388,7 @@ function UserDialog({
             <footer className="flex justify-end gap-2 border-t border-[#e8f0ed] pt-5 sm:col-span-2">
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary">
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               </Dialog.Close>
               <button
@@ -387,7 +400,7 @@ function UserDialog({
                 ) : (
                   <Check size={16} />
                 )}
-                Save user
+                {t("Save user")}
               </button>
             </footer>
           </form>
@@ -410,6 +423,7 @@ function RoleDialog({
   onSaved: () => void;
   actorLevel: number;
 }) {
+  const t = english; // Settings stays in English
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -444,11 +458,11 @@ function RoleDialog({
           ...(role.is_system ? {} : { level: Number(form.level) }),
         });
       else await api.post("/api/roles", { ...form, level: Number(form.level), permission_ids: [] });
-      toast.success(role ? "Role updated" : "Role created");
+      toast.success(t(role ? "Role updated" : "Role created"));
       onOpenChange(false);
       onSaved();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Role save failed");
+      toast.error(error instanceof Error ? error.message : t("Role save failed"));
     } finally {
       setSaving(false);
     }
@@ -457,14 +471,14 @@ function RoleDialog({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#062f28]/55 backdrop-blur-sm" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[18px] bg-white shadow-2xl outline-none">
+        <Dialog.Content dir="ltr" lang="en" className="leading-normal fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[18px] bg-white shadow-2xl outline-none">
           <header className="flex justify-between bg-[#0f5448] px-6 py-5 text-white">
             <div>
               <Dialog.Title className="text-xl font-black">
-                {role ? "Edit role" : "Create role"}
+                {t(role ? "Edit role" : "Create role")}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-emerald-100/65">
-                Role identity and access profile.
+                {t("Role name, level and colour.")}
               </Dialog.Description>
             </div>
             <Dialog.Close className="grid size-9 place-items-center rounded-lg bg-white/10">
@@ -474,7 +488,7 @@ function RoleDialog({
           <form onSubmit={submit} className="space-y-4 p-6">
             <FloatingInput
               required
-              label="Role name"
+              label={t("Role name")}
               value={form.name}
               onChange={(e) =>
                 setForm({
@@ -490,12 +504,12 @@ function RoleDialog({
               disabled={Boolean(role)}
               required
               pattern="[a-z][a-z0-9_]{2,39}"
-              label="Role code"
+              label={t("Short code")}
               value={form.code}
               onChange={(e) => setForm({ ...form, code: e.target.value })}
             />
             <FloatingInput
-              label="Description"
+              label={t("Description")}
               value={form.description}
               onChange={(e) =>
                 setForm({ ...form, description: e.target.value })
@@ -503,31 +517,31 @@ function RoleDialog({
             />
             <CustomSelect
               required
-              label="Role level"
-              placeholder="Select where this role sits in the hierarchy"
+              label={t("Role level")}
+              placeholder={t("Select level")}
               value={form.level}
               disabled={Boolean(role?.is_system)}
               onValueChange={(level) => setForm({ ...form, level })}
-              options={[1, 2, 3, 4].filter((l) => l > actorLevel || String(l) === form.level).map((l) => ({ value: String(l), label: levelLabel(l) }))}
+              options={[1, 2, 3, 4].filter((l) => l > actorLevel || String(l) === form.level).map((l) => ({ value: String(l), label: levelLabel(l, t) }))}
             />
-            <p className="-mt-2 text-[11px] text-[#8aa098]">You can only create or move roles below your own level (L{actorLevel}).</p>
+            <p className="-mt-2 text-[11px] text-[#8aa098]">{t("You can only create or move roles below your own level (L{level}).", { level: actorLevel })}</p>
             <FloatingInput
               type="color"
-              label="Role color"
+              label={t("Role color")}
               value={form.color}
               onChange={(e) => setForm({ ...form, color: e.target.value })}
             />
             <footer className="flex justify-end gap-2 pt-3">
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary">
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               </Dialog.Close>
               <button
                 disabled={saving}
                 className="h-11 rounded-[10px] bg-[#0f5448] px-5 text-sm font-black text-white"
               >
-                {saving ? "Saving…" : role ? "Save role" : "Create role"}
+                {t(saving ? "Saving…" : role ? "Save role" : "Create role")}
               </button>
             </footer>
           </form>
@@ -539,6 +553,7 @@ function RoleDialog({
 
 export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: string | null; initialUserId?: string | null } = {}) {
   const { user: sessionUser, refresh } = useAuth();
+  const t = english; // Settings stays in English
   const [tab, setTab] = useState<TabKey>(
     // ?tab=… (e.g. from the profile menu) opens that tab directly.
     initialTab && ["general", "notifications", "tracking", "team", "profiles", "security"].includes(initialTab)
@@ -555,6 +570,9 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [org, setOrg] = useState<OrgSettings | null>(null);
+  /** last saved copy of `org`, to spot unsaved edits in the company form */
+  const [savedOrg, setSavedOrg] = useState<OrgSettings | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [userPage, setUserPage] = useState(1);
   const [tabsUserId, setTabsUserId] = useState<string | null>(null);
@@ -566,7 +584,8 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
   const [editingUser, setEditingUser] = useState<WorkspaceUser | null>(null);
   const [editingRole, setEditingRole] = useState<Role | null>(null);
   const [selectedRoleId, setSelectedRoleId] = useState("");
-  const [draftPermissions, setDraftPermissions] = useState<string[]>([]);
+  /** unsaved page switches for one role; null = nothing changed */
+  const [permDraft, setPermDraft] = useState<{ roleId: string; ids: string[] } | null>(null);
   const [passwords, setPasswords] = useState({
     current_password: "",
     new_password: "",
@@ -579,7 +598,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
     try {
       const requests: Promise<unknown>[] = [];
       if (canSettings)
-        requests.push(api.get<OrgSettings>("/api/settings").then(setOrg));
+        requests.push(api.get<OrgSettings>("/api/settings").then((row) => { setOrg(row); setSavedOrg(row); }));
       if (canUsers)
         requests.push(api.get<WorkspaceUser[]>("/api/users").then(setUsers));
       if (canRoles) {
@@ -598,7 +617,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
       await Promise.all(requests);
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Could not load settings",
+        error instanceof Error ? error.message : english("Could not load settings"),
       );
     } finally {
       setLoading(false);
@@ -608,9 +627,27 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
     load();
   }, [load]);
   const selectedRole = roles.find((role) => role.id === selectedRoleId);
-  useEffect(() => {
-    setDraftPermissions(selectedRole?.permissions.map((p) => p.id) ?? []);
-  }, [selectedRole]);
+  const savedPermissionIds = selectedRole?.permissions.map((p) => p.id) ?? [];
+  const draftPermissions = permDraft && permDraft.roleId === selectedRoleId ? permDraft.ids : savedPermissionIds;
+  const setDraftPermissions = (ids: string[]) => setPermDraft({ roleId: selectedRoleId, ids });
+  const accessDirty = Boolean(permDraft && permDraft.roleId === selectedRoleId && !sameIds(permDraft.ids, savedPermissionIds));
+  const companyDirty = Boolean(org && savedOrg && COMPANY_FIELDS.some(([key]) => (org[key] ?? "") !== (savedOrg[key] ?? "")));
+  /** Leave the current tab; asks first when the company form or the page switches have unsaved changes. */
+  async function changeTab(next: TabKey) {
+    if (next === tab) return;
+    if ((tab === "general" && companyDirty) || (tab === "team" && accessDirty)) {
+      if (!(await confirmToastEn(t("Leave without saving?"), { description: t("Your changes on this tab are not saved yet."), confirmLabel: t("Leave"), cancelLabel: t("Stay") }))) return;
+      setOrg(savedOrg);
+      setPermDraft(null);
+    }
+    setTab(next);
+  }
+  async function selectRole(roleId: string) {
+    if (roleId === selectedRoleId) return;
+    if (accessDirty && !(await confirmToastEn(t("Discard changes to {name}?", { name: selectedRole ? t(selectedRole.name) : t("this role") }), { description: t("The pages you turned on or off are not saved yet."), confirmLabel: t("Discard"), cancelLabel: t("Stay") }))) return;
+    setPermDraft(null);
+    setSelectedRoleId(roleId);
+  }
   // Can the viewer flip this right on the selected role?
   //  - a granted, currently-on right can always be switched off;
   //  - a switched-off right can be switched back on unless a higher level switched it off;
@@ -633,15 +670,37 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
       ),
     [permissions],
   );
-  async function saveOrg(
-    patch: Partial<OrgSettings> | { settings: Record<string, unknown> },
-  ) {
+  async function saveCompany() {
+    if (!org) return;
+    // Send only the fields in the form; empty optional fields are saved as blank (null).
+    const patch = Object.fromEntries(COMPANY_FIELDS.map(([key]) => {
+      const value = String(org[key] ?? "").trim();
+      return [key, key === "name" ? value : value || null];
+    }));
     try {
       const updated = await api.patch<OrgSettings>("/api/settings", patch);
       setOrg(updated);
-      toast.success("Workspace settings saved");
+      setSavedOrg(updated);
+      toast.success(t("Company details saved"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Save failed");
+      toast.error(error instanceof Error ? error.message : t("Save failed"));
+    }
+  }
+  /** Switches save as soon as they are flipped. */
+  async function saveSetting(key: string, value: boolean, title: string) {
+    const previous = savedOrg?.settings ?? {};
+    const apply = (settings: Record<string, unknown>) => {
+      setOrg((current) => (current ? { ...current, settings } : current));
+      setSavedOrg((current) => (current ? { ...current, settings } : current));
+    };
+    apply({ ...previous, [key]: value });
+    try {
+      const updated = await api.patch<OrgSettings>("/api/settings", { settings: { [key]: value } });
+      apply(updated.settings ?? {});
+      toast.success(t(value ? "{name} turned on" : "{name} turned off", { name: t(title) }));
+    } catch (error) {
+      apply(previous);
+      toast.error(error instanceof Error ? error.message : t("Save failed"));
     }
   }
   async function savePermissions() {
@@ -650,60 +709,64 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
       await api.patch(`/api/roles/${selectedRole.id}`, {
         permission_ids: draftPermissions,
       });
-      toast.success(`${selectedRole.name} permissions updated`);
+      toast.success(t("{name} access updated", { name: t(selectedRole.name) }));
+      setPermDraft(null);
       await load();
       await refresh();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Permission update failed",
+        error instanceof Error ? error.message : t("Could not save access"),
       );
     }
   }
   async function toggleUserStatus(workspaceUser: WorkspaceUser) {
     const next = workspaceUser.status === "active" ? "suspended" : "active";
+    if (next === "suspended" && !(await confirmToastEn(t("Block {name}?", { name: workspaceUser.name }), { description: t("They will be signed out and cannot log in."), confirmLabel: t("Block"), cancelLabel: t("Cancel") })))
+      return;
     try {
       await api.patch(`/api/users/${workspaceUser.id}`, { status: next });
-      toast.success(`User ${next}`);
+      toast.success(t(next === "active" ? "User unblocked" : "User blocked"));
       load();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Status update failed",
+        error instanceof Error ? error.message : t("Status update failed"),
       );
     }
   }
   async function deleteUser(workspaceUser: WorkspaceUser) {
-    if (!(await confirmToast(`Delete ${workspaceUser.name}?`, { description: "This cannot be undone." })))
+    if (!(await confirmToastEn(t("Delete {name}?", { name: workspaceUser.name }), { description: t("This cannot be undone.") })))
       return;
     try {
       await api.delete(`/api/users/${workspaceUser.id}`);
-      toast.success("User deleted");
+      toast.success(t("User deleted"));
       load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Delete failed");
+      toast.error(error instanceof Error ? error.message : t("Delete failed"));
     }
   }
   async function deleteRole(role: Role) {
     if (role.is_system || role.user_count > 0) return;
-    if (!(await confirmToast(`Delete ${role.name}?`, { description: "This cannot be undone." }))) return;
+    if (!(await confirmToastEn(t("Delete {name}?", { name: t(role.name) }), { description: t("This cannot be undone.") }))) return;
     try {
       await api.delete(`/api/roles/${role.id}`);
-      toast.success("Role deleted");
+      toast.success(t("Role deleted"));
+      setPermDraft(null);
       setSelectedRoleId("");
       load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Delete failed");
+      toast.error(error instanceof Error ? error.message : t("Delete failed"));
     }
   }
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
     try {
       await api.post("/api/auth/password", passwords);
-      toast.success("Password changed");
+      toast.success(t("Password changed"));
       setPasswords({ current_password: "", new_password: "" });
       refresh();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Password change failed",
+        error instanceof Error ? error.message : t("Password change failed"),
       );
     }
   }
@@ -717,25 +780,25 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
         : canSettings,
   );
   return (
-    <div>
+    <div dir="ltr" lang="en" className="leading-normal">
       <header className="mb-5">
         <p className="text-[11px] font-black uppercase tracking-[.14em] text-[#ef6c3b]">
-          Workspace administration
+          {t("Settings")}
         </p>
         <h2 className="mt-1 text-2xl font-black tracking-[-.04em] text-[#102d27]">
-          Settings & Access Control
+          {t("Settings & user access")}
         </h2>
         <p className="mt-1 text-sm text-[#789088]">
-          Organization preferences, users, roles, permissions and security.
+          {t("Company details, users and passwords.")}
         </p>
       </header>
       <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
         <aside className="h-fit rounded-[16px] border border-[#d8e5e0] bg-white p-2 shadow-[0_5px_20px_rgba(15,84,72,.04)]">
-          <nav aria-label="Settings sections" className="space-y-1">
+          <nav aria-label={t("Settings sections")} className="space-y-1">
             {accessiblePanels.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
-                onClick={() => setTab(id)}
+                onClick={() => changeTab(id)}
                 aria-current={tab === id ? "page" : undefined}
                 className={cn(
                   "flex h-11 w-full items-center gap-3 rounded-[10px] px-3 text-sm font-bold transition",
@@ -745,45 +808,36 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                 )}
               >
                 <Icon size={17} />
-                <span className="flex-1 text-left">{label}</span>
-                <ChevronRight size={15} />
+                <span className="flex-1 text-start">{t(label)}</span>
+                <ChevronRight size={15} className="rtl:rotate-180" />
               </button>
             ))}
           </nav>
         </aside>
         <main className="min-w-0 space-y-5">
-          {loading && <SectionLoader message="Loading settings" className="min-h-[50vh] rounded-[16px] border border-[#d8e5e0] bg-white" />}
+          {loading && <SectionLoader message={t("Loading settings")} className="min-h-[50vh] rounded-[16px] border border-[#d8e5e0] bg-white" />}
           {!loading && tab === "general" && org && (
             <>
               <Panel
-                title="Company profile"
-                subtitle="Details used across documents and reports"
+                title={t("Company profile")}
+                subtitle={t("Printed on bilty, invoice and reports")}
               >
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    saveOrg(org);
+                    saveCompany();
                   }}
                   className="grid gap-4 p-5 sm:grid-cols-2"
                 >
-                  {[
-                    ["name", "Company name"],
-                    ["business_id", "Business ID"],
-                    ["operations_email", "Operations email"],
-                    ["timezone", "Default timezone"],
-                    ["currency", "Base currency"],
-                    ["distance_unit", "Distance unit"],
-                    ["phone", "Company phone (printed on bilty)"],
-                    ["ntn", "NTN (printed on invoice)"],
-                    ["strn", "Sales tax reg. no. (STRN / PRA / SRB)"],
-                    ["address", "Company address (printed on bilty & invoice)"],
-                  ].map(([key, label]) => (
+                  {COMPANY_FIELDS.map(([key, label]) => (
                     <FloatingInput
                       key={key}
-                      label={label}
-                      placeholder={({ phone: "e.g. +92 21 3512 4488", ntn: "e.g. 1234567-8", strn: "e.g. 3277876123456", address: "e.g. Plot 12, Sector 7-A, Korangi Industrial Area, Karachi", business_id: "e.g. PK-TMS-927401", operations_email: "e.g. ops@company.pk" } as Record<string, string>)[key]}
+                      label={t(label)}
+                      required={key === "name"}
+                      type={key === "operations_email" ? "email" : undefined}
+                      placeholder={companyPlaceholders[key] ? t(companyPlaceholders[key] as string) : undefined}
                       containerClassName={key === "address" ? "sm:col-span-2" : undefined}
-                      value={String(org[key as keyof OrgSettings] ?? "")}
+                      value={String(org[key] ?? "")}
                       onChange={(e) =>
                         setOrg({ ...org, [key]: e.target.value })
                       }
@@ -792,118 +846,71 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   <footer className="flex justify-end border-t border-[#e8f0ed] pt-5 sm:col-span-2">
                     <button className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#0f5448] px-5 text-sm font-black text-white">
                       <Save size={16} />
-                      Save changes
+                      {t("Save changes")}
                     </button>
                   </footer>
                 </form>
               </Panel>
-              <PreferencePanel
-                title="Operational preferences"
-                values={(org.settings ?? {}) as Record<string, unknown>}
-                onSave={(settings) => saveOrg({ settings })}
-              />
             </>
           )}
           {!loading && tab === "notifications" && org && (
             <PreferencePanel
-              title="Notification channels"
+              title="Alerts"
               values={(org.settings ?? {}) as Record<string, unknown>}
               keys={[
-                ["email_alerts", "Exception email alerts"],
-                ["dispatch_alerts", "Dispatch updates"],
+                ["email_alerts", "Accident alerts"],
+                ["dispatch_alerts", "Late / waiting shipment alerts"],
                 ["maintenance_alerts", "Maintenance reminders"],
                 ["invoice_alerts", "Overdue invoice alerts"],
               ]}
-              onSave={(settings) => saveOrg({ settings })}
+              onToggle={saveSetting}
             />
           )}
           {!loading && tab === "tracking" && org && (
             <PreferencePanel
-              title="Tracking & dispatch"
+              title="Tracking & trips"
               values={(org.settings ?? {}) as Record<string, unknown>}
               keys={[
                 ["live_tracking", "Live GPS tracking"],
-                ["route_optimization", "Automatic route optimization"],
+                ["route_optimization", "Suggest best truck"],
                 ["driver_hours_alerts", "Driver hours warnings"],
               ]}
-              onSave={(settings) => saveOrg({ settings })}
+              onToggle={saveSetting}
             />
           )}
           {!loading && tab === "team" && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex rounded-[10px] border border-[#d8e5e0] bg-white p-1">
-                  {canUsers && (
-                    <button
-                      onClick={() =>
-                        document
-                          .getElementById("users-panel")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                      className="rounded-lg bg-[#0f5448] px-3 py-2 text-xs font-black text-white"
-                    >
-                      Users
-                    </button>
-                  )}
-                  {canRoles && (
-                    <button
-                      onClick={() =>
-                        document
-                          .getElementById("roles-panel")
-                          ?.scrollIntoView({ behavior: "smooth" })
-                      }
-                      className="rounded-lg px-3 py-2 text-xs font-black text-[#54736b]"
-                    >
-                      Roles & permissions
-                    </button>
-                  )}
+              {canUsers && (
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => {
+                      setEditingUser(null);
+                      setUserDialog(true);
+                    }}
+                    disabled={!roles.some((r) => r.manageable)}
+                    title={!roles.some((r) => r.manageable) ? t("There are no roles below your level to give") : undefined}
+                    className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#ef6c3b] px-3 text-xs font-black text-white"
+                  >
+                    <Plus size={15} />
+                    {t("Create user")}
+                  </button>
                 </div>
-                <div className="flex gap-2">
-                  {canRoles && (
-                    <button
-                      onClick={() => {
-                        setEditingRole(null);
-                        setRoleDialog(true);
-                      }}
-                      disabled={(sessionUser?.level ?? 5) >= 4}
-                      title={(sessionUser?.level ?? 5) >= 4 ? "Staff level cannot create roles" : undefined}
-                      className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#d8e5e0] bg-white px-3 text-xs font-black text-[#31584f]"
-                    >
-                      <Plus size={15} />
-                      New role
-                    </button>
-                  )}
-                  {canUsers && (
-                    <button
-                      onClick={() => {
-                        setEditingUser(null);
-                        setUserDialog(true);
-                      }}
-                      disabled={!roles.some((r) => r.manageable)}
-                      title={!roles.some((r) => r.manageable) ? "There are no roles below your level to assign" : undefined}
-                      className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#ef6c3b] px-3 text-xs font-black text-white"
-                    >
-                      <Plus size={15} />
-                      Create user
-                    </button>
-                  )}
-                </div>
-              </div>
+              )}
               {canUsers && (
                 <Panel
-                  title="Workspace users"
-                  subtitle={`${users.length} accounts · role assignments and access status`}
-                  action={<Badge tone="success">Database live</Badge>}
+                  title={t("Users")}
+                  subtitle={t("{count} accounts · roles and status", { count: users.length })}
+                  action={<Badge tone="success">{t("Online")}</Badge>}
                 >
                   <div id="users-panel" className="overflow-x-auto">
-                    <table className="w-full min-w-[850px] text-left">
+                    <table className="w-full min-w-[850px] text-start">
                       <thead>
                         <tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">
-                          <th className="px-5 py-3">User</th>
-                          <th className="px-4 py-3">Role</th>
-                          <th className="px-4 py-3">Last login</th>
-                          <th className="px-4 py-3">Status</th>
-                          <th className="px-5 py-3 text-right">Actions</th>
+                          <th className="px-5 py-3 text-start">{t("User")}</th>
+                          <th className="px-4 py-3 text-start">{t("Role")}</th>
+                          <th className="px-4 py-3 text-start">{t("Last login")}</th>
+                          <th className="px-4 py-3 text-start">{t("Status")}</th>
+                          <th className="px-5 py-3 text-end">{t("Actions")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#e8f0ed]">
@@ -923,22 +930,21 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                     {u.name}
                                   </p>
                                   <p className="mt-0.5 text-xs text-[#789088]">
-                                    {u.email} · {u.job_title ?? "Team member"}
+                                    {u.email} · {u.job_title ?? t("Team member")}
                                   </p>
                                 </div>
                               </div>
                             </td>
                             <td className="px-4 py-4">
                               <div className="flex flex-wrap gap-1">
-                                <span className="rounded-full border border-[#d8e5e0] px-2 py-1 text-[11px] font-black text-[#31584f]" title={LEVELS[u.level]}>L{u.level > 4 ? "-" : u.level}</span>
-                                {!u.manageable && !u.is_self && <Lock size={13} className="self-center text-[#9aaba6]" aria-label="Above your level" />}
+                                {!u.manageable && !u.is_self && <Lock size={13} className="self-center text-[#9aaba6]" aria-label={t("Above your level")} />}
                                 {u.roles.map((r) => (
                                   <span
                                     key={r.id}
                                     className="rounded-full px-2 py-1 text-[11px] font-black text-white"
                                     style={{ backgroundColor: r.color }}
                                   >
-                                    {r.name}
+                                    {t(r.name)}
                                   </span>
                                 ))}
                               </div>
@@ -949,18 +955,18 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                     dateStyle: "medium",
                                     timeStyle: "short",
                                   }).format(new Date(u.last_login_at))
-                                : "Never"}
+                                : t("Never")}
                             </td>
                             <td className="px-4 py-4">
                               <div className="flex items-center gap-2">
                                 <Switch
-                                  label={`Toggle ${u.name} status`}
+                                  label={t("Block or unblock {name}", { name: u.name })}
                                   checked={u.status === "active"}
                                   onChange={() => toggleUserStatus(u)}
                                   disabled={!u.manageable}
                                 />
-                                <span className="text-xs font-bold capitalize text-[#54736b]">
-                                  {u.status}
+                                <span className="text-xs font-bold text-[#54736b]">
+                                  {t(statusLabel("user", u.status))}
                                 </span>
                               </div>
                             </td>
@@ -969,21 +975,21 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                 <button
                                   onClick={() => setTabsUserId(u.id)}
                                   disabled={!u.manageable && !u.is_self}
-                                  aria-label={`Tabs for ${u.name}`}
-                                  title={u.is_self ? "Switch your tabs on or off" : u.manageable ? `Switch tabs on or off for ${u.name}` : `Only someone above L${u.level} can change this user's tabs`}
+                                  aria-label={t("Pages for {name}", { name: u.name })}
+                                  title={u.is_self ? t("Turn your pages on or off") : u.manageable ? t("Turn pages on or off for {name}", { name: u.name }) : t("Only someone above L{level} can change this user's pages", { level: u.level })}
                                   className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#0f5448] hover:bg-emerald-50 disabled:pointer-events-none disabled:opacity-30"
                                 >
                                   <LayoutGrid size={14} />
-                                  Tabs
+                                  {t("Pages")}
                                 </button>
                                 <button
                                   onClick={() => {
                                     setEditingUser(u);
                                     setUserDialog(true);
                                   }}
-                                  aria-label={`Edit ${u.name}`}
+                                  aria-label={t("Edit {name}", { name: u.name })}
                                   disabled={!u.manageable && !u.is_self}
-                                  title={u.is_self ? "Edit your profile" : !u.manageable ? `Only someone above L${u.level} can edit this user` : undefined}
+                                  title={u.is_self ? t("Edit your profile") : !u.manageable ? t("Only someone above L{level} can edit this user", { level: u.level }) : undefined}
                                   className="disabled:pointer-events-none disabled:opacity-30 grid size-8 place-items-center rounded-lg text-[#698078] hover:bg-emerald-50"
                                 >
                                   <Pencil size={15} />
@@ -991,7 +997,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                 <button
                                   onClick={() => deleteUser(u)}
                                   disabled={!u.manageable}
-                                  aria-label={`Delete ${u.name}`}
+                                  aria-label={t("Delete {name}", { name: u.name })}
                                   className="grid size-8 place-items-center rounded-lg text-[#9aaba6] hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
                                 >
                                   <Trash2 size={15} />
@@ -1008,20 +1014,71 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
               )}
               {canRoles && (
                 <Panel
-                  title="Roles & permission matrix"
-                  subtitle="Select a role and switch individual module access"
+                  title={t("Roles")}
+                  subtitle={t("Each user gets the pages of their role")}
+                >
+                  <ul className="divide-y divide-[#e8f0ed] px-5">
+                    {roles.map((role) => (
+                      <li key={role.id} className="flex items-center gap-3 py-3">
+                        <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: role.color }} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-black text-[#31584f]">{t(role.name)}</p>
+                          {role.description && <p className="mt-0.5 truncate text-xs text-[#789088]">{t(role.description)}</p>}
+                        </div>
+                        <span className="shrink-0 text-xs font-bold text-[#789088]">
+                          {t(role.user_count === 1 ? "{count} user · {pages} pages" : "{count} users · {pages} pages", { count: role.user_count, pages: role.permissions.length })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              )}
+              {canRoles && (
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                  aria-expanded={showAdvanced}
+                  aria-controls="roles-panel"
+                  className="flex w-full items-center gap-3 rounded-[16px] border border-[#d8e5e0] bg-white px-5 py-4 text-start shadow-[0_5px_20px_rgba(15,84,72,.04)] hover:bg-[#f8fbfa]"
+                >
+                  <ShieldCheck size={18} className="text-[#0f5448]" />
+                  <span className="flex-1">
+                    <span className="block font-black text-[#153d34]">{t("Advanced access settings")}</span>
+                    <span className="mt-0.5 block text-xs text-[#789088]">{t("Make or change roles, role levels, and which pages each role can open")}</span>
+                  </span>
+                  <ChevronDown size={18} className={cn("text-[#698078] transition", showAdvanced && "rotate-180")} />
+                </button>
+              )}
+              {canRoles && showAdvanced && (
+                <Panel
+                  title={t("Roles & access")}
+                  subtitle={t("Pick a role and turn each page on or off")}
+                  action={
+                    <button
+                      onClick={() => {
+                        setEditingRole(null);
+                        setRoleDialog(true);
+                      }}
+                      disabled={(sessionUser?.level ?? 5) >= 4}
+                      title={(sessionUser?.level ?? 5) >= 4 ? t("Staff level cannot create roles") : undefined}
+                      className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] border border-[#d8e5e0] bg-white px-3 text-xs font-black text-[#31584f]"
+                    >
+                      <Plus size={15} />
+                      {t("New role")}
+                    </button>
+                  }
                 >
                   <div
                     id="roles-panel"
                     className="grid min-h-[520px] lg:grid-cols-[250px_minmax(0,1fr)]"
                   >
-                    <aside className="border-r border-[#e8f0ed] p-3">
+                    <aside className="border-e border-[#e8f0ed] p-3">
                       {roles.map((role) => (
                         <button
                           key={role.id}
-                          onClick={() => setSelectedRoleId(role.id)}
+                          onClick={() => selectRole(role.id)}
                           className={cn(
-                            "mb-1 flex w-full items-center gap-3 rounded-[10px] p-3 text-left",
+                            "mb-1 flex w-full items-center gap-3 rounded-[10px] p-3 text-start",
                             selectedRoleId === role.id
                               ? "bg-[#edf7f4]"
                               : "hover:bg-[#f7faf9]",
@@ -1033,12 +1090,11 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                           />
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5 truncate text-sm font-black text-[#31584f]">
-                              {role.name}
-                              {!role.manageable && <Lock size={12} className="text-[#9aaba6]" aria-label="Read only for you" />}
+                              {t(role.name)}
+                              {!role.manageable && <Lock size={12} className="text-[#9aaba6]" aria-label={t("Read only for you")} />}
                             </span>
                             <span className="block text-xs text-[#8aa098]">
-                              {levelLabel(role.level)} · {role.user_count} users ·{" "}
-                              {role.permissions.length} permissions
+                              {levelLabel(role.level, t)} · {t("{count} users · {pages} pages", { count: role.user_count, pages: role.permissions.length })}
                             </span>
                           </span>
                         </button>
@@ -1048,12 +1104,12 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                       <div className="mb-5 flex items-center justify-between">
                         <div>
                           <h4 className="font-black text-[#153d34]">
-                            {selectedRole?.name}
+                            {selectedRole && t(selectedRole.name)}
                           </h4>
                           <p className="mt-1 text-xs text-[#789088]">
-                            {selectedRole?.description}
+                            {selectedRole?.description && t(selectedRole.description)}
                           </p>
-                          {selectedRole && <p className="mt-2 inline-flex rounded-full bg-[#f2f7f5] px-2.5 py-1 text-[11px] font-black text-[#0f5448]">{levelLabel(selectedRole.level)}</p>}
+                          {selectedRole && <p className="mt-2 inline-flex rounded-full bg-[#f2f7f5] px-2.5 py-1 text-[11px] font-black text-[#0f5448]">{levelLabel(selectedRole.level, t)}</p>}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -1066,38 +1122,38 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                             className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#d8e5e0] px-3 text-xs font-black text-[#31584f] disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Pencil size={14} />
-                            Edit
+                            {t("Edit")}
                           </button>
                           <button
                             onClick={() => selectedRole && deleteRole(selectedRole)}
                             disabled={!selectedRole?.manageable || selectedRole.is_system || selectedRole.user_count > 0}
-                            title={!selectedRole?.manageable ? "This role is at or above your level" : selectedRole?.is_system ? "System roles cannot be deleted" : selectedRole?.user_count ? "Remove users from this role first" : "Delete role"}
+                            title={t(!selectedRole?.manageable ? "This role is at or above your level" : selectedRole?.is_system ? "Built-in roles cannot be deleted" : selectedRole?.user_count ? "Remove users from this role first" : "Delete role")}
                             className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-rose-200 px-3 text-xs font-black text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Trash2 size={14} />
-                            Delete
+                            {t("Delete")}
                           </button>
                           <button
                             onClick={savePermissions}
-                            disabled={!selectedRole?.manageable}
+                            disabled={!selectedRole?.manageable || !accessDirty}
                             className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#0f5448] px-4 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Save size={15} />
-                            Save permissions
+                            {t("Save access")}
                           </button>
                         </div>
                       </div>
                       {selectedRole && !selectedRole.manageable && (
-                        <p className="mb-4 flex items-start gap-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Lock size={14} className="mt-0.5 shrink-0" />Read only. This is a {levelLabel(selectedRole.level)} role and you are {levelLabel(sessionUser?.level ?? 5)}. Only a higher level can change its rights.{sessionUser?.roles.some((r) => r.id === selectedRole.id) && <> To switch tabs on or off for yourself, use the <b>Tabs</b> button next to your name in the Users list above.</>}</p>
+                        <p className="mb-4 flex items-start gap-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Lock size={14} className="mt-0.5 shrink-0" />{t("Read only. This is a {level} role and you are {myLevel}. Only a higher level can change its access.", { level: levelLabel(selectedRole.level, t), myLevel: levelLabel(sessionUser?.level ?? 5, t) })}{sessionUser?.roles.some((r) => r.id === selectedRole.id) && (() => { const [before, after] = t("To turn pages on or off for yourself, use the {pages} button next to your name in the Users list above.").split("{pages}"); return <> {before}<b>{t("Pages")}</b>{after}</>; })()}</p>
                       )}
                       {selectedRole?.manageable && (
-                        <p className="mb-4 text-xs text-[#789088]">You can switch any right given to this role on or off. New rights can only be added if you hold them yourself, and rights switched off by a higher level stay locked.</p>
+                        <p className="mb-4 text-xs text-[#789088]">{t("You can turn any page given to this role on or off. You can only add a page that you have yourself. Pages turned off by a higher level stay locked.")}</p>
                       )}
                       <div className="space-y-5">
                         {groupedPermissions.map(([module, items]) => (
                           <fieldset key={module}>
                             <legend className="mb-2 text-[11px] font-black uppercase tracking-[.12em] text-[#ef6c3b]">
-                              {module}
+                              {t(module)}
                             </legend>
                             <div className="grid gap-2 xl:grid-cols-2">
                               {items.map((permission) => {
@@ -1116,15 +1172,15 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                   >
                                     <div className="flex-1">
                                       <p className="text-sm font-black text-[#31584f]">
-                                        {permission.name}
+                                        {t(permission.name)}
                                       </p>
                                       <p className="mt-0.5 text-xs text-[#8aa098]">
-                                        {permission.description}
+                                        {permission.description && t(permission.description)}
                                       </p>
                                     </div>
-                                    {(() => { const g = selectedRole?.grants.find((x) => x.permission_id === permission.id); return g && !permission.grantable ? <span className="shrink-0 rounded-full bg-[#f2f7f5] px-2 py-0.5 text-[10px] font-black text-[#54736b]">{g.active ? `Given by L${g.set_by_level}` : `Off by L${g.set_by_level}`}</span> : null; })()}
+                                    {(() => { const g = selectedRole?.grants.find((x) => x.permission_id === permission.id); return g && !permission.grantable ? <span className="shrink-0 rounded-full bg-[#f2f7f5] px-2 py-0.5 text-[10px] font-black text-[#54736b]">{t(g.active ? "Given by L{level}" : "Off by L{level}", { level: g.set_by_level })}</span> : null; })()}
                                     <Switch
-                                      label={permission.name}
+                                      label={t(permission.name)}
                                       checked={checked}
                                       disabled={!canToggle(permission)}
                                       onChange={() =>
@@ -1157,8 +1213,8 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
           {!loading && tab === "security" && (
             <>
               <Panel
-                title="Change password"
-                subtitle="Use at least 10 characters with uppercase, lowercase and a number"
+                title={t("Change password")}
+                subtitle={t("Use at least 10 characters with uppercase, lowercase and a number")}
               >
                 <form
                   onSubmit={changePassword}
@@ -1167,7 +1223,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   <FloatingInput
                     required
                     type="password"
-                    label="Current password"
+                    label={t("Current password")}
                     value={passwords.current_password}
                     onChange={(e) =>
                       setPasswords({
@@ -1180,7 +1236,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                     required
                     minLength={10}
                     type="password"
-                    label="New password"
+                    label={t("New password")}
                     value={passwords.new_password}
                     onChange={(e) =>
                       setPasswords({
@@ -1192,15 +1248,15 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   <footer className="flex justify-end sm:col-span-2">
                     <button className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#0f5448] px-4 text-xs font-black text-white">
                       <KeyRound size={15} />
-                      Update password
+                      {t("Update password")}
                     </button>
                   </footer>
                 </form>
               </Panel>
               {sessionUser?.permissions.includes("audit.view") && (
                 <Panel
-                  title="Security audit log"
-                  subtitle="Recent administrative and access-control changes"
+                  title={t("Activity history")}
+                  subtitle={t("Recent changes to users, roles and settings")}
                 >
                   <div className="divide-y divide-[#e8f0ed]">
                     {auditRows.length ? (
@@ -1217,7 +1273,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                               {row.action.replaceAll(".", " ")}
                             </p>
                             <p className="mt-0.5 text-xs text-[#789088]">
-                              {row.actor_name ?? "System"} · {row.entity_type}
+                              {row.actor_name ?? t("System")} · {row.entity_type}
                             </p>
                           </div>
                           <time className="text-xs font-semibold text-[#8aa098]">
@@ -1230,7 +1286,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                       ))
                     ) : (
                       <p className="p-8 text-center text-sm text-[#789088]">
-                        No audit events yet.
+                        {t("No activity yet.")}
                       </p>
                     )}
                   </div>
@@ -1264,12 +1320,12 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
 }
 
 const preferenceHelp: Record<string, string> = {
-  email_alerts: "Show open high/critical safety incidents in the notification bell.",
+  email_alerts: "Show open serious accidents and problems in the alerts bell.",
   dispatch_alerts: "Alert when shipments run late or are waiting for a truck.",
   maintenance_alerts: "Alert for services due and expiring licences, insurance and fitness.",
   invoice_alerts: "Alert when invoices pass their due date.",
-  live_tracking: "Auto-refresh the Live tracking map every 30 seconds.",
-  route_optimization: "Suggest the best-fit truck (smallest that carries the load) when creating a load.",
+  live_tracking: "Update the Live tracking map every 30 seconds.",
+  route_optimization: "Suggest the best truck (the smallest one that can carry the weight) when making a load.",
   driver_hours_alerts: "Alert when a driver reaches 7+ driving hours today.",
 };
 
@@ -1277,47 +1333,29 @@ function PreferencePanel({
   title,
   values,
   keys,
-  onSave,
+  onToggle,
 }: {
   title: string;
   values: Record<string, unknown>;
-  keys?: [string, string][];
-  onSave: (settings: Record<string, unknown>) => void;
+  keys: [string, string][];
+  onToggle: (key: string, value: boolean, label: string) => void;
 }) {
-  const items = keys ?? [
-    ["live_tracking", "Live GPS tracking"],
-    ["email_alerts", "Exception email alerts"],
-    ["route_optimization", "Automatic route optimization"],
-  ];
-  const [draft, setDraft] = useState<Record<string, unknown>>(values);
-  useEffect(() => setDraft(values), [values]);
+  const t = english; // Settings stays in English
   return (
-    <Panel
-      title={title}
-      subtitle="Switch workspace automation and operational behavior"
-      action={
-        <button
-          onClick={() => onSave(draft)}
-          className="inline-flex h-9 items-center gap-2 rounded-[9px] bg-[#0f5448] px-3 text-xs font-black text-white"
-        >
-          <Save size={14} />
-          Save
-        </button>
-      }
-    >
+    <Panel title={t(title)} subtitle={t("Turn these on or off. Changes save right away.")}>
       <div className="divide-y divide-[#e8f0ed] px-5">
-        {items.map(([key, label]) => (
+        {keys.map(([key, label]) => (
           <div key={key} className="flex items-center gap-4 py-4">
             <div className="flex-1">
-              <p className="text-sm font-black text-[#31584f]">{label}</p>
+              <p className="text-sm font-black text-[#31584f]">{t(label)}</p>
               <p className="mt-1 text-xs text-[#8aa098]">
-                {preferenceHelp[key] ?? "Apply this preference across the organization."}
+                {t(preferenceHelp[key] ?? "Applies to everyone in your company.")}
               </p>
             </div>
             <Switch
-              label={label}
-              checked={draft[key] !== false}
-              onChange={(value) => setDraft({ ...draft, [key]: value })}
+              label={t(label)}
+              checked={values[key] !== false}
+              onChange={(value) => onToggle(key, value, label)}
             />
           </div>
         ))}
