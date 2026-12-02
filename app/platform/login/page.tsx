@@ -41,9 +41,9 @@ export default function PlatformLoginPage() {
       <div className="relative max-w-xl">
         <p className="text-[11px] font-black uppercase tracking-[.18em] text-[#ff8b62]">Application owner</p>
         <h1 className="mt-4 text-5xl font-black leading-[1.08] tracking-[-.055em]">Every company on FleetPulse, in one place.</h1>
-        <p className="mt-5 max-w-lg text-lg leading-8 text-emerald-100/65">Create company workspaces, set up their administrators, suspend or reactivate accounts and keep an audit trail of every platform action.</p>
+        <p className="mt-5 max-w-lg text-lg leading-8 text-emerald-100/65">Create company accounts, set up their admins, block or unblock accounts and keep a history of every action.</p>
       </div>
-      <p className="relative flex items-center gap-2 text-sm text-emerald-100/60"><ShieldCheck size={16} />Company users never sign in here — they use their own workspace.</p>
+      <p className="relative flex items-center gap-2 text-sm text-emerald-100/60"><ShieldCheck size={16} />Company users never sign in here — they use their own company login.</p>
     </section>
     <section className="grid place-items-center p-4 sm:p-8">
       <form onSubmit={submit} noValidate className="w-full max-w-md rounded-[28px] border border-white bg-white/90 p-8 shadow-[0_24px_80px_rgba(9,63,54,.12)] backdrop-blur">

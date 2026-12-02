@@ -2,6 +2,8 @@
 
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { useT } from "@/components/i18n/language-provider";
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -13,6 +15,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
   page: number; pageSize: number; total: number;
   onPageChange: (page: number) => void; onPageSizeChange?: (size: number) => void; className?: string;
 }) {
+  const t = useT();
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const current = Math.min(page, pages);
   const from = total ? (current - 1) * pageSize + 1 : 0;
@@ -23,24 +26,22 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
   return (
     <div className={cn("flex flex-col gap-3 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088] sm:flex-row sm:items-center sm:justify-between", className)}>
       <div className="flex items-center gap-3">
-        <span>Showing <b className="text-[#153d34]">{from.toLocaleString()}–{to.toLocaleString()}</b> of <b className="text-[#153d34]">{total.toLocaleString()}</b></span>
+        <span>{t("Showing {from}–{to} of {total}", { from: from.toLocaleString(), to: to.toLocaleString(), total: total.toLocaleString() })}</span>
         {onPageSizeChange && (
           <label className="flex items-center gap-1.5">
-            Rows
-            <select value={pageSize} onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }} className="h-8 rounded-lg border border-[#dce8e3] bg-white px-2 font-bold text-[#153d34] outline-none">
-              {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
+            {t("Rows per page")}
+            <CustomSelect variant="compact" aria-label={t("Rows per page")} value={String(pageSize)} onValueChange={(v) => { onPageSizeChange(Number(v)); onPageChange(1); }} options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))} containerClassName="w-auto" className="h-8 min-w-[64px] px-2 text-[#153d34]" />
           </label>
         )}
       </div>
       <div className="flex items-center gap-1">
-        <button aria-label="First page" className={btn} disabled={current <= 1} onClick={() => onPageChange(1)}><ChevronsLeft size={14} /></button>
-        <button aria-label="Previous page" className={btn} disabled={current <= 1} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} /></button>
+        <button aria-label={t("First page")} className={btn} disabled={current <= 1} onClick={() => onPageChange(1)}><ChevronsLeft size={14} className="rtl:rotate-180" /></button>
+        <button aria-label={t("Previous page")} className={btn} disabled={current <= 1} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} className="rtl:rotate-180" /></button>
         {numbers.map((n) => (
           <button key={n} onClick={() => onPageChange(n)} className={cn(btn, "w-auto min-w-8 px-2", n === current && "border-[#0f5448] bg-[#0f5448] text-white hover:bg-[#0f5448]")}>{n}</button>
         ))}
-        <button aria-label="Next page" className={btn} disabled={current >= pages} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} /></button>
-        <button aria-label="Last page" className={btn} disabled={current >= pages} onClick={() => onPageChange(pages)}><ChevronsRight size={14} /></button>
+        <button aria-label={t("Next page")} className={btn} disabled={current >= pages} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} className="rtl:rotate-180" /></button>
+        <button aria-label={t("Last page")} className={btn} disabled={current >= pages} onClick={() => onPageChange(pages)}><ChevronsRight size={14} className="rtl:rotate-180" /></button>
       </div>
     </div>
   );

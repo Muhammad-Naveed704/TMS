@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { useAuth } from "@/components/auth/auth-provider";
+import { AppLoader } from "@/components/ui/app-loader";
+import { useT } from "@/components/i18n/language-provider";
 
 const routePermissions: Array<{ prefix: string; anyOf: string[] }> = [
   { prefix: "/shipments", anyOf: ["nav.shipments"] },
@@ -27,6 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading } = useAuth();
+  const t = useT();
   // /platform is the application owner console: its own login and layout, no tenant shell.
   const platformRoute = pathname.startsWith("/platform");
   const publicRoute = ["/login", "/forgot-password", "/reset-password"].includes(pathname) || platformRoute;
@@ -37,14 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (publicRoute) return <>{children}</>;
   if (loading || !user)
     return (
-      <div className="grid min-h-screen place-items-center bg-[#edf4f1]">
-        <div className="text-center">
-          <div className="mx-auto size-11 animate-pulse rounded-2xl bg-[#0f5448]" />
-          <p className="mt-3 text-sm font-bold text-[#54736b]">
-            Securing FleetPulse workspace…
-          </p>
-        </div>
-      </div>
+      <AppLoader message="Opening FleetPulse" />
     );
   // Print pages (bilty / invoice) need a signed-in user but no sidebar or topbar.
   if (pathname.startsWith("/print")) return <>{children}</>;
@@ -61,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         closeMobile={() => setMobileOpen(false)}
         user={user}
       />
-      <div className="lg:pl-[268px]">
+      <div className="lg:ps-[268px]">
         <Topbar onMenu={() => setMobileOpen(true)} user={user} />
         <main className="mx-auto max-w-[1760px] p-4 sm:p-6 lg:p-7">
           {authorized ? (
@@ -72,17 +68,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 🔒
               </div>
               <h1 className="mt-4 text-2xl font-black tracking-tight text-[#123f36]">
-                Access restricted
+                {t("No access")}
               </h1>
               <p className="mt-2 text-sm leading-6 text-[#6e8880]">
-                Your assigned role does not include permission for this module.
-                Ask a Super Admin to enable it in Settings → Team & roles.
+                {t("Your role does not have access to this page. Ask a Super Admin to turn it on in Settings → Team & roles.")}
               </p>
               <button
                 onClick={() => router.push("/")}
                 className="mt-5 h-10 rounded-lg bg-[#0f5448] px-5 text-sm font-extrabold text-white"
               >
-                Back to control tower
+                {t("Back to dashboard")}
               </button>
             </section>
           )}

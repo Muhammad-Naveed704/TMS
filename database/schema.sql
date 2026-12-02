@@ -226,6 +226,20 @@ CREATE TABLE IF NOT EXISTS invoices (
   UNIQUE (shipment_id)
 );
 
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS payment_bank_name text;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS payer_account_number text;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS payer_iban text;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS payment_reference text;
+
+CREATE TABLE IF NOT EXISTS invoice_payment_receipts (
+  invoice_id uuid PRIMARY KEY REFERENCES invoices(id) ON DELETE CASCADE,
+  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  file_name text NOT NULL,
+  mime_type text NOT NULL CHECK (mime_type IN ('application/pdf', 'image/jpeg', 'image/png')),
+  file_data bytea NOT NULL,
+  uploaded_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS trip_expenses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,

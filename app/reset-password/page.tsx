@@ -9,10 +9,12 @@ import { api } from "@/lib/api-client";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { FloatingInput } from "@/components/ui/floating-input";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 import { hasErrors, PASSWORD_RULES, passwordProblems, toastError, toastFieldErrors, type FieldErrors } from "@/lib/validation";
 
 function ResetForm() {
   const router = useRouter();
+  const t = useT();
   const token = useSearchParams().get("token") ?? "";
   const [state, setState] = useState<"checking" | "ready" | "invalid">("checking");
   const [maskedEmail, setMaskedEmail] = useState("");
@@ -33,32 +35,32 @@ function ResetForm() {
     event.preventDefault();
     const problems = passwordProblems(form.password);
     const found: FieldErrors = {
-      password: !form.password ? "New password is required" : problems.length ? `Password needs: ${problems.join(", ").toLowerCase()}` : undefined,
-      confirm: form.confirm !== form.password ? "Passwords do not match" : undefined,
+      password: !form.password ? t("New password is required") : problems.length ? t("Password needs: {rules}", { rules: problems.map((rule) => t(rule)).join(", ").toLowerCase() }) : undefined,
+      confirm: form.confirm !== form.password ? t("Passwords do not match") : undefined,
     };
     setErrors(found);
     if (hasErrors(found)) return toastFieldErrors(found);
     setBusy(true);
     try {
       await api.post("/api/auth/reset-password", { token, new_password: form.password });
-      toast.success("Password changed", { description: "Sign in with your new password." });
+      toast.success(t("Password changed"), { description: t("Sign in with your new password.") });
       router.replace("/login");
-    } catch (err) { toastError(err, "Could not reset the password"); }
+    } catch (err) { toastError(err, t("Could not reset the password")); }
     finally { setBusy(false); }
   }
 
-  if (state === "checking") return <p className="flex items-center gap-2 text-sm text-[#789088]"><RefreshCw size={16} className="animate-spin" />Checking your link…</p>;
+  if (state === "checking") return <p className="flex items-center gap-2 text-sm text-[#789088]"><RefreshCw size={16} className="animate-spin" />{t("Checking your link…")}</p>;
   if (state === "invalid") return <div className="space-y-5">
-    <div className="flex gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertTriangle size={20} className="shrink-0" /><p>This reset link is invalid, already used or expired (links last 30 minutes).</p></div>
-    <Link href="/forgot-password" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-black text-white">Request a new link</Link>
+    <div className="flex gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertTriangle size={20} className="shrink-0" /><p>{t("This reset link is invalid, already used or expired (links last 30 minutes).")}</p></div>
+    <Link href="/forgot-password" className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-black text-white">{t("Request a new link")}</Link>
   </div>;
   return <form onSubmit={submit} noValidate className="space-y-4">
-    <p className="rounded-xl bg-[#f2f7f5] px-3 py-2 text-xs font-bold text-[#0f5448]">Account: {maskedEmail}</p>
-    <FloatingInput type="password" label="New password" placeholder="e.g. Fleet-Secure-2027" autoComplete="new-password" leftIcon={<KeyRound size={17} />} value={form.password} error={errors.password} onChange={(e) => { setForm({ ...form, password: e.target.value }); setErrors({ ...errors, password: undefined }); }} />
-    <ul className="grid gap-1 text-xs sm:grid-cols-2">{PASSWORD_RULES.map((rule) => { const ok = rule.test(form.password); return <li key={rule.label} className={cn("flex items-center gap-1.5", ok ? "text-emerald-700" : "text-[#8ba099]")}><Check size={13} className={ok ? "" : "opacity-30"} />{rule.label}</li>; })}</ul>
-    <FloatingInput type="password" label="Confirm new password" placeholder="Type it again" autoComplete="new-password" leftIcon={<KeyRound size={17} />} value={form.confirm} error={errors.confirm} onChange={(e) => { setForm({ ...form, confirm: e.target.value }); setErrors({ ...errors, confirm: undefined }); }} />
-    <button disabled={busy} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0f5448] text-sm font-black text-white shadow-[0_10px_26px_rgba(15,84,72,.2)] transition hover:bg-[#0b4138] disabled:opacity-60">{busy ? <RefreshCw size={17} className="animate-spin" /> : <Check size={17} />}Set new password</button>
-    <Link href="/login" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0f5448] hover:underline"><ArrowLeft size={15} />Back to sign in</Link>
+    <p className="rounded-xl bg-[#f2f7f5] px-3 py-2 text-xs font-bold text-[#0f5448]">{t("Account:")} <span className="keep-ltr inline-block">{maskedEmail}</span></p>
+    <FloatingInput type="password" label={t("New password")} placeholder={t("e.g. Fleet-Secure-2027")} autoComplete="new-password" leftIcon={<KeyRound size={17} />} value={form.password} error={errors.password} onChange={(e) => { setForm({ ...form, password: e.target.value }); setErrors({ ...errors, password: undefined }); }} />
+    <ul className="grid gap-1 text-xs sm:grid-cols-2">{PASSWORD_RULES.map((rule) => { const ok = rule.test(form.password); return <li key={rule.label} className={cn("flex items-center gap-1.5", ok ? "text-emerald-700" : "text-[#8ba099]")}><Check size={13} className={ok ? "" : "opacity-30"} />{t(rule.label)}</li>; })}</ul>
+    <FloatingInput type="password" label={t("Confirm new password")} placeholder={t("Type it again")} autoComplete="new-password" leftIcon={<KeyRound size={17} />} value={form.confirm} error={errors.confirm} onChange={(e) => { setForm({ ...form, confirm: e.target.value }); setErrors({ ...errors, confirm: undefined }); }} />
+    <button disabled={busy} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0f5448] text-sm font-black text-white shadow-[0_10px_26px_rgba(15,84,72,.2)] transition hover:bg-[#0b4138] disabled:opacity-60">{busy ? <RefreshCw size={17} className="animate-spin" /> : <Check size={17} />}{t("Set new password")}</button>
+    <Link href="/login" className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0f5448] hover:underline"><ArrowLeft size={15} className="rtl:rotate-180" />{t("Back to sign in")}</Link>
   </form>;
 }
 

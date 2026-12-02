@@ -1,14 +1,19 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { z } from "zod";
-import { db } from "./db";
+import { db, transaction } from "./db";
+import { isUniqueViolation, nextCode, type CodeTarget } from "./codes";
+import { clientBalanceSql, createInvoice, deleteInvoice, invoiceDisplayStatusSql, invoiceStatusCondition, updateInvoice } from "./invoices";
 
 const optionalText = z.string().trim().max(500).optional().nullable();
+/** Code made by the server when left empty (see autoCodes). */
+const autoCode = z.string().trim().min(2).max(30).optional().nullable();
 const resourceDefinitions = {
   clients: {
     table: "clients",
     search: ["code", "name", "contact_name", "email", "phone"],
     create: z.object({
-      code: z.string().trim().min(2).max(30), name: z.string().trim().min(2).max(160),
+      code: autoCode, name: z.string().trim().min(2).max(160),
       contact_name: optionalText, email: z.email().optional().nullable(), phone: optionalText,
       credit_limit: z.coerce.number().min(0).default(0), outstanding: z.coerce.number().min(0).default(0),
       payment_terms_days: z.coerce.number().int().min(0).max(365).default(30), active: z.boolean().default(true),
@@ -18,7 +23,7 @@ const resourceDefinitions = {
     table: "drivers",
     search: ["employee_code", "name", "phone", "license_number"],
     create: z.object({
-      employee_code: z.string().trim().min(2).max(30), name: z.string().trim().min(2).max(120),
+      employee_code: autoCode, name: z.string().trim().min(2).max(120),
       phone: z.string().trim().min(7).max(30), cnic: optionalText, license_number: z.string().trim().min(3).max(60),
       license_type: z.string().trim().min(2).max(30).default("HTV"), license_expires_on: z.iso.date().optional().nullable(),
       safety_score: z.coerce.number().min(0).max(100).default(100),
@@ -41,12 +46,13 @@ const resourceDefinitions = {
     }),
   },
   invoices: {
+    // Create/update/delete go through lib/server/invoices.ts (many bilties per invoice).
     table: "invoices",
     search: ["invoice_number"],
     create: z.object({
       invoice_number: z.string().trim().min(3).max(40), shipment_id: z.uuid(), client_id: z.uuid(),
       subtotal: z.coerce.number().min(0), tax_amount: z.coerce.number().min(0).default(0),
-      status: z.enum(["draft", "sent", "paid", "overdue", "void"]).default("draft"),
+      status: z.enum(["draft", "sent", "paid", "void"]).default("draft"),
       issued_on: z.iso.date(), due_on: z.iso.date(), paid_at: z.iso.datetime().optional().nullable(),
     }),
   },
@@ -54,7 +60,7 @@ const resourceDefinitions = {
     table: "maintenance_work_orders",
     search: ["work_order_number", "title", "priority", "status"],
     create: z.object({
-      vehicle_id: z.uuid(), work_order_number: z.string().trim().min(3).max(40), title: z.string().trim().min(3).max(180),
+      vehicle_id: z.uuid(), work_order_number: z.string().trim().min(3).max(40).optional().nullable(), title: z.string().trim().min(3).max(180),
       priority: z.enum(["normal", "high", "critical"]).default("normal"),
       status: z.enum(["scheduled", "in_progress", "completed", "cancelled"]).default("scheduled"),
       scheduled_on: z.iso.date(), completed_on: z.iso.date().optional().nullable(),
@@ -66,21 +72,41 @@ const resourceDefinitions = {
 
 export type CRMResource = keyof typeof resourceDefinitions;
 
+/** Codes the server fills in when the form leaves them empty, e.g. CL-0001, DRV-0001, WO-0001. */
+const autoCodes: Partial<Record<CRMResource, { column: string; target: CodeTarget; prefix: string }>> = {
+  clients: { column: "code", target: "clients.code", prefix: "CL" },
+  drivers: { column: "employee_code", target: "drivers.employee_code", prefix: "DRV" },
+  maintenance: { column: "work_order_number", target: "maintenance_work_orders.work_order_number", prefix: "WO" },
+};
+
 export function isCRMResource(value: string): value is CRMResource {
   return value in resourceDefinitions;
 }
 
 /** Joins that turn foreign keys into readable labels in listings. */
+const invoiceBilties = "(SELECT string_agg(bs.consignment_number, ', ' ORDER BY bs.consignment_number) FROM invoice_items bi JOIN shipments bs ON bs.id = bi.shipment_id WHERE bi.invoice_id = t.id)";
 const listSelect: Record<CRMResource, { from: string; extraSearch: string[] }> = {
   clients: { from: "clients t", extraSearch: [] },
   drivers: { from: "drivers t", extraSearch: [] },
   vehicles: { from: "vehicles t", extraSearch: [] },
-  invoices: { from: "invoices t LEFT JOIN shipments s ON s.id = t.shipment_id LEFT JOIN clients c ON c.id = t.client_id", extraSearch: ["s.shipment_number", "c.name"] },
+  invoices: {
+    from: "invoices t LEFT JOIN shipments s ON s.id = t.shipment_id LEFT JOIN clients c ON c.id = t.client_id",
+    extraSearch: ["s.shipment_number", "s.consignment_number", "c.name", invoiceBilties],
+  },
   maintenance: { from: "maintenance_work_orders t LEFT JOIN vehicles v ON v.id = t.vehicle_id", extraSearch: ["v.registration_number"] },
 };
 const listColumns: Record<CRMResource, string> = {
-  clients: "t.*", drivers: "t.*", vehicles: "t.*",
-  invoices: "t.*, s.shipment_number, c.name AS client_name",
+  // balance_due = opening balance + unpaid (sent/overdue) invoices.
+  clients: `t.*, ${clientBalanceSql("t")} AS balance_due`,
+  drivers: "t.*", vehicles: "t.*",
+  // status = shown status (a sent invoice past its due date is "overdue").
+  invoices: `t.id, t.organization_id, t.invoice_number, t.shipment_id, t.client_id, t.subtotal, t.tax_amount, t.total_amount,
+    ${invoiceDisplayStatusSql("t")} AS status, t.issued_on, t.due_on, t.paid_at, t.payment_bank_name, t.payer_account_number, t.payer_iban, t.payment_reference,
+    EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = t.id AND pr.organization_id = t.organization_id) AS has_payment_receipt,
+    t.created_at, t.updated_at,
+    s.shipment_number, c.name AS client_name, c.payment_terms_days,
+    COALESCE(${invoiceBilties}, s.consignment_number) AS bilty_numbers,
+    (SELECT COUNT(*) FROM invoice_items bc WHERE bc.invoice_id = t.id)::int AS bilty_count`,
   maintenance: "t.*, v.registration_number",
 };
 
@@ -93,7 +119,10 @@ export async function listResource(resource: CRMResource, organizationId: string
     const columns = [...definition.search.map((column) => `t.${column}::text`), ...listSelect[resource].extraSearch];
     conditions.push(`(${columns.map((column) => `${column} ILIKE $${params.length}`).join(" OR ")})`);
   }
-  if (status && ["drivers", "vehicles", "invoices", "maintenance"].includes(resource)) {
+  if (status && resource === "invoices") {
+    if (!["overdue", "sent"].includes(status)) params.push(status);
+    conditions.push(invoiceStatusCondition("t", status, `$${params.length}`));
+  } else if (status && ["drivers", "vehicles", "maintenance"].includes(resource)) {
     params.push(status);
     conditions.push(`t.status::text = $${params.length}`);
   }
@@ -111,29 +140,75 @@ export async function listResource(resource: CRMResource, organizationId: string
   return { rows: rows.rows, total: total.rows[0].n };
 }
 
+/**
+ * A completed job card with a final cost becomes one maintenance expense (vendor "Workshop", paid).
+ * Linked by trip_expenses.maintenance_id, so saving again only corrects the amount/truck instead of adding another row.
+ */
+async function syncMaintenanceExpense(client: PoolClient, organizationId: string, job: Record<string, unknown>) {
+  const cost = Number(job.actual_cost ?? 0);
+  if (job.status !== "completed" || !(cost > 0)) return;
+  const jobNumber = String(job.work_order_number);
+  await client.query(
+    `INSERT INTO trip_expenses (organization_id, expense_number, vehicle_id, category, vendor, amount, status, incurred_at, receipt_number, notes, maintenance_id)
+     VALUES ($1, $2, $3, 'maintenance', 'Workshop', $4, 'paid', ($5::date + time '12:00')::timestamptz, $6, $7, $8)
+     ON CONFLICT (maintenance_id) WHERE maintenance_id IS NOT NULL
+     DO UPDATE SET amount = EXCLUDED.amount, vehicle_id = EXCLUDED.vehicle_id`,
+    [organizationId, `EXP-JC-${jobNumber}`.slice(0, 60), job.vehicle_id, cost, String(job.completed_on ?? job.scheduled_on ?? "").slice(0, 10) || new Date().toISOString().slice(0, 10), jobNumber, `Job card ${jobNumber}`, job.id],
+  );
+}
+
 export async function createResource(resource: CRMResource, organizationId: string, input: unknown) {
+  if (resource === "invoices") return createInvoice(organizationId, input);
   const definition = resourceDefinitions[resource];
   const data = definition.create.parse(input) as Record<string, unknown>;
-  const columns = ["organization_id", ...Object.keys(data)];
-  const values = [organizationId, ...Object.values(data)];
-  const placeholders = values.map((_, index) => `$${index + 1}`);
-  const result = await db().query(`INSERT INTO ${definition.table} (${columns.join(", ")}) VALUES (${placeholders.join(", ")}) RETURNING *`, values);
-  return result.rows[0];
+  const auto = autoCodes[resource];
+  const generate = auto && !data[auto.column];
+  return transaction(async (client) => {
+    for (let attempt = 0; ; attempt += 1) {
+      if (auto && generate) data[auto.column] = await nextCode(auto.target, organizationId, auto.prefix, 4, client);
+      const columns = ["organization_id", ...Object.keys(data)];
+      const values = [organizationId, ...Object.values(data)];
+      const placeholders = values.map((_, index) => `$${index + 1}`);
+      try {
+        await client.query("SAVEPOINT resource_insert");
+        const result = await client.query(`INSERT INTO ${definition.table} (${columns.join(", ")}) VALUES (${placeholders.join(", ")}) RETURNING *`, values);
+        await client.query("RELEASE SAVEPOINT resource_insert");
+        const row = result.rows[0];
+        if (resource === "maintenance") await syncMaintenanceExpense(client, organizationId, row);
+        return row;
+      } catch (error) {
+        await client.query("ROLLBACK TO SAVEPOINT resource_insert");
+        // Auto code taken by someone saving at the same moment: take the next one.
+        if (generate && isUniqueViolation(error) && attempt < 3) continue;
+        throw error;
+      }
+    }
+  });
 }
 
 export async function updateResource(resource: CRMResource, organizationId: string, id: string, input: unknown) {
+  if (resource === "invoices") return updateInvoice(organizationId, id, input);
   const definition = resourceDefinitions[resource];
-  const data = definition.create.partial().parse(input) as Record<string, unknown>;
-  const entries = Object.entries(data);
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const parsed = definition.create.partial().parse(input) as Record<string, unknown>;
+  const auto = autoCodes[resource];
+  // Only change fields that were sent (zod would otherwise fill defaults such as status for missing ones);
+  // an empty auto code keeps the current code.
+  const entries = Object.entries(parsed).filter(([column, value]) => column in raw && !(auto?.column === column && !value));
   if (!entries.length) throw new Error("No fields supplied");
   const values = entries.map(([, value]) => value);
   const assignments = entries.map(([column], index) => `${column} = $${index + 1}`);
   values.push(id, organizationId);
-  const result = await db().query(`UPDATE ${definition.table} SET ${assignments.join(", ")} WHERE id = $${values.length - 1} AND organization_id = $${values.length} RETURNING *`, values);
-  return result.rows[0] ?? null;
+  return transaction(async (client) => {
+    const result = await client.query(`UPDATE ${definition.table} SET ${assignments.join(", ")} WHERE id = $${values.length - 1} AND organization_id = $${values.length} RETURNING *`, values);
+    const row = result.rows[0] ?? null;
+    if (row && resource === "maintenance") await syncMaintenanceExpense(client, organizationId, row);
+    return row;
+  });
 }
 
 export async function deleteResource(resource: CRMResource, organizationId: string, id: string) {
+  if (resource === "invoices") return deleteInvoice(organizationId, id);
   const definition = resourceDefinitions[resource];
   const result = await db().query(`DELETE FROM ${definition.table} WHERE id = $1 AND organization_id = $2 RETURNING id`, [id, organizationId]);
   return result.rowCount === 1;

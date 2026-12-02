@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "sonner";
+import { Inter, Geist_Mono, Noto_Nastaliq_Urdu } from "next/font/google";
 import { AppShell } from "@/components/layout/app-shell";
 import { AuthProvider } from "@/components/auth/auth-provider";
+import { LanguageProvider } from "@/components/i18n/language-provider";
+import { LanguageToaster } from "@/components/layout/language-toaster";
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
+// Urdu (Nastaleeq) is used when the user switches the app to اردو.
+const urdu = Noto_Nastaliq_Urdu({ subsets: ["arabic"], weight: ["400", "500", "600", "700"], variable: "--font-urdu", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "FleetPulse TMS + CRM", template: "%s · FleetPulse" },
@@ -15,10 +18,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${geist.variable} ${geistMono.variable}`}>
-        <AuthProvider><AppShell>{children}</AppShell></AuthProvider>
-        <Toaster richColors position="top-right" closeButton />
+    <html lang="en" dir="ltr" suppressHydrationWarning>
+      <body className={`${inter.variable} ${geistMono.variable} ${urdu.variable}`}>
+        <LanguageProvider><AuthProvider><AppShell>{children}</AppShell></AuthProvider><LanguageToaster /></LanguageProvider>
       </body>
     </html>
   );

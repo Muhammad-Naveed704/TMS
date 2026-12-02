@@ -13,6 +13,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { Badge, Button } from "@/components/ui/primitives";
 import { Pagination, paginate } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
+import { AppLoader } from "@/components/ui/app-loader";
 import { hasErrors, isEmail, PASSWORD_RULES, passwordProblems, subdomainProblem, toastError, toastFieldErrors, type FieldErrors } from "@/lib/validation";
 
 type Admin = { id: string; name: string; email: string };
@@ -52,7 +53,7 @@ export function PlatformConsole() {
 
   async function signOut() { await api.post("/api/platform/auth/logout", {}); router.replace("/platform/login"); }
 
-  if (!me) return <div className="grid min-h-screen place-items-center bg-[#093f36] text-sm font-semibold text-emerald-100/70"><span className="flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />Checking platform session…</span></div>;
+  if (!me) return <AppLoader dark message="Checking platform session" />;
 
   return <div className="min-h-screen bg-[#eef5f2]">
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[250px] flex-col bg-[#093f36] p-4 text-emerald-100/70 lg:flex">
@@ -65,7 +66,7 @@ export function PlatformConsole() {
     </aside>
     <div className="lg:pl-[250px]">
       <header className="sticky top-0 z-20 flex min-h-[64px] items-center gap-3 border-b border-[#dce8e3] bg-white/90 px-4 backdrop-blur sm:px-6">
-        <select value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Section" className="h-10 rounded-xl border border-[#dce8e3] px-2 text-sm font-bold lg:hidden">{nav.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}</select>
+        <CustomSelect variant="compact" aria-label="Section" value={view} onValueChange={(v) => setView(v as View)} options={nav.map((n) => ({ value: n.id, label: n.label }))} containerClassName="w-auto lg:hidden" className="h-10 min-w-[160px] text-sm" />
         <h1 className="hidden text-lg font-black text-[#153d34] lg:block">{nav.find((n) => n.id === view)?.label}</h1>
         <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#edf7f4] px-3 py-1 text-xs font-black text-[#0f5448]"><ShieldCheck size={14} />Application owner</span>
         <button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-xl border border-[#dce8e3] text-[#54736b] lg:hidden"><LogOut size={16} /></button>
@@ -113,8 +114,8 @@ function CompaniesView({ onCredentials }: { onCredentials: (c: Credentials) => v
   const filtered = useMemo(() => rows.filter((c) => (!status || c.status === status) && (!query || [c.name, c.slug, c.contact_email].some((v) => v?.toLowerCase().includes(query.toLowerCase())))), [rows, query, status]);
   return <div className="space-y-4">
     <div className="flex flex-col gap-3 rounded-2xl border border-[#dce8e3] bg-white p-3 shadow-sm sm:flex-row">
-      <label className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Search company name, subdomain or email…" className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] pl-9 pr-3 text-sm outline-none placeholder:text-[#8ba099] focus:border-[#66a595]" /></label>
-      <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Status filter" className="h-11 rounded-xl border border-[#dce8e3] bg-white px-3 text-sm font-bold text-[#54736b]"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
+      <label className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Search company name, web address name or email…" className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] pl-9 pr-3 text-sm outline-none placeholder:text-[#8ba099] focus:border-[#66a595]" /></label>
+      <CustomSelect variant="compact" aria-label="Status filter" value={status} onValueChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: "All statuses" }, { value: "active", label: "Active" }, { value: "suspended", label: "Blocked" }]} containerClassName="w-auto" className="h-11 min-w-[150px] text-sm" />
       <button onClick={() => setCreating(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-black text-white shadow-lg shadow-orange-950/10 hover:bg-[#db5729]"><Plus size={16} />New company</button>
     </div>
     <div className="overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-sm">
@@ -173,7 +174,7 @@ function CreateCompanyDialog({ onClose, onCreated }: { onClose: () => void; onCr
   return <Modal title="New company" subtitle="Creates the workspace, its starter roles (L0–L4) and the company’s Super Admin." onClose={onClose}>
     <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
       <FloatingInput required label="Company name" placeholder="e.g. Benchmatrix Logistics" containerClassName="sm:col-span-2" value={form.name} error={errors.name} onChange={(e) => { set("name", e.target.value, { slug: slugTouched ? form.slug : slugify(e.target.value) }); if (!slugTouched && errors.slug) setErrors((old) => ({ ...old, slug: undefined })); }} />
-      <div className="sm:col-span-2"><FloatingInput required label="Subdomain" placeholder="e.g. benchmatrix" value={form.slug} error={errors.slug} onChange={(e) => { setSlugTouched(true); set("slug", slugify(e.target.value)); }} /><p className="mt-1.5 text-xs text-[#789088]">Workspace address: <b className="font-mono text-[#0f5448]">{form.slug || "company"}.{ROOT_DOMAIN}</b></p></div>
+      <div className="sm:col-span-2"><FloatingInput required label="Web address name" placeholder="e.g. benchmatrix" value={form.slug} error={errors.slug} onChange={(e) => { setSlugTouched(true); set("slug", slugify(e.target.value)); }} /><p className="mt-1.5 text-xs text-[#789088]">Web address: <b className="font-mono text-[#0f5448]">{form.slug || "company"}.{ROOT_DOMAIN}</b></p></div>
       <CustomSelect label="Plan" placeholder="Select a plan (Standard if empty)" value={form.plan} onValueChange={(plan) => setForm({ ...form, plan })} options={[{ value: "trial", label: "Trial" }, { value: "standard", label: "Standard" }, { value: "enterprise", label: "Enterprise" }]} />
       <FloatingInput type="email" label="Billing / contact email" placeholder="e.g. accounts@benchmatrix.com" value={form.contact_email} error={errors.contact_email} onChange={(e) => set("contact_email", e.target.value)} />
       <p className="text-xs font-black uppercase tracking-[.12em] text-[#0f5448] sm:col-span-2">Company Super Admin (Level 0)</p>
@@ -205,8 +206,8 @@ function CompanyDialog({ id, onClose, onChanged, onCredentials }: { id: string; 
   async function toggleStatus() {
     if (!data) return;
     const next = data.status === "active" ? "suspended" : "active";
-    if (!(await confirmToast(next === "suspended" ? `Suspend ${data.name}?` : `Reactivate ${data.name}?`, { description: next === "suspended" ? "All its users are signed out and cannot sign in until reactivated." : "Its users can sign in again." }))) return;
-    try { await api.patch(`/api/platform/companies/${id}`, { status: next }); toast.success(next === "suspended" ? "Company suspended" : "Company reactivated"); load(); onChanged(); }
+    if (!(await confirmToast(next === "suspended" ? `Block ${data.name}?` : `Unblock ${data.name}?`, { description: next === "suspended" ? "All its users are signed out and cannot sign in until it is unblocked." : "Its users can sign in again." }))) return;
+    try { await api.patch(`/api/platform/companies/${id}`, { status: next }); toast.success(next === "suspended" ? "Company blocked" : "Company unblocked"); load(); onChanged(); }
     catch (e) { toastError(e, "Status change failed"); }
   }
   async function resetPassword(user: CompanyDetail["admins"][number]) {
@@ -217,8 +218,8 @@ function CompanyDialog({ id, onClose, onChanged, onCredentials }: { id: string; 
   return <Modal title={data?.name ?? "Company"} subtitle={data ? `${data.slug}.${ROOT_DOMAIN}` : "Loading…"} onClose={onClose} wide>
     {!data ? <p className="text-sm text-[#789088]">Loading…</p> : <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2"><Badge tone={data.status === "active" ? "success" : "danger"}>{data.status}</Badge><span className="text-xs text-[#789088]">Created {when(data.created_at)} · {data.timezone} · {data.currency}</span>
-        <a href={tenantUrl(data.slug)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#dce8e3] px-2.5 py-1.5 text-xs font-bold text-[#0f5448] hover:bg-[#edf7f4]"><ExternalLink size={13} />Open workspace</a>
-        <button onClick={toggleStatus} className={cn("rounded-lg px-3 py-1.5 text-xs font-black text-white", data.status === "active" ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500")}>{data.status === "active" ? "Suspend company" : "Reactivate company"}</button></div>
+        <a href={tenantUrl(data.slug)} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#dce8e3] px-2.5 py-1.5 text-xs font-bold text-[#0f5448] hover:bg-[#edf7f4]"><ExternalLink size={13} />Open company account</a>
+        <button onClick={toggleStatus} className={cn("rounded-lg px-3 py-1.5 text-xs font-black text-white", data.status === "active" ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500")}>{data.status === "active" ? "Block company" : "Unblock company"}</button></div>
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">{[["Users", `${data.active_users}/${data.users}`], ["Vehicles", data.vehicles], ["Drivers", data.drivers], ["Clients", data.clients], ["Shipments 30d", data.shipments_30d], ["Revenue 30d", money(data.revenue_30d)]].map(([l, v]) => <div key={String(l)} className="rounded-xl border border-[#dce8e3] p-3"><p className="text-[11px] font-bold text-[#789088]">{l}</p><p className="mt-1 text-lg font-black text-[#153d34]">{v}</p></div>)}</div>
       <div className="rounded-xl border border-[#dce8e3]">
         <p className="border-b border-[#edf2ef] px-4 py-3 text-sm font-black text-[#153d34]">Company administrators (L0–L1)</p>
@@ -252,13 +253,13 @@ function AdminsView({ onCredentials }: { onCredentials: (c: Credentials) => void
   }
   async function toggle(a: PlatformAdminRow) {
     const next = a.status === "active" ? "suspended" : "active";
-    if (!(await confirmToast(`${next === "suspended" ? "Suspend" : "Reactivate"} ${a.name}?`))) return;
+    if (!(await confirmToast(`${next === "suspended" ? "Block" : "Unblock"} ${a.name}?`))) return;
     try { await api.patch(`/api/platform/admins/${a.id}`, { status: next }); load(); } catch (e) { toastError(e, "Update failed"); }
   }
   return <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
     <div className="overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-sm"><table className="w-full text-left text-sm"><thead><tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#789088]"><th className="px-5 py-3">Name</th><th className="px-4 py-3">Last sign-in</th><th className="px-4 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr></thead>
-      <tbody className="divide-y divide-[#edf2ef]">{rows.map((a) => <tr key={a.id}><td className="px-5 py-3.5"><p className="font-bold text-[#153d34]">{a.name} {a.is_self && <span className="ml-1 rounded bg-[#0f5448] px-1 text-[9px] font-black text-white">YOU</span>}</p><p className="text-xs text-[#789088]">{a.email}</p></td><td className="px-4 py-3.5 text-xs text-[#789088]">{when(a.last_login_at)}</td><td className="px-4 py-3.5"><Badge tone={a.status === "active" ? "success" : "neutral"}>{a.status}</Badge></td><td className="px-5 py-3.5 text-right">{!a.is_self && <button onClick={() => toggle(a)} className="rounded-lg border border-[#dce8e3] px-2.5 py-1.5 text-xs font-bold text-[#46675e] hover:bg-[#f7faf9]">{a.status === "active" ? "Suspend" : "Reactivate"}</button>}</td></tr>)}</tbody></table></div>
-    <form onSubmit={add} noValidate className="space-y-4 rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm"><h3 className="font-black text-[#153d34]">Add platform admin</h3><p className="text-xs text-[#789088]">Platform admins can create, edit and suspend every company. Give this only to your own team.</p>
+      <tbody className="divide-y divide-[#edf2ef]">{rows.map((a) => <tr key={a.id}><td className="px-5 py-3.5"><p className="font-bold text-[#153d34]">{a.name} {a.is_self && <span className="ml-1 rounded bg-[#0f5448] px-1 text-[9px] font-black text-white">YOU</span>}</p><p className="text-xs text-[#789088]">{a.email}</p></td><td className="px-4 py-3.5 text-xs text-[#789088]">{when(a.last_login_at)}</td><td className="px-4 py-3.5"><Badge tone={a.status === "active" ? "success" : "neutral"}>{a.status}</Badge></td><td className="px-5 py-3.5 text-right">{!a.is_self && <button onClick={() => toggle(a)} className="rounded-lg border border-[#dce8e3] px-2.5 py-1.5 text-xs font-bold text-[#46675e] hover:bg-[#f7faf9]">{a.status === "active" ? "Block" : "Unblock"}</button>}</td></tr>)}</tbody></table></div>
+    <form onSubmit={add} noValidate className="space-y-4 rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm"><h3 className="font-black text-[#153d34]">Add platform admin</h3><p className="text-xs text-[#789088]">Platform admins can create, edit and block every company. Give this only to your own team.</p>
       <FloatingInput required label="Full name" placeholder="e.g. Sara Ahmed" value={form.name} error={errors.name} onChange={(e) => { setForm({ ...form, name: e.target.value }); setErrors({ ...errors, name: undefined }); }} />
       <FloatingInput required type="email" label="Email" placeholder="e.g. sara@yourcompany.com" value={form.email} error={errors.email} onChange={(e) => { setForm({ ...form, email: e.target.value }); setErrors({ ...errors, email: undefined }); }} />
       <button className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0f5448] text-sm font-black text-white"><Plus size={16} />Add admin</button></form>

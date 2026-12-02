@@ -59,6 +59,7 @@ async function kpis(orgId: string, input: z.infer<typeof querySchema>, from: str
        COUNT(*) FILTER (WHERE s.status = 'cancelled')::int AS cancelled,
        COALESCE(SUM(s.cargo_weight_tons) FILTER (WHERE s.status <> 'cancelled'), 0) AS tonnage,
        COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.delivered_at <= s.eta) / NULLIF(COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.eta IS NOT NULL), 0), 1), 0) AS on_time_rate,
+       COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.eta IS NOT NULL)::int AS on_time_measured,
        (SELECT COALESCE(SUM(e.amount), 0) FROM trip_expenses e LEFT JOIN vehicles ev ON ev.id = e.vehicle_id
           WHERE e.organization_id = $1 AND e.status <> 'rejected' AND e.incurred_at >= $2::date AND e.incurred_at < $3::date + 1 ${expenseScope}) AS expenses
      FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id
@@ -99,7 +100,7 @@ export async function GET(request: Request) {
     if (input.status) { listValues.push(input.status); listFilters.push(`s.status = $${listValues.length}`); }
     const listWhere = ["s.organization_id = $1", "s.created_at >= $2::date", "s.created_at < $3::date + 1", ...listFilters].join(" AND ");
 
-    const [current, previous, snapshot, fleet, drivers, receivables, trend, list, alerts, corridorTop, options] = await Promise.all([
+    const [current, previous, snapshot, fleet, drivers, receivables, trend, list, alerts, options] = await Promise.all([
       kpis(orgId, input, from, to),
       kpis(orgId, input, iso(compareFrom), iso(compareTo)),
       db().query(
@@ -123,7 +124,7 @@ export async function GET(request: Request) {
         [orgId],
       ),
       db().query(
-        `SELECT COALESCE(SUM(total_amount) FILTER (WHERE status IN ('sent','overdue')), 0) AS receivables, COALESCE(SUM(total_amount) FILTER (WHERE status = 'overdue'), 0) AS overdue
+        `SELECT COALESCE(SUM(total_amount) FILTER (WHERE status IN ('sent','overdue')), 0) AS receivables, COALESCE(SUM(total_amount) FILTER (WHERE status = 'overdue' OR (status = 'sent' AND due_on < CURRENT_DATE)), 0) AS overdue
          FROM invoices WHERE organization_id = $1 AND ($2::uuid IS NULL OR client_id = $2)`,
         [orgId, input.client_id ?? null],
       ),
@@ -152,13 +153,6 @@ export async function GET(request: Request) {
         [orgId],
       ),
       db().query(
-        `SELECT s.origin_city || ' → ' || s.destination_city AS corridor, SUM(s.freight_amount) AS revenue
-         FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id
-         WHERE s.organization_id = $1 AND s.created_at >= $2::date AND s.created_at < $3::date + 1 AND s.status <> 'cancelled' ${trendFilters.length ? `AND ${trendFilters.join(" AND ")}` : ""}
-         GROUP BY 1 ORDER BY 2 DESC LIMIT 1`,
-        trendValues,
-      ),
-      db().query(
         `SELECT
            (SELECT COALESCE(json_agg(x ORDER BY x), '[]') FROM (SELECT DISTINCT origin_city AS x FROM shipments WHERE organization_id = $1) a) AS hubs,
            (SELECT COALESCE(json_agg(x ORDER BY x), '[]') FROM (SELECT DISTINCT origin_city || '>' || destination_city AS x FROM shipments WHERE organization_id = $1) b) AS corridors,
@@ -178,9 +172,7 @@ export async function GET(request: Request) {
       profit: pct(current.profit, previous.profit),
       margin: Math.round((current.margin - previous.margin) * 10) / 10,
     };
-    const top = corridorTop.rows[0];
     const snap = snapshot.rows[0];
-    const insight = `Revenue is ${Math.abs(change.revenue)}% ${change.revenue >= 0 ? "above" : "below"} the comparison period (${current.shipments} shipments vs ${previous.shipments}). ${top ? `${top.corridor} is the strongest corridor. ` : ""}${snap.exceptions} shipment${snap.exceptions === 1 ? "" : "s"} running late and ${snap.pending} waiting for a truck. On-time delivery is ${current.on_time_rate}% and contribution margin ${current.margin}%.`;
 
     return ok({
       period: { from, to, compareFrom: iso(compareFrom), compareTo: iso(compareTo), compare: input.compare },
@@ -195,7 +187,6 @@ export async function GET(request: Request) {
       page: paging.page, pageSize: paging.pageSize,
       alerts: alerts.rows,
       options: options.rows[0],
-      insight,
     });
   } catch (error) {
     return apiError(error);

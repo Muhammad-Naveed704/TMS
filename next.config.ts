@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
   poweredByHeader: false,
+  // Ship the database CA certificate with every server route so TLS to Supabase can be verified on Vercel too.
+  outputFileTracingIncludes: { "/**": ["./cert/**/*"] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

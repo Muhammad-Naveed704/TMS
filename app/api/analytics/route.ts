@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiError, HttpError, ok } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
+import { clientBalanceSql } from "@/lib/server/invoices";
 import { requirePermission } from "@/lib/server/auth";
 
 const querySchema = z.object({
@@ -123,7 +124,7 @@ export async function GET(request: Request) {
       ),
       db().query(
         `WITH ${shipmentsCte}
-         SELECT c.id, c.code, c.name, c.outstanding, c.credit_limit, r.shipments, r.revenue, r.tonnage
+         SELECT c.id, c.code, c.name, ${clientBalanceSql("c")} AS outstanding, c.credit_limit, r.shipments, r.revenue, r.tonnage
          FROM (SELECT client_id, COUNT(*)::int AS shipments, SUM(freight_amount) AS revenue, SUM(cargo_weight_tons) AS tonnage FROM sh GROUP BY 1) r
          JOIN clients c ON c.id = r.client_id
          ORDER BY r.revenue DESC`,

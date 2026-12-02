@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/components/i18n/language-provider";
 
 export interface SelectOption {
   value: string;
@@ -54,6 +55,7 @@ export function CustomSelect({
   "aria-label": ariaLabel,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
+  const t = useT();
 
   const normalizedValue = value === "" ? EMPTY_SENTINEL : value;
   const hasEmptyOption = options.some((opt) => opt.value === "");
@@ -64,7 +66,7 @@ export function CustomSelect({
       : Boolean(selectedOption);
 
   // Label always sits on the border so the light-grey "Select …" hint stays visible until a choice is made.
-  const hintText = placeholder ?? (label ? `Select ${label.replace(/\s*\(.*\)$/, "").toLowerCase()}` : "Select an option");
+  const hintText = placeholder ?? (label ? t("Select {field}", { field: label.replace(/\s*\(.*\)$/, "").toLowerCase() }) : t("Select an option"));
   const floated = open || hasSelectedValue || Boolean(label);
 
   return (
@@ -85,7 +87,7 @@ export function CustomSelect({
           <Select.Trigger
             aria-label={ariaLabel ?? label}
             className={cn(
-              "group flex w-full items-center justify-between gap-2 text-left outline-none transition-all duration-200 ease-out",
+              "group flex w-full items-center justify-between gap-2 text-start outline-none transition-all duration-200 ease-out",
               variant === "floating"
                 ? cn(
                     "h-12 rounded-[10px] border-[1.5px] bg-white px-3.5 text-sm font-semibold text-[#102d27]",
@@ -144,7 +146,7 @@ export function CustomSelect({
           {variant === "floating" && label && (
             <span
               className={cn(
-                "pointer-events-none absolute left-3 origin-left select-none transition-all duration-200 ease-out",
+                "pointer-events-none absolute start-3 origin-left select-none transition-all duration-200 ease-out rtl:origin-right",
                 floated
                   ? cn(
                       "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
@@ -160,7 +162,7 @@ export function CustomSelect({
             >
               {label}
               {required && (
-                <span className="ml-0.5 text-[#ef6c3b]" aria-hidden="true">
+                <span className="ms-0.5 text-[#ef6c3b]" aria-hidden="true">
                   *
                 </span>
               )}
@@ -173,7 +175,7 @@ export function CustomSelect({
               sideOffset={6}
               align="start"
               className={cn(
-                "radix-select-content z-[100] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-[#d3e2dc] bg-white p-1.5",
+                "radix-select-content z-[1200] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-[#d3e2dc] bg-white p-1.5",
                 "shadow-[0_18px_48px_rgba(9,63,54,0.16),0_4px_12px_rgba(9,63,54,0.06)]",
               )}
             >

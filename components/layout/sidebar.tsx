@@ -25,14 +25,13 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/components/auth/auth-provider";
-import { useAuth } from "@/components/auth/auth-provider";
-import { useRouter } from "next/navigation";
+import { useT } from "@/components/i18n/language-provider";
 import { useNotifications } from "./use-notifications";
 import { HelpDialog } from "./help-dialog";
 
 const operations = [
   {
-    label: "Control tower",
+    label: "Dashboard",
     href: "/",
     icon: Gauge,
     permission: "nav.control_tower",
@@ -50,14 +49,14 @@ const operations = [
     permission: "nav.tracking",
   },
   {
-    label: "Routes & dispatch",
+    label: "Trip planning",
     href: "/routes",
     icon: ClipboardList,
     permission: "nav.routes",
   },
 ];
 const management = [
-  { label: "Fleet", href: "/fleet", icon: Truck, permission: "nav.fleet" },
+  { label: "Vehicles", href: "/fleet", icon: Truck, permission: "nav.fleet" },
   {
     label: "Drivers",
     href: "/drivers",
@@ -83,7 +82,7 @@ const management = [
     permission: "nav.expenses",
   },
   {
-    label: "Accounts & billing",
+    label: "Invoices & payments",
     href: "/invoices",
     icon: FileText,
     permission: "nav.invoices",
@@ -91,19 +90,19 @@ const management = [
 ];
 const intelligence = [
   {
-    label: "Analytics",
+    label: "Reports",
     href: "/analytics",
     icon: BarChart3,
     permission: "nav.analytics",
   },
   {
-    label: "Safety & compliance",
+    label: "Safety & documents",
     href: "/compliance",
     icon: ShieldCheck,
     permission: "nav.compliance",
   },
   {
-    label: "Data import",
+    label: "Excel upload",
     href: "/import",
     icon: Upload,
     permission: "data.import",
@@ -122,23 +121,24 @@ function NavGroup({
   const pathname = usePathname();
   const [open, setOpen] = useState(true);
   const { counts } = useNotifications();
+  const t = useT();
   return (
-    <section className="mb-5" aria-labelledby={`nav-${label.toLowerCase()}`}>
+    <section className="mb-5" aria-labelledby={`nav-${label.toLowerCase().replaceAll(" ", "-")}`}>
       <button
-        id={`nav-${label.toLowerCase()}`}
+        id={`nav-${label.toLowerCase().replaceAll(" ", "-")}`}
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
         className="mb-2 flex w-full items-center justify-between rounded-lg px-3 py-1 text-[11px] font-bold uppercase tracking-[.12em] text-emerald-100/45 transition hover:bg-white/[.05] hover:text-emerald-100"
       >
-        <span>{label}</span>
+        <span>{t(label)}</span>
         <ChevronDown
           size={13}
-          className={cn("transition-transform", !open && "-rotate-90")}
+          className={cn("transition-transform", !open && "-rotate-90 rtl:rotate-90")}
         />
       </button>
       <nav
-        aria-label={`${label} navigation`}
+        aria-label={t("{group} navigation", { group: t(label) })}
         className={cn(
           "grid space-y-1 overflow-hidden transition-[grid-template-rows,opacity] duration-300",
           open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-60",
@@ -171,11 +171,13 @@ function NavGroup({
                   >
                     <Icon size={18} strokeWidth={active ? 2.3 : 1.9} />
                   </span>
-                  <span className="flex-1">{itemLabel}</span>
+                  <span className="flex-1">{t(itemLabel)}</span>
                   {count > 0 && (
                     <span
+                      dir="ltr"
                       className={cn(
-                        "min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold",
+                        // Fixed height + line-height 1 + grid centring keeps the number in the middle (also in Urdu).
+                        "inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 font-[family-name:var(--font-sans)] text-[11px] leading-none font-bold tabular-nums",
                         active
                           ? "bg-orange-50 text-[#db5729]"
                           : "bg-white/[.08] text-emerald-100/60",
@@ -202,119 +204,76 @@ export function Sidebar({
   closeMobile: () => void;
   user: SessionUser;
 }) {
-  const { logout } = useAuth();
-  const router = useRouter();
-  const [accountOpen, setAccountOpen] = useState(false);
-  async function signOut() {
-    await logout();
-    router.replace("/login");
-  }
+  const t = useT();
   return (
     <>
       {mobileOpen && (
         <button
-          aria-label="Close navigation"
+          aria-label={t("Close navigation")}
           className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden"
           onClick={closeMobile}
         />
       )}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col bg-[var(--sidebar)] px-3.5 py-4 text-white transition-transform duration-300 lg:translate-x-0",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          // start-0 = left edge in English, right edge in Urdu (RTL). Hidden mobile drawer slides out past that edge.
+          "fixed inset-y-0 start-0 z-50 flex w-[268px] flex-col bg-[var(--sidebar)] px-3.5 py-4 text-white transition-transform duration-300",
+          mobileOpen ? "translate-x-0" : "max-lg:-translate-x-full max-lg:rtl:translate-x-full",
         )}
       >
-        <div className="mb-6 flex h-12 items-center gap-3 px-2">
-          <div className="relative grid size-10 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b] shadow-[0_8px_28px_rgba(239,108,59,.3)]">
+        <div className="mb-4 flex min-h-12 shrink-0 items-center gap-3 px-2">
+          <div className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b] shadow-[0_8px_28px_rgba(239,108,59,.3)]">
             <Truck size={22} strokeWidth={2.5} />
-            <span className="absolute -bottom-2 -right-1 size-5 rounded-full bg-cyan-400/50 blur-md" />
+            <span className="absolute -bottom-2 -end-1 size-5 rounded-full bg-cyan-400/50 blur-md" />
           </div>
           <div>
             <div className="text-[17px] font-extrabold tracking-[-.03em]">
               FleetPulse
             </div>
             <div className="text-[10px] font-bold uppercase tracking-[.16em] text-orange-200">
-              Enterprise TMS + CRM
+              {t("Transport & customer system")}
             </div>
           </div>
           <button
-            className="ml-auto rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white lg:hidden"
+            aria-label={t("Close navigation")}
+            className="ms-auto rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-white lg:hidden"
             onClick={closeMobile}
           >
-            <PanelLeftClose size={19} />
+            <PanelLeftClose size={19} className="rtl:-scale-x-100" />
           </button>
         </div>
-        <div className="sidebar-scroll flex-1 overflow-y-auto pr-1">
+        <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto pe-1">
           <NavGroup
-            label="Operations"
+            label="Daily work"
             items={operations}
             permissions={user.permissions}
           />
           <NavGroup
-            label="Management"
+            label="Records"
             items={management}
             permissions={user.permissions}
           />
           <NavGroup
-            label="Intelligence"
+            label="Reports"
             items={intelligence}
             permissions={user.permissions}
           />
         </div>
-        <div className="space-y-1 border-t border-white/[.07] pt-3">
+        <div className="mt-2 grid shrink-0 grid-cols-2 gap-1 border-t border-white/[.07] pt-3">
           <Link
             href="/settings"
-            className="flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white"
+            onClick={closeMobile}
+            className="flex h-10 items-center justify-center gap-2 rounded-xl px-2 text-[13px] font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white"
           >
-            <Settings size={18} />
-            <span>Settings</span>
+            <Settings size={17} />
+            <span>{t("Settings")}</span>
           </Link>
           <HelpDialog>
-            <button className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
-              <LifeBuoy size={18} />
-              <span>Help &amp; support</span>
+            <button className="flex h-10 w-full items-center justify-center gap-2 rounded-xl px-2 text-[13px] font-medium text-emerald-100/65 hover:bg-white/[.08] hover:text-white">
+              <LifeBuoy size={17} />
+              <span>{t("Help")}</span>
             </button>
           </HelpDialog>
-        </div>
-        <div className="relative mt-3 rounded-2xl border border-white/[.07] bg-white/[.045] p-2">
-          {accountOpen && (
-            <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-white/10 bg-[#083e35] p-2 shadow-xl">
-              <p className="px-2 py-1 text-[11px] text-emerald-100/50">
-                {user.email}
-              </p>
-              <button
-                onClick={signOut}
-                className="mt-1 w-full rounded-lg px-2 py-2 text-left text-xs font-bold text-orange-200 hover:bg-white/10"
-              >
-                Sign out
-              </button>
-            </div>
-          )}
-          <button
-            onClick={() => setAccountOpen((value) => !value)}
-            className="flex w-full items-center gap-3 rounded-xl p-1.5 text-left hover:bg-white/[.05]"
-          >
-            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#ff8a5f] to-[#d94e20] text-xs font-extrabold">
-              {user.name
-                .split(" ")
-                .map((part) => part[0])
-                .slice(0, 2)
-                .join("")}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">{user.name}</p>
-              <p className="truncate text-[11px] text-emerald-100/45">
-                {user.roles[0]?.name ?? user.jobTitle}
-              </p>
-            </div>
-            <ChevronDown
-              size={15}
-              className={cn(
-                "text-emerald-100/45 transition",
-                accountOpen && "rotate-180",
-              )}
-            />
-          </button>
         </div>
       </aside>
     </>

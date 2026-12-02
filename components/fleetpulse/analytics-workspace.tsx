@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import {
-  ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, Clock3, Download, FileText,
-  Layers, Package, Printer, RefreshCw, RotateCcw, Sparkles, TrendingUp, Truck, Wallet, X,
+  ArrowDownRight, ArrowLeft, ArrowUpRight, BarChart3, Check, ChevronRight, Clock3, Download, FileText,
+  Layers, Package, Printer, RefreshCw, RotateCcw, Search, Sparkles, TrendingUp, Truck, Wallet, X,
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart,
@@ -13,8 +13,15 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
-import { Pagination, paginate } from "@/components/ui/pagination";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { cn } from "@/lib/utils";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { PageLoader } from "@/components/ui/app-loader";
+import { label as codeLabel } from "@/lib/labels";
+import { useLanguage, useT } from "@/components/i18n/language-provider";
+import type { Vars } from "@/lib/i18n";
+
+type Translate = (text: string, vars?: Vars) => string;
 
 // ---------- types ----------
 type Granularity = "day" | "week" | "month";
@@ -27,6 +34,11 @@ type Corridor = { origin_city: string; destination_city: string; shipments: numb
 type ClientRow = { id: string; code: string; name: string; outstanding: number; credit_limit: number; shipments: number; revenue: number; tonnage: number };
 type VehicleRow = { id: string; registration_number: string; make: string; model: string; vehicle_type: string; capacity_tons: number; status: string; revenue: number; shipments: number; loads: number; expenses: number; profit: number; active_days: number; utilization: number };
 type DriverRow = { id: string; name: string; employee_code: string; safety_score: number; status: string; loads: number; shipments: number; revenue: number; on_time_rate: number | null; incidents: number };
+type ReportSelection =
+  | { kind: "customer"; row: ClientRow }
+  | { kind: "truck"; row: VehicleRow }
+  | { kind: "driver"; row: DriverRow };
+type ReportView = { selection: ReportSelection; range: Analytics["range"]; totalRevenue: number };
 type Analytics = {
   range: { from: string; to: string; days: number; previous: { from: string; to: string }; granularity: Granularity };
   data_range: { min: string | null; max: string | null };
@@ -38,18 +50,21 @@ type Filters = { from: string; to: string; granularity: Granularity; client_id: 
 
 // ---------- helpers ----------
 const DAY = 86_400_000;
+const REPORT_BATCH_SIZE = 10;
 const localIso = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 const todayIso = () => localIso(new Date());
 const shift = (iso: string, days: number) => localIso(new Date(new Date(`${iso}T12:00:00`).getTime() + days * DAY));
 const pkr = (value: number, compact = true) => new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", notation: compact && Math.abs(value) >= 100_000 ? "compact" : "standard", maximumFractionDigits: compact ? 1 : 0 }).format(Number(value ?? 0));
 const num = (value: number, digits = 0) => Number(value ?? 0).toLocaleString("en-PK", { maximumFractionDigits: digits });
 const pct = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${num(value, 1)}%`;
+const revenueShare = (revenue: number, total: number) => Number(total) > 0 ? 100 * Number(revenue) / Number(total) : 0;
+const matchesCustomer = (row: ClientRow, query: string) => [row.name, row.code].some((value) => value.toLowerCase().includes(query));
 const pretty = (text: string) => text.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
-function bucketLabel(iso: string, g: Granularity) {
+function bucketLabel(iso: string, g: Granularity, t: Translate) {
   const date = new Date(`${iso}T00:00:00Z`);
   if (g === "month") return new Intl.DateTimeFormat("en", { month: "short", year: "2-digit", timeZone: "UTC" }).format(date);
   const label = new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", timeZone: "UTC" }).format(date);
-  return g === "week" ? `Wk ${label}` : label;
+  return g === "week" ? t("Week {date}", { date: label }) : label;
 }
 function change(current: number | null, previous: number | null) {
   if (current === null || previous === null) return null;
@@ -59,12 +74,12 @@ function change(current: number | null, previous: number | null) {
 const palette = ["#0f5448", "#ef6c3b", "#0ea5e9", "#eab308", "#6366f1", "#8b5cf6", "#94a3b8"];
 
 const PRESETS = [
-  { key: "7d", label: "7 days", granularity: "day" as Granularity },
-  { key: "30d", label: "30 days", granularity: "day" as Granularity },
-  { key: "90d", label: "90 days", granularity: "week" as Granularity },
-  { key: "12m", label: "12 months", granularity: "month" as Granularity },
-  { key: "ytd", label: "Year to date", granularity: "month" as Granularity },
-  { key: "all", label: "All (2 years)", granularity: "month" as Granularity },
+  { key: "7d", label: "7 days", description: "This week", granularity: "day" as Granularity },
+  { key: "30d", label: "30 days", description: "Recent sales", granularity: "day" as Granularity },
+  { key: "90d", label: "90 days", description: "Quarter", granularity: "week" as Granularity },
+  { key: "12m", label: "12 months", description: "Yearly view", granularity: "month" as Granularity },
+  { key: "ytd", label: "This year", description: "Year to date", granularity: "month" as Granularity },
+  { key: "all", label: "All (2 years)", description: "Full history", granularity: "month" as Granularity },
 ] as const;
 type PresetKey = (typeof PRESETS)[number]["key"] | "custom";
 
@@ -99,11 +114,19 @@ const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"]/g, (c
 
 // ---------- page ----------
 export function AnalyticsWorkspace() {
+  const t = useT();
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const [preset, setPreset] = useState<PresetKey>("12m");
   const [data, setData] = useState<Analytics | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportView, setReportView] = useState<ReportView | null>(null);
+  const reportReturn = useRef<{
+    scrollY: number;
+    trigger: HTMLButtonElement | null;
+    viewport: HTMLElement | null;
+    tableTop: number;
+    tableLeft: number;
+  } | null>(null);
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -114,102 +137,106 @@ export function AnalyticsWorkspace() {
   const load = useCallback(async () => {
     setLoading(true);
     try { setData(await api.get<Analytics>(`/api/analytics?${query}`)); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Could not load analytics"); }
-    finally { setLoading(false); }
-  }, [query]);
+    catch (error) { toast.error(error instanceof Error ? error.message : t("Could not load reports")); }
+    finally { setLoading(false); setReady(true); }
+  }, [query, t]);
   useEffect(() => { const timer = setTimeout(load, 120); return () => clearTimeout(timer); }, [load]);
 
   const set = (patch: Partial<Filters>) => setFilters((old) => ({ ...old, ...patch }));
-  function choosePreset(key: PresetKey) {
-    const item = PRESETS.find((p) => p.key === key);
-    setPreset(key);
-    set({ ...presetRange(key, data?.data_range.min ?? null), ...(item ? { granularity: item.granularity } : {}) });
-  }
-  function reset() { setPreset("12m"); setFilters(defaultFilters()); }
+  function reset() { setFilters(defaultFilters()); }
   const activeFilters = [filters.client_id, filters.vehicle_type, filters.origin, filters.destination].filter(Boolean).length;
 
   const k = data?.kpis; const p = data?.previous;
-  const series = useMemo(() => (data?.series ?? []).map((row) => ({ ...row, label: bucketLabel(row.bucket, data!.range.granularity) })), [data]);
+  const series = useMemo(() => (data?.series ?? []).map((row) => ({ ...row, label: bucketLabel(row.bucket, data!.range.granularity, t) })), [data, t]);
   const clientName = data?.options.clients.find((c) => c.id === filters.client_id)?.name;
   const filterSummary = [
     `${filters.from} → ${filters.to}`,
-    clientName && `Client: ${clientName}`,
-    filters.vehicle_type && `Truck: ${filters.vehicle_type}`,
-    filters.origin && `From: ${filters.origin}`,
-    filters.destination && `To: ${filters.destination}`,
+    clientName && t("Client: {name}", { name: clientName }),
+    filters.vehicle_type && t("Truck: {type}", { type: filters.vehicle_type }),
+    filters.origin && t("From: {city}", { city: filters.origin }),
+    filters.destination && t("To: {city}", { city: filters.destination }),
   ].filter(Boolean).join(" · ");
 
   function exportSeries() {
     if (!data) return;
     downloadCsv(`fleetpulse-trend-${filters.from}-to-${filters.to}.csv`, toCsv(
-      ["Period", "Revenue (PKR)", "Expenses (PKR)", "Profit (PKR)", "Shipments", "Delivered"],
-      data.series.map((row) => [bucketLabel(row.bucket, data.range.granularity), row.revenue, row.expenses, row.profit, row.shipments, row.delivered]),
+      [t("Period"), t("Income (PKR)"), t("Expenses (PKR)"), t("Profit (PKR)"), t("Shipments"), t("Delivered")],
+      data.series.map((row) => [bucketLabel(row.bucket, data.range.granularity, t), row.revenue, row.expenses, row.profit, row.shipments, row.delivered]),
     ));
-    toast.success("Trend exported", { description: `${data.series.length} rows downloaded as CSV` });
+    toast.success(t("Trend exported"), { description: t("{count} rows downloaded as CSV", { count: data.series.length }) });
   }
 
-  return (
-    <div className="space-y-5">
-      {/* header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><BarChart3 size={21} /></span>
-          <div>
-            <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">Performance analytics</h2>
-            <p className="mt-1 text-sm text-[#789088]">Revenue, cost, service and asset performance straight from PostgreSQL.</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={load} aria-label="Refresh" className="grid size-11 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#54736b]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
-          <button onClick={exportSeries} disabled={!data} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce8e3] bg-white px-4 text-sm font-bold text-[#45665d] disabled:opacity-50"><Download size={16} />Export</button>
-          <button onClick={() => setReportOpen(true)} disabled={!data} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:bg-[#db5729] disabled:opacity-50"><Sparkles size={16} />Build report</button>
-        </div>
-      </div>
+  function openReport(selection: ReportSelection, trigger: HTMLButtonElement | null) {
+    if (!data) return;
+    const viewport = trigger?.closest<HTMLElement>("[data-report-viewport]") ?? null;
+    reportReturn.current = { scrollY: window.scrollY, trigger, viewport, tableTop: viewport?.scrollTop ?? 0, tableLeft: viewport?.scrollLeft ?? 0 };
+    setReportView({ selection, range: data.range, totalRevenue: data.kpis.revenue });
+  }
 
-      {/* filters */}
-      <section className="rounded-[22px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#edf2ef] p-4">
-          <span className="mr-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">Period</span>
-          {PRESETS.map((item) => (
-            <button key={item.key} onClick={() => choosePreset(item.key)} className={cn("h-9 rounded-xl px-3 text-xs font-bold transition", preset === item.key ? "bg-[#0f5448] text-white shadow-lg shadow-emerald-950/15" : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]")}>{item.label}</button>
-          ))}
-          <div className="flex items-center gap-1.5">
-            <label className="flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-2 text-xs font-bold text-[#31584f]"><CalendarDays size={14} />
-              <input type="date" aria-label="From date" value={filters.from} max={filters.to} onChange={(e) => { if (e.target.value) { setPreset("custom"); set({ from: e.target.value }); } }} className="bg-transparent outline-none" />
-            </label>
-            <span className="text-[#9ab0a9]">—</span>
-            <label className="flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-2 text-xs font-bold text-[#31584f]"><CalendarDays size={14} />
-              <input type="date" aria-label="To date" value={filters.to} min={filters.from} max={todayIso()} onChange={(e) => { if (e.target.value) { setPreset("custom"); set({ to: e.target.value }); } }} className="bg-transparent outline-none" />
-            </label>
+  function closeReport() {
+    const previous = reportReturn.current;
+    setReportView(null);
+    if (previous) {
+      requestAnimationFrame(() => {
+        previous.viewport?.scrollTo({ top: previous.tableTop, left: previous.tableLeft, behavior: "instant" });
+        window.scrollTo({ top: previous.scrollY, behavior: "instant" });
+        previous.trigger?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  if (!ready) return <PageLoader message={t("Loading reports")} />;
+  return (
+    <>
+    {reportView && <ReportDetailView view={reportView} onBack={closeReport} />}
+    <div hidden={Boolean(reportView)} className={cn("space-y-4", reportView && "hidden")}>
+      <section aria-label={t("Business reports")} className="rounded-2xl border border-[#dce8e3] bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf2ef] px-3 py-2.5 sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <DateRangePicker
+              value={filters}
+              presets={PRESETS.map((item) => ({
+                ...item,
+                getRange: () => presetRange(item.key, data?.data_range.min ?? null),
+              }))}
+              onApply={(range, presetKey) => {
+                const selectedPreset = PRESETS.find((item) => item.key === presetKey);
+                set({ ...range, ...(selectedPreset ? { granularity: selectedPreset.granularity } : {}) });
+              }}
+            />
+            <div role="group" aria-label={t("Period")} className="flex rounded-lg bg-[#f1f6f4] p-0.5">
+              {(["day", "week", "month"] as const).map((g) => (
+                <button key={g} type="button" aria-pressed={filters.granularity === g} onClick={() => set({ granularity: g })} className={cn("min-h-8 rounded-md px-2.5 text-sm font-semibold capitalize", filters.granularity === g ? "bg-[#0f5448] text-white" : "text-[#45665d] hover:bg-[#e5efeb]")}>{t(g)}</button>
+              ))}
+            </div>
           </div>
-          <div className="ml-auto flex rounded-lg bg-[#f1f6f4] p-1">
-            {(["day", "week", "month"] as const).map((g) => (
-              <button key={g} onClick={() => set({ granularity: g })} className={cn("rounded-md px-3 py-1.5 text-xs font-extrabold capitalize", filters.granularity === g ? "bg-[#ef6c3b] text-white shadow" : "text-[#698078]")}>{g}</button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-9 place-items-center rounded-xl border border-[#dce8e3] text-[#45665d] hover:bg-[#f4f8f6]"><RefreshCw size={15} className={loading ? "motion-safe:animate-spin" : ""} /></button>
+            <button type="button" onClick={exportSeries} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-3 text-sm font-semibold text-[#45665d] hover:bg-[#f4f8f6] disabled:opacity-50"><Download size={15} />{t("Export")}</button>
+            <button type="button" onClick={() => setReportOpen(true)} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ce4c20] px-3 text-sm font-semibold text-white hover:bg-[#b7411b] disabled:opacity-50"><Sparkles size={15} />{t("Make report")}</button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-          <span className="mr-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">Filters</span>
-          <FilterSelect label="All clients" value={filters.client_id} onChange={(client_id) => set({ client_id })} options={(data?.options.clients ?? []).map((c) => ({ value: c.id, label: c.name }))} />
-          <FilterSelect label="All truck types" value={filters.vehicle_type} onChange={(vehicle_type) => set({ vehicle_type })} options={(data?.options.vehicle_types ?? []).map((v) => ({ value: v, label: v }))} />
-          <FilterSelect label="All origins" value={filters.origin} onChange={(origin) => set({ origin })} options={(data?.options.origins ?? []).map((v) => ({ value: v, label: `From ${v}` }))} />
-          <FilterSelect label="All destinations" value={filters.destination} onChange={(destination) => set({ destination })} options={(data?.options.destinations ?? []).map((v) => ({ value: v, label: `To ${v}` }))} />
-          <button onClick={reset} className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-[#df5d2d] hover:bg-orange-50"><RotateCcw size={13} />Reset{activeFilters ? ` (${activeFilters})` : ""}</button>
-          {data && <span className="ml-auto hidden text-xs font-medium text-[#8ba099] lg:block">Compared with {data.range.previous.from} → {data.range.previous.to} ({data.range.days} days)</span>}
+        <div role="group" aria-label={t("Filters")} className="flex flex-wrap items-center gap-1.5 px-3 py-2.5 sm:px-4">
+          <FilterSelect label={t("All clients")} value={filters.client_id} onChange={(client_id) => set({ client_id })} options={(data?.options.clients ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+          <FilterSelect label={t("All truck types")} value={filters.vehicle_type} onChange={(vehicle_type) => set({ vehicle_type })} options={(data?.options.vehicle_types ?? []).map((v) => ({ value: v, label: v }))} />
+          <FilterSelect label={t("All from-cities")} value={filters.origin} onChange={(origin) => set({ origin })} options={(data?.options.origins ?? []).map((v) => ({ value: v, label: t("From {city}", { city: v }) }))} />
+          <FilterSelect label={t("All to-cities")} value={filters.destination} onChange={(destination) => set({ destination })} options={(data?.options.destinations ?? []).map((v) => ({ value: v, label: t("To {city}", { city: v }) }))} />
+          <button type="button" onClick={reset} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-[#b7411b] hover:bg-orange-50"><RotateCcw size={13} />{t("Reset")}{activeFilters ? ` (${activeFilters})` : ""}</button>
+          {data && <span className="ms-auto text-xs font-medium text-[#52736a]">{t("Compared with {from} → {to} ({days} days)", { from: data.range.previous.from, to: data.range.previous.to, days: data.range.days })}</span>}
         </div>
       </section>
 
       {/* KPIs */}
       <div className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-4 transition-opacity", loading && data && "opacity-60")}>
-        <Kpi featured label="Freight revenue" value={k ? pkr(k.revenue) : "—"} delta={k && p ? change(k.revenue, p.revenue) : null} note={k ? `${num(k.shipments)} shipments · ${num(k.tonnage)} t moved` : ""} icon={TrendingUp} />
-        <Kpi label="Operating expenses" value={k ? pkr(k.expenses) : "—"} delta={k && p ? change(k.expenses, p.expenses) : null} lowerIsBetter note={k ? `${pkr(k.cost_per_load)} average cost per load` : ""} icon={Wallet} />
-        <Kpi label="Net contribution" value={k ? pkr(k.profit) : "—"} delta={k && p ? change(k.profit, p.profit) : null} note={k ? `${pct(k.margin)} margin (prev ${pct(p?.margin)})` : ""} icon={BarChart3} />
-        <Kpi label="On-time delivery" value={k ? pct(k.on_time_rate) : "—"} delta={k && p ? change(k.on_time_rate, p.on_time_rate) : null} note={k ? `${num(k.delivered)} delivered · ${num(k.loads)} loads` : ""} icon={Clock3} />
+        <Kpi featured label={t("Transport income")} value={k ? pkr(k.revenue) : "—"} delta={k && p ? change(k.revenue, p.revenue) : null} note={k ? t("{shipments} shipments · {tons} t moved", { shipments: num(k.shipments), tons: num(k.tonnage) }) : ""} icon={TrendingUp} />
+        <Kpi label={t("Expenses")} value={k ? pkr(k.expenses) : "—"} delta={k && p ? change(k.expenses, p.expenses) : null} lowerIsBetter note={k ? t("{amount} average cost per load", { amount: pkr(k.cost_per_load) }) : ""} icon={Wallet} />
+        <Kpi label={t("Profit")} value={k ? pkr(k.profit) : "—"} delta={k && p ? change(k.profit, p.profit) : null} note={k ? t("Profit {margin} of income (before: {before})", { margin: pct(k.margin), before: pct(p?.margin) }) : ""} icon={BarChart3} />
+        <Kpi label={t("On-time delivery")} value={k ? pct(k.on_time_rate) : "—"} delta={k && p ? change(k.on_time_rate, p.on_time_rate) : null} note={k ? t("{delivered} delivered · {loads} loads", { delivered: num(k.delivered), loads: num(k.loads) }) : ""} icon={Clock3} />
       </div>
 
       {/* charts */}
       <div className="grid gap-5 xl:grid-cols-[1.55fr_.85fr]">
-        <Panel title="Revenue, expenses & profit" subtitle={`Per ${filters.granularity} · ${filterSummary}`}>
+        <Panel title={t("Income, expenses & profit")} subtitle={t("Per {period} · {summary}", { period: t(filters.granularity), summary: filterSummary })}>
           <ChartBox empty={!series.some((r) => r.revenue || r.expenses)} loading={loading && !data}>
             <ResponsiveContainer>
               <ComposedChart data={series}>
@@ -218,21 +245,21 @@ export function AnalyticsWorkspace() {
                 <YAxis axisLine={false} tickLine={false} width={56} tick={{ fill: "#87a098", fontSize: 10 }} tickFormatter={(v) => pkr(v).replace("PKR", "").trim()} />
                 <Tooltip content={<MoneyTooltip />} cursor={{ fill: "#f4f8f6" }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="revenue" name="Revenue" fill="#0f5448" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="expenses" name="Expenses" fill="#ef6c3b" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Line dataKey="profit" name="Profit" stroke="#0ea5e9" strokeWidth={2.5} dot={false} type="monotone" />
+                <Bar dataKey="revenue" name={t("Income")} fill="#0f5448" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="expenses" name={t("Expenses")} fill="#ef6c3b" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Line dataKey="profit" name={t("Profit")} stroke="#0ea5e9" strokeWidth={2.5} dot={false} type="monotone" />
               </ComposedChart>
             </ResponsiveContainer>
           </ChartBox>
         </Panel>
-        <Panel title="Expense breakdown" subtitle="Share of operating cost by category">
+        <Panel title={t("Expenses by type")} subtitle={t("Share of each expense type")}>
           <ChartBox empty={!data?.expense_breakdown.length} loading={loading && !data} height="h-[220px]">
             <ResponsiveContainer>
               <PieChart>
                 <Pie data={(data?.expense_breakdown ?? []).map((e) => ({ ...e, amount: Number(e.amount) }))} dataKey="amount" nameKey="category" innerRadius="58%" outerRadius="88%" paddingAngle={2}>
                   {(data?.expense_breakdown ?? []).map((e, i) => <Cell key={e.category} fill={palette[i % palette.length]} />)}
                 </Pie>
-                <Tooltip formatter={(value, name) => [pkr(Number(value), false), pretty(String(name))]} />
+                <Tooltip formatter={(value, name) => [pkr(Number(value), false), t(pretty(String(name)))]} />
               </PieChart>
             </ResponsiveContainer>
           </ChartBox>
@@ -241,7 +268,7 @@ export function AnalyticsWorkspace() {
               const total = data!.expense_breakdown.reduce((sum, x) => sum + Number(x.amount), 0);
               const share = total ? (Number(e.amount) / total) * 100 : 0;
               return <li key={e.category} className="text-xs">
-                <div className="flex justify-between font-bold text-[#46675e]"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: palette[i % palette.length] }} />{pretty(e.category)} <span className="font-medium text-[#8ba099]">· {e.count}</span></span><span>{pkr(Number(e.amount))} · {num(share, 1)}%</span></div>
+                <div className="flex justify-between font-bold text-[#46675e]"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: palette[i % palette.length] }} />{t(pretty(e.category))} <span className="font-medium text-[#8ba099]">· {e.count}</span></span><span>{pkr(Number(e.amount))} · {num(share, 1)}%</span></div>
                 <div className="mt-1 h-1.5 rounded-full bg-[#edf3f1]"><div className="h-full rounded-full" style={{ width: `${share}%`, background: palette[i % palette.length] }} /></div>
               </li>;
             })}
@@ -250,7 +277,7 @@ export function AnalyticsWorkspace() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title="Shipment volume" subtitle={`Booked vs delivered per ${filters.granularity}`}>
+        <Panel title={t("Number of shipments")} subtitle={t("Booked vs delivered per {period}", { period: t(filters.granularity) })}>
           <ChartBox empty={!series.some((r) => r.shipments)} loading={loading && !data} height="h-[260px]">
             <ResponsiveContainer>
               <AreaChart data={series}>
@@ -260,20 +287,20 @@ export function AnalyticsWorkspace() {
                 <YAxis axisLine={false} tickLine={false} width={36} allowDecimals={false} tick={{ fill: "#87a098", fontSize: 10 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Area dataKey="shipments" name="Booked" stroke="#0f5448" strokeWidth={2} fill="url(#shipFill)" type="monotone" />
-                <Line dataKey="delivered" name="Delivered" stroke="#ef6c3b" strokeWidth={2} dot={false} type="monotone" />
+                <Area dataKey="shipments" name={t("Booked")} stroke="#0f5448" strokeWidth={2} fill="url(#shipFill)" type="monotone" />
+                <Line dataKey="delivered" name={t("Delivered")} stroke="#ef6c3b" strokeWidth={2} dot={false} type="monotone" />
               </AreaChart>
             </ResponsiveContainer>
           </ChartBox>
         </Panel>
-        <Panel title="Top corridors" subtitle="Revenue by lane (origin → destination)">
+        <Panel title={t("Top routes")} subtitle={t("Income by route (from → to)")}>
           <ChartBox empty={!data?.corridors.length} loading={loading && !data} height="h-[260px]">
             <ResponsiveContainer>
               <BarChart layout="vertical" data={(data?.corridors ?? []).slice(0, 8).map((c) => ({ ...c, revenue: Number(c.revenue), lane: `${c.origin_city} → ${c.destination_city}` }))} margin={{ left: 8 }}>
                 <CartesianGrid strokeDasharray="4 5" horizontal={false} stroke="#e9efec" />
                 <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: "#87a098", fontSize: 10 }} tickFormatter={(v) => pkr(v).replace("PKR", "").trim()} />
                 <YAxis type="category" dataKey="lane" width={128} axisLine={false} tickLine={false} tick={{ fill: "#46675e", fontSize: 10, fontWeight: 700 }} />
-                <Tooltip formatter={(value) => [pkr(Number(value), false), "Revenue"]} cursor={{ fill: "#f4f8f6" }} />
+                <Tooltip formatter={(value) => [pkr(Number(value), false), t("Income")]} cursor={{ fill: "#f4f8f6" }} />
                 <Bar dataKey="revenue" fill="#0f5448" radius={[0, 5, 5, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
@@ -283,65 +310,181 @@ export function AnalyticsWorkspace() {
 
       {/* tables */}
       <PagedTable<ClientRow>
-        title="Revenue by client" subtitle="Who drives the business, and what they still owe" icon={Layers}
+        title={t("Income by customer")} icon={Layers}
         rows={data?.clients ?? []} loading={loading && !data}
+        search={{ label: t("Search customers"), matches: matchesCustomer }}
+        onViewRow={(row, trigger) => openReport({ kind: "customer", row }, trigger)}
         columns={[
-          { label: "Client", render: (r) => <><p className="font-black text-[#153d34]">{r.name}</p><p className="text-xs text-[#89a099]">{r.code}</p></> },
-          { label: "Shipments", align: "right", render: (r) => num(r.shipments) },
-          { label: "Tonnage", align: "right", render: (r) => `${num(r.tonnage)} t` },
-          { label: "Revenue", align: "right", render: (r) => <b className="text-[#153d34]">{pkr(r.revenue)}</b> },
-          { label: "Share", render: (r) => { const total = data!.kpis.revenue || 1; return <Meter value={(Number(r.revenue) / total) * 100} />; } },
-          { label: "Outstanding", align: "right", render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
+          { label: t("Client"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.code}</span></> },
+          { label: t("Shipments"), render: (r) => num(r.shipments) },
+          { label: t("Weight (tons)"), render: (r) => `${num(r.tonnage)} t` },
+          { label: t("Income"), render: (r) => <b className="text-[#153d34]">{pkr(r.revenue)}</b> },
+          { label: t("Share"), render: (r) => <Meter value={revenueShare(r.revenue, data?.kpis.revenue ?? 0)} /> },
+          { label: t("Balance due"), render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
         ]}
       />
       <PagedTable<VehicleRow>
-        title="Vehicle performance" subtitle="Revenue carried, cost and utilization (days on a trip ÷ days in period)" icon={Truck}
+        title={t("Truck report")} subtitle={t("Income, cost and busy days (days on trip out of all days)")} icon={Truck}
         rows={data?.vehicles ?? []} loading={loading && !data}
+        onViewRow={(row, trigger) => openReport({ kind: "truck", row }, trigger)}
         columns={[
-          { label: "Vehicle", render: (r) => <><p className="font-black text-[#153d34]">{r.registration_number}</p><p className="text-xs text-[#89a099]">{r.make} {r.model} · {r.vehicle_type}</p></> },
-          { label: "Loads", align: "right", render: (r) => num(r.loads) },
-          { label: "Revenue", align: "right", render: (r) => pkr(r.revenue) },
-          { label: "Expenses", align: "right", render: (r) => pkr(r.expenses) },
-          { label: "Profit", align: "right", render: (r) => <b className={r.profit < 0 ? "text-rose-600" : "text-[#153d34]"}>{pkr(r.profit)}</b> },
-          { label: "Utilization", render: (r) => <Meter value={r.utilization} /> },
+          { label: t("Vehicle"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.registration_number}</span><span className="block text-xs text-[#52736a]">{r.make} {r.model} · {r.vehicle_type}</span></> },
+          { label: t("Loads"), align: "right", render: (r) => num(r.loads) },
+          { label: t("Income"), align: "right", render: (r) => pkr(r.revenue) },
+          { label: t("Expenses"), align: "right", render: (r) => pkr(r.expenses) },
+          { label: t("Profit"), align: "right", render: (r) => <b className={r.profit < 0 ? "text-rose-600" : "text-[#153d34]"}>{pkr(r.profit)}</b> },
+          { label: t("Busy days %"), render: (r) => <Meter value={r.utilization} /> },
         ]}
       />
       <PagedTable<DriverRow>
-        title="Driver performance" subtitle="Trips, punctuality, safety and incidents in the period" icon={Package}
+        title={t("Driver report")} subtitle={t("Trips, on-time, safety and accidents in the period")} icon={Package}
         rows={data?.drivers ?? []} loading={loading && !data}
+        onViewRow={(row, trigger) => openReport({ kind: "driver", row }, trigger)}
         columns={[
-          { label: "Driver", render: (r) => <><p className="font-black text-[#153d34]">{r.name}</p><p className="text-xs text-[#89a099]">{r.employee_code} · {pretty(r.status)}</p></> },
-          { label: "Loads", align: "right", render: (r) => num(r.loads) },
-          { label: "Revenue", align: "right", render: (r) => pkr(r.revenue) },
-          { label: "On-time", render: (r) => r.on_time_rate === null ? <span className="text-xs text-[#8ba099]">No deliveries</span> : <Meter value={Number(r.on_time_rate)} warnBelow={75} /> },
-          { label: "Safety score", render: (r) => <Meter value={Number(r.safety_score)} warnBelow={85} /> },
-          { label: "Incidents", align: "right", render: (r) => <span className={r.incidents ? "font-bold text-[#df5d2d]" : "text-[#8ba099]"}>{r.incidents}</span> },
+          { label: t("Driver"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.employee_code} · {t(codeLabel("driver", r.status))}</span></> },
+          { label: t("Loads"), align: "right", render: (r) => num(r.loads) },
+          { label: t("Income"), align: "right", render: (r) => pkr(r.revenue) },
+          { label: t("On-time"), render: (r) => r.on_time_rate === null ? <span className="text-xs text-[#8ba099]">{t("No deliveries")}</span> : <Meter value={Number(r.on_time_rate)} warnBelow={75} /> },
+          { label: t("Safety score"), render: (r) => <Meter value={Number(r.safety_score)} warnBelow={85} /> },
+          { label: t("Accidents"), align: "right", render: (r) => <span className={r.incidents ? "font-bold text-[#df5d2d]" : "text-[#8ba099]"}>{r.incidents}</span> },
         ]}
       />
 
       {data && <ReportDialog open={reportOpen} onOpenChange={setReportOpen} data={data} summary={filterSummary} />}
     </div>
+    </>
+  );
+}
+
+function reportDetails(view: ReportView, t: Translate) {
+  const { selection, totalRevenue } = view;
+  switch (selection.kind) {
+    case "customer": {
+      const { row } = selection;
+      return {
+        title: row.name,
+        subtitle: row.code,
+        stats: [
+          { label: "Income", value: pkr(row.revenue, false) },
+          { label: "Share", value: pct(revenueShare(row.revenue, totalRevenue)) },
+          { label: "Shipments", value: num(row.shipments) },
+          { label: "Weight (tons)", value: num(row.tonnage, 2) },
+        ],
+        detailsTitle: "Account balance",
+        details: [
+          { label: "Balance due", value: pkr(row.outstanding, false) },
+          { label: "Credit limit", value: pkr(row.credit_limit, false) },
+        ],
+      };
+    }
+    case "truck": {
+      const { row } = selection;
+      return {
+        title: row.registration_number,
+        subtitle: [row.make, row.model].filter(Boolean).join(" "),
+        stats: [
+          { label: "Income", value: pkr(row.revenue, false) },
+          { label: "Expenses", value: pkr(row.expenses, false) },
+          { label: "Profit", value: pkr(row.profit, false) },
+          { label: "Busy days %", value: pct(row.utilization) },
+        ],
+        detailsTitle: "Truck report",
+        details: [
+          { label: "Status", value: t(codeLabel("vehicle", row.status)) },
+          { label: "Type", value: row.vehicle_type },
+          { label: "Capacity (tons)", value: num(row.capacity_tons, 2) },
+          { label: "Loads", value: num(row.loads) },
+          { label: "Shipments", value: num(row.shipments) },
+          { label: "Active days", value: num(row.active_days) },
+        ],
+      };
+    }
+    case "driver": {
+      const { row } = selection;
+      return {
+        title: row.name,
+        subtitle: row.employee_code,
+        stats: [
+          { label: "Income", value: pkr(row.revenue, false) },
+          { label: "On-time delivery", value: row.on_time_rate === null ? t("No deliveries") : pct(row.on_time_rate) },
+          { label: "Safety score", value: num(row.safety_score, 1) },
+          { label: "Accidents", value: num(row.incidents) },
+        ],
+        detailsTitle: "Driver report",
+        details: [
+          { label: "Status", value: t(codeLabel("driver", row.status)) },
+          { label: "Loads", value: num(row.loads) },
+          { label: "Shipments", value: num(row.shipments) },
+        ],
+      };
+    }
+  }
+}
+
+function ReportDetailView({ view, onBack }: { view: ReportView; onBack: () => void }) {
+  const t = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { range } = view;
+  const { title, subtitle, stats, detailsTitle, details } = reportDetails(view, t);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <section className="space-y-4">
+      <header className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
+        <button type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#dce8e3] px-3 text-sm font-semibold text-[#31584f] hover:bg-[#edf7f4]">
+          <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" />{t("Back to reports")}
+        </button>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            {subtitle && <p className="text-sm font-semibold text-[#52736a]">{subtitle}</p>}
+            <h2 ref={heading} tabIndex={-1} className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#153d34]">{title}</h2>
+          </div>
+          <p className="rounded-lg bg-[#edf7f4] px-3 py-2 text-sm font-medium text-[#31584f]" dir="ltr">{range.from} – {range.to}</p>
+        </div>
+      </header>
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map(({ label, value }) => (
+          <div key={label} className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
+            <dt className="text-sm font-semibold text-[#52736a]">{t(label)}</dt>
+            <dd className="mt-1.5 text-xl font-extrabold tabular-nums text-[#153d34]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
+        <h3 className="font-bold text-[#153d34]">{t(detailsTitle)}</h3>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {details.map(({ label, value }) => (
+            <div key={label}>
+              <dt className="text-sm text-[#52736a]">{t(label)}</dt>
+              <dd className="mt-1 font-bold tabular-nums text-[#153d34]">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </section>
   );
 }
 
 // ---------- pieces ----------
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={cn("h-9 max-w-[210px] rounded-xl border px-3 text-xs font-bold outline-none transition", value ? "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]" : "border-[#dce8e3] bg-white text-[#45665d] hover:border-[#a9c2ba]")}>
-      <option value="">{label}</option>
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <CustomSelect variant="compact" aria-label={label} value={value} onValueChange={onChange} options={[{ value: "", label }, ...options]} containerClassName="w-auto min-w-0 max-w-full" className={cn("h-9 max-w-[210px]", value && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")} />
   );
 }
 
 function Kpi({ label, value, delta, note, icon: Icon, featured = false, lowerIsBetter = false }: { label: string; value: string; delta: number | null; note: string; icon: typeof Truck; featured?: boolean; lowerIsBetter?: boolean }) {
+  const t = useT();
   const good = delta === null ? true : lowerIsBetter ? delta <= 0 : delta >= 0;
   return (
     <motion.article initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn("relative overflow-hidden rounded-[22px] border p-5 shadow-[0_10px_35px_rgba(17,70,59,.06)]", featured ? "border-[#ef7040] bg-gradient-to-br from-[#ff8151] to-[#e95b28] text-white" : "border-[#dfe8e4] bg-white text-[#10211d]")}>
       <div className="flex items-start justify-between">
         <span className={cn("grid size-10 place-items-center rounded-xl", featured ? "bg-white/20" : "bg-[#edf7f4] text-[#0f5448]")}><Icon size={20} /></span>
         {delta !== null && (
-          <span title="vs previous period" className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold", featured ? "bg-white/20 text-white" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>
+          <span title={t("compared with before")} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold", featured ? "bg-white/20 text-white" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>
             {delta >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{delta > 0 ? "+" : ""}{num(delta, 1)}%
           </span>
         )}
@@ -363,9 +506,11 @@ function Panel({ title, subtitle, children }: { title: string; subtitle?: string
 }
 
 function ChartBox({ children, empty, loading, height = "h-[320px]" }: { children: React.ReactNode; empty: boolean; loading: boolean; height?: string }) {
+  const t = useT();
   if (loading) return <div className={cn(height, "animate-pulse rounded-xl bg-[#f1f6f4]")} />;
-  if (empty) return <div className={cn(height, "grid place-items-center rounded-xl border border-dashed border-[#cfdcd7] text-xs font-semibold text-[#8ba099]")}>No data for the selected period and filters</div>;
-  return <div className={height}>{children}</div>;
+  if (empty) return <div className={cn(height, "grid place-items-center rounded-xl border border-dashed border-[#cfdcd7] text-xs font-semibold text-[#8ba099]")}>{t("No data for the selected period and filters")}</div>;
+  // Charts always draw left-to-right, also in Urdu.
+  return <div dir="ltr" className={cn("keep-ltr", height)}>{children}</div>;
 }
 
 function MoneyTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number; name: string; color: string }>; label?: string }) {
@@ -384,73 +529,166 @@ function Meter({ value, warnBelow }: { value: number; warnBelow?: number }) {
   return (
     <div className="flex min-w-[120px] items-center gap-2">
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", warn ? "bg-[#ef6c3b]" : "bg-gradient-to-r from-[#0f5448] to-[#3ca58d]")} style={{ width: `${v}%` }} /></div>
-      <span className={cn("w-11 text-right text-xs font-black", warn ? "text-[#df5d2d]" : "text-[#54736b]")}>{num(v, 1)}%</span>
+      <span className={cn("w-11 text-end text-xs font-black", warn ? "text-[#df5d2d]" : "text-[#54736b]")}>{num(v, 1)}%</span>
     </div>
   );
 }
 
 type Column<T> = { label: string; align?: "right"; render: (row: T) => React.ReactNode };
-function PagedTable<T extends { id: string }>({ title, subtitle, icon: Icon, rows, columns, loading }: { title: string; subtitle: string; icon: typeof Truck; rows: T[]; columns: Column<T>[]; loading: boolean }) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const current = Math.min(page, pages); // new filters can shrink the list
+function PagedTable<T extends { id: string }>({
+  title, subtitle, icon: Icon, rows, columns, loading, search, onViewRow,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: typeof Truck;
+  rows: T[];
+  columns: Column<T>[];
+  loading: boolean;
+  search?: { label: string; matches: (row: T, query: string) => boolean };
+  onViewRow?: (row: T, trigger: HTMLButtonElement | null) => void;
+}) {
+  const t = useT();
+  const viewport = useRef<HTMLDivElement>(null);
+  const [batch, setBatch] = useState({ source: rows, limit: REPORT_BATCH_SIZE });
+  const [searchText, setSearchText] = useState("");
+  const term = searchText.trim().toLowerCase();
+  const filteredRows = search && term ? rows.filter((row) => search.matches(row, term)) : rows;
+  const limit = batch.source === rows ? batch.limit : REPORT_BATCH_SIZE;
+  const visibleCount = Math.min(limit, filteredRows.length);
+  const hasMore = visibleCount < filteredRows.length;
+
+  useEffect(() => {
+    viewport.current?.scrollTo({ top: 0 });
+  }, [rows]);
+
+  function showMore() {
+    if (!hasMore) return;
+    setBatch({ source: rows, limit: Math.min(limit + REPORT_BATCH_SIZE, filteredRows.length) });
+  }
+
   return (
     <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
-      <div className="flex items-center gap-3 border-b border-[#edf2ef] px-5 py-4">
-        <span className="grid size-9 place-items-center rounded-xl bg-[#edf7f4] text-[#0f5448]"><Icon size={17} /></span>
-        <div><h3 className="text-base font-black tracking-tight text-[#153d34]">{title}</h3><p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#edf2ef] px-4 py-2.5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#edf7f4] text-[#0f5448]"><Icon size={17} /></span>
+          <div><h3 className="text-base font-extrabold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p>}</div>
+        </div>
+        {search && (
+          <div className="relative w-64 max-w-full">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#52736a]" />
+            <input
+              type="search"
+              aria-label={search.label}
+              placeholder={search.label}
+              value={searchText}
+              onChange={(event) => {
+                setSearchText(event.target.value);
+                setBatch({ source: rows, limit: REPORT_BATCH_SIZE });
+                viewport.current?.scrollTo({ top: 0 });
+              }}
+              className="h-9 w-full rounded-lg border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm text-[#153d34] outline-none placeholder:text-[#52736a] focus:border-[#66a595] focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
+        )}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-left">
-          <thead><tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">{columns.map((c) => <th key={c.label} className={cn("px-5 py-3", c.align === "right" && "text-right")}>{c.label}</th>)}</tr></thead>
+      <div
+        ref={viewport}
+        data-report-viewport
+        tabIndex={0}
+        role="region"
+        aria-label={title}
+        className="max-h-[25rem] overflow-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#66a595]"
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          if (scrollHeight - scrollTop - clientHeight < 72) showMore();
+        }}
+      >
+        <table className="w-full min-w-[860px] text-start">
+          <thead className="sticky top-0 z-10">
+            <tr className={search ? "bg-[#f3f8f6] text-xs font-bold text-[#52736a]" : "bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]"}>
+              {columns.map((column) => (
+                <th scope="col" key={column.label} className={cn("px-4 py-2.5", column.align === "right" ? "text-end" : "text-start")}>{column.label}</th>
+              ))}
+            </tr>
+          </thead>
           <tbody className="divide-y divide-[#edf2ef] text-[13px] text-[#46675e]">
-            {paginate(rows, current, pageSize).map((row) => <tr key={row.id} className="hover:bg-[#f8fbfa]">{columns.map((c) => <td key={c.label} className={cn("px-5 py-3.5", c.align === "right" && "text-right")}>{c.render(row)}</td>)}</tr>)}
-            {loading && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">Loading…</td></tr>}
-            {!loading && !rows.length && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">No records for the selected filters.</td></tr>}
+            {filteredRows.slice(0, visibleCount).map((row) => (
+              <tr
+                key={row.id}
+                onClick={onViewRow ? (event) => onViewRow(row, event.currentTarget.querySelector("button")) : undefined}
+                className={cn("hover:bg-[#f8fbfa]", onViewRow && "group cursor-pointer transition-colors hover:bg-[#edf7f4] focus-within:bg-[#edf7f4]")}
+              >
+                {columns.map((column, index) => (
+                  <td key={column.label} className={cn("px-4 py-2.5 tabular-nums", column.align === "right" && "text-end")}>
+                    {index === 0 && onViewRow ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onViewRow(row, event.currentTarget);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
+                      >
+                        <span className="group-hover:underline">{column.render(row)}</span>
+                        <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-[#52736a] rtl:rotate-180" />
+                      </button>
+                    ) : column.render(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {loading && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Loading…")}</td></tr>}
+            {!loading && !filteredRows.length && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Nothing found for the selected filters.")}</td></tr>}
           </tbody>
         </table>
       </div>
-      <Pagination page={current} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={setPageSize} />
+      <div className="flex min-h-11 items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-2 text-xs text-[#52736a]">
+        <span role="status">{t("Showing {from}–{to} of {total}", { from: visibleCount ? 1 : 0, to: visibleCount, total: filteredRows.length })}</span>
+        {hasMore && (
+          <button type="button" onClick={showMore} className="min-h-7 rounded-lg border border-[#dce8e3] px-2.5 font-semibold text-[#0f5448] hover:bg-[#edf7f4]">
+            {t("Load more")}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
 
 // ---------- report builder ----------
 const REPORTS = [
-  { key: "executive", label: "Executive summary", description: "KPIs vs previous period + revenue trend" },
-  { key: "clients", label: "Revenue by client", description: "Shipments, tonnage, revenue and outstanding per client" },
-  { key: "corridors", label: "Corridor performance", description: "Shipments, revenue, weight and punctuality per lane" },
-  { key: "vehicles", label: "Vehicle performance", description: "Loads, revenue, cost, profit and utilization per truck" },
-  { key: "drivers", label: "Driver performance", description: "Loads, revenue, on-time %, safety and incidents" },
-  { key: "expenses", label: "Expense breakdown", description: "Operating cost by category" },
+  { key: "executive", label: "Summary", description: "Main numbers compared with before" },
+  { key: "clients", label: "Income by customer", description: "Shipments, weight, income and balance due per customer" },
+  { key: "corridors", label: "Route report", description: "Shipments, income, weight and on-time per route" },
+  { key: "vehicles", label: "Truck report", description: "Loads, income, cost, profit and busy days per truck" },
+  { key: "drivers", label: "Driver report", description: "Loads, income, on-time %, safety and accidents" },
+  { key: "expenses", label: "Expenses by type", description: "Share of each expense type" },
 ] as const;
 type ReportKey = (typeof REPORTS)[number]["key"];
 
-function buildReport(key: ReportKey, data: Analytics): { headers: string[]; rows: (string | number | null)[][] } {
+function buildReport(key: ReportKey, data: Analytics, t: Translate): { headers: string[]; rows: (string | number | null)[][] } {
   const k = data.kpis, p = data.previous;
   switch (key) {
     case "executive": {
       const line = (label: string, a: number | null, b: number | null, money = false) => [label, money ? Math.round(a ?? 0) : a, money ? Math.round(b ?? 0) : b, change(a, b) === null ? "" : `${change(a, b)}%`];
       return {
-        headers: ["Metric", "Current period", "Previous period", "Change"],
+        headers: [t("Item"), t("This period"), t("Period before"), t("Change")],
         rows: [
-          line("Revenue (PKR)", k.revenue, p.revenue, true), line("Expenses (PKR)", k.expenses, p.expenses, true), line("Net contribution (PKR)", k.profit, p.profit, true),
-          line("Margin %", k.margin, p.margin), line("Shipments", k.shipments, p.shipments), line("Delivered", k.delivered, p.delivered), line("Loads", k.loads, p.loads),
-          line("On-time delivery %", k.on_time_rate, p.on_time_rate), line("Tonnage (t)", k.tonnage, p.tonnage), line("Avg freight / shipment (PKR)", k.avg_freight, p.avg_freight, true),
-          line("Cost per load (PKR)", k.cost_per_load, p.cost_per_load, true),
-          ["", "", "", ""], ["Period", "Revenue (PKR)", "Expenses (PKR)", "Shipments"],
-          ...data.series.map((r) => [bucketLabel(r.bucket, data.range.granularity), Math.round(r.revenue), Math.round(r.expenses), r.shipments]),
+          line(t("Income (PKR)"), k.revenue, p.revenue, true), line(t("Expenses (PKR)"), k.expenses, p.expenses, true), line(t("Profit (PKR)"), k.profit, p.profit, true),
+          line(t("Profit %"), k.margin, p.margin), line(t("Shipments"), k.shipments, p.shipments), line(t("Delivered"), k.delivered, p.delivered), line(t("Loads"), k.loads, p.loads),
+          line(t("On-time delivery %"), k.on_time_rate, p.on_time_rate), line(t("Weight (tons)"), k.tonnage, p.tonnage), line(t("Average transport charges per shipment (PKR)"), k.avg_freight, p.avg_freight, true),
+          line(t("Cost per load (PKR)"), k.cost_per_load, p.cost_per_load, true),
+          ["", "", "", ""], [t("Period"), t("Income (PKR)"), t("Expenses (PKR)"), t("Shipments")],
+          ...data.series.map((r) => [bucketLabel(r.bucket, data.range.granularity, t), Math.round(r.revenue), Math.round(r.expenses), r.shipments]),
         ],
       };
     }
-    case "clients": return { headers: ["Code", "Client", "Shipments", "Tonnage (t)", "Revenue (PKR)", "Outstanding (PKR)", "Credit limit (PKR)"], rows: data.clients.map((r) => [r.code, r.name, r.shipments, num(r.tonnage, 1), Math.round(r.revenue), Math.round(r.outstanding), Math.round(r.credit_limit)]) };
-    case "corridors": return { headers: ["Origin", "Destination", "Shipments", "Revenue (PKR)", "Avg weight (t)", "On-time %"], rows: data.corridors.map((r) => [r.origin_city, r.destination_city, r.shipments, Math.round(r.revenue), r.avg_weight, r.on_time_rate]) };
-    case "vehicles": return { headers: ["Registration", "Make / model", "Type", "Capacity (t)", "Loads", "Revenue (PKR)", "Expenses (PKR)", "Profit (PKR)", "Active days", "Utilization %"], rows: data.vehicles.map((r) => [r.registration_number, `${r.make} ${r.model}`, r.vehicle_type, r.capacity_tons, r.loads, Math.round(r.revenue), Math.round(r.expenses), Math.round(r.profit), r.active_days, r.utilization]) };
-    case "drivers": return { headers: ["Code", "Driver", "Status", "Loads", "Shipments", "Revenue (PKR)", "On-time %", "Safety score", "Incidents"], rows: data.drivers.map((r) => [r.employee_code, r.name, pretty(r.status), r.loads, r.shipments, Math.round(r.revenue), r.on_time_rate, r.safety_score, r.incidents]) };
+    case "clients": return { headers: [t("Code"), t("Client"), t("Shipments"), t("Weight (tons)"), t("Income (PKR)"), t("Balance due (PKR)"), t("Credit limit (PKR)")], rows: data.clients.map((r) => [r.code, r.name, r.shipments, num(r.tonnage, 1), Math.round(r.revenue), Math.round(r.outstanding), Math.round(r.credit_limit)]) };
+    case "corridors": return { headers: [t("From"), t("To"), t("Shipments"), t("Income (PKR)"), t("Average weight (tons)"), t("On-time %")], rows: data.corridors.map((r) => [r.origin_city, r.destination_city, r.shipments, Math.round(r.revenue), r.avg_weight, r.on_time_rate]) };
+    case "vehicles": return { headers: [t("Vehicle no."), t("Brand / model"), t("Type"), t("Capacity (t)"), t("Loads"), t("Income (PKR)"), t("Expenses (PKR)"), t("Profit (PKR)"), t("Active days"), t("Busy days %")], rows: data.vehicles.map((r) => [r.registration_number, `${r.make} ${r.model}`, r.vehicle_type, r.capacity_tons, r.loads, Math.round(r.revenue), Math.round(r.expenses), Math.round(r.profit), r.active_days, r.utilization]) };
+    case "drivers": return { headers: [t("Code"), t("Driver"), t("Status"), t("Loads"), t("Shipments"), t("Income (PKR)"), t("On-time %"), t("Safety score"), t("Accidents")], rows: data.drivers.map((r) => [r.employee_code, r.name, t(codeLabel("driver", r.status)), r.loads, r.shipments, Math.round(r.revenue), r.on_time_rate, r.safety_score, r.incidents]) };
     case "expenses": {
       const total = data.expense_breakdown.reduce((sum, e) => sum + Number(e.amount), 0);
-      return { headers: ["Category", "Transactions", "Amount (PKR)", "Share %"], rows: [...data.expense_breakdown.map((e) => [pretty(e.category), e.count, Math.round(Number(e.amount)), total ? num((Number(e.amount) / total) * 100, 1) : 0]), ["Total", data.expense_breakdown.reduce((s, e) => s + e.count, 0), Math.round(total), 100]] };
+      return { headers: [t("Category"), t("Entries"), t("Amount (PKR)"), t("Share %")], rows: [...data.expense_breakdown.map((e) => [t(pretty(e.category)), e.count, Math.round(Number(e.amount)), total ? num((Number(e.amount) / total) * 100, 1) : 0]), [t("Total"), data.expense_breakdown.reduce((s, e) => s + e.count, 0), Math.round(total), 100]] };
     }
   }
 }
@@ -459,28 +697,30 @@ function ReportDialog({ open, onOpenChange, data, summary }: { open: boolean; on
   const [type, setType] = useState<ReportKey>("executive");
   const [format, setFormat] = useState<"csv" | "pdf">("csv");
   const meta = REPORTS.find((r) => r.key === type)!;
+  const { t, locale, dir } = useLanguage();
 
   function generate() {
-    const { headers, rows } = buildReport(type, data);
-    if (!rows.length) { toast.error("Nothing to report for the selected filters"); return; }
+    const { headers, rows } = buildReport(type, data, t);
+    if (!rows.length) { toast.error(t("Nothing to report for the selected filters")); return; }
     const fileBase = `fleetpulse-${type}-${data.range.from}-to-${data.range.to}`;
+    const title = t(meta.label);
     if (format === "csv") {
       downloadCsv(`${fileBase}.csv`, toCsv(headers, rows));
-      toast.success(`${meta.label} downloaded`, { description: `${rows.length} rows · CSV` });
+      toast.success(t("{report} downloaded", { report: title }), { description: t("{count} rows · CSV", { count: rows.length }) });
     } else {
       const win = window.open("", "_blank", "width=1000,height=760");
-      if (!win) { toast.error("Pop-up blocked", { description: "Allow pop-ups for this site to print the report." }); return; }
+      if (!win) { toast.error(t("Pop-up blocked"), { description: t("Allow pop-ups for this site to print the report.") }); return; }
       const body = rows.map((row) => `<tr>${row.map((cell, i) => `<td class="${i && typeof cell === "number" ? "n" : ""}">${escapeHtml(typeof cell === "number" ? cell.toLocaleString("en-PK") : cell)}</td>`).join("")}</tr>`).join("");
-      win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(meta.label)} · FleetPulse</title>
-<style>body{font-family:Segoe UI,Arial,sans-serif;color:#153d34;margin:32px}h1{margin:0;font-size:22px}p{color:#5f7d74;font-size:12px;margin:6px 0 18px}
-table{width:100%;border-collapse:collapse;font-size:12px}th{background:#0f5448;color:#fff;text-align:left;padding:8px}td{padding:7px 8px;border-bottom:1px solid #e3ece8}td.n{text-align:right}
+      win.document.write(`<!doctype html><html lang="${locale}" dir="${dir}"><head><meta charset="utf-8"><title>${escapeHtml(title)} · FleetPulse</title>
+<style>body{font-family:Segoe UI,Arial,sans-serif;color:#153d34;margin:32px}html[lang=ur] body{font-family:"Noto Nastaliq Urdu",Segoe UI,Arial,sans-serif;line-height:1.9}h1{margin:0;font-size:22px}p{color:#5f7d74;font-size:12px;margin:6px 0 18px}
+table{width:100%;border-collapse:collapse;font-size:12px}th{background:#0f5448;color:#fff;text-align:start;padding:8px}td{padding:7px 8px;border-bottom:1px solid #e3ece8}td.n{text-align:end}
 tr:nth-child(even) td{background:#f7faf9}.foot{margin-top:18px;font-size:11px;color:#8ba099}@media print{body{margin:12mm}}</style></head>
-<body><h1>${escapeHtml(meta.label)}</h1><p>${escapeHtml(summary)} · compared with ${escapeHtml(data.range.previous.from)} → ${escapeHtml(data.range.previous.to)}</p>
+<body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(summary)} · ${escapeHtml(t("compared with {from} → {to}", { from: data.range.previous.from, to: data.range.previous.to }))}</p>
 <table><thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>
-<p class="foot">Generated by FleetPulse TMS on ${escapeHtml(new Date().toLocaleString("en-PK"))}</p>
+<p class="foot">${escapeHtml(t("Generated by FleetPulse TMS on {date}", { date: new Date().toLocaleString("en-PK") }))}</p>
 <script>window.onload=function(){window.focus();window.print();}</script></body></html>`);
       win.document.close();
-      toast.success(`${meta.label} ready to print`, { description: "Choose “Save as PDF” in the print dialog to keep a file." });
+      toast.success(t("{report} ready to print", { report: title }), { description: t("Choose “Save as PDF” in the print dialog to keep a file.") });
     }
     onOpenChange(false);
   }
@@ -491,36 +731,36 @@ tr:nth-child(even) td{background:#f7faf9}.foot{margin-top:18px;font-size:11px;co
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
           <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
-            <div><Dialog.Title className="text-xl font-black tracking-tight">Build report</Dialog.Title><Dialog.Description className="mt-1 text-sm text-emerald-100/80">Uses the period and filters currently applied.</Dialog.Description></div>
-            <Dialog.Close className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
+            <div><Dialog.Title className="text-xl font-black tracking-tight">{t("Make report")}</Dialog.Title><Dialog.Description className="mt-1 text-sm text-emerald-100/80">{t("Uses the period and filters currently applied.")}</Dialog.Description></div>
+            <Dialog.Close aria-label={t("Close")} className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
           </div>
           <div className="space-y-5 p-6">
             <p className="rounded-xl bg-[#f7faf9] px-3 py-2 text-xs font-semibold text-[#54736b]">{summary}</p>
             <fieldset>
-              <legend className="mb-2 text-sm font-bold text-[#23463e]">Report type</legend>
+              <legend className="mb-2 text-sm font-bold text-[#23463e]">{t("Report type")}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {REPORTS.map((r) => (
                   <label key={r.key} className={cn("cursor-pointer rounded-xl border p-3 transition", type === r.key ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#dce8e3] hover:bg-[#f7faf9]")}>
                     <input type="radio" name="report" value={r.key} checked={type === r.key} onChange={() => setType(r.key)} className="sr-only" />
-                    <span className="flex items-center gap-2 text-sm font-black text-[#153d34]">{type === r.key ? <Check size={14} className="text-[#0f5448]" /> : <FileText size={14} className="text-[#8ba099]" />}{r.label}</span>
-                    <span className="mt-1 block text-[11px] text-[#789088]">{r.description}</span>
+                    <span className="flex items-center gap-2 text-sm font-black text-[#153d34]">{type === r.key ? <Check size={14} className="text-[#0f5448]" /> : <FileText size={14} className="text-[#8ba099]" />}{t(r.label)}</span>
+                    <span className="mt-1 block text-[11px] text-[#789088]">{t(r.description)}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
             <fieldset>
-              <legend className="mb-2 text-sm font-bold text-[#23463e]">Format</legend>
+              <legend className="mb-2 text-sm font-bold text-[#23463e]">{t("Format")}</legend>
               <div className="flex gap-2">
                 {([["csv", "CSV (Excel)", Download], ["pdf", "Print / Save as PDF", Printer]] as const).map(([value, label, Icon]) => (
                   <label key={value} className={cn("flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-bold transition", format === value ? "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]" : "border-[#dce8e3] text-[#54736b] hover:bg-[#f7faf9]")}>
-                    <input type="radio" name="format" value={value} checked={format === value} onChange={() => setFormat(value)} className="sr-only" /><Icon size={16} />{label}
+                    <input type="radio" name="format" value={value} checked={format === value} onChange={() => setFormat(value)} className="sr-only" /><Icon size={16} />{t(label)}
                   </label>
                 ))}
               </div>
             </fieldset>
             <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4">
-              <Dialog.Close asChild><button type="button" className="h-11 rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d]">Cancel</button></Dialog.Close>
-              <button onClick={generate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729]">{format === "csv" ? <Download size={16} /> : <Printer size={16} />}Generate</button>
+              <Dialog.Close asChild><button type="button" className="h-11 rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d]">{t("Cancel")}</button></Dialog.Close>
+              <button onClick={generate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729]">{format === "csv" ? <Download size={16} /> : <Printer size={16} />}{format === "csv" ? t("Download") : t("Print")}</button>
             </div>
           </div>
         </Dialog.Content>

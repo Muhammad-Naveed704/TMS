@@ -1,16 +1,42 @@
 import { z } from "zod";
-import { apiError, ok } from "@/lib/server/api";
+import { apiError, HttpError, ok } from "@/lib/server/api";
 import { db, transaction } from "@/lib/server/db";
 import { requirePermission } from "@/lib/server/auth";
-import { completeLoadIfDone, lockLoad, startLoad } from "@/lib/server/loads";
+import { assertCapacity, completeLoadIfDone, detachShipments, lockLoad, startLoad } from "@/lib/server/loads";
+import { normalizeCity } from "@/lib/cities";
+
+const optionalText = (max: number) => z.string().trim().max(max).optional().nullable().transform((value) => (value === undefined ? undefined : value || null));
+
+/** Booking fields that can be edited while the shipment is still pending or assigned. */
+const BOOKING_FIELDS = ["client_id", "origin_city", "origin_address", "destination_city", "destination_address", "cargo_description", "cargo_weight_tons", "freight_amount", "pickup_at", "consignee_name", "consignee_phone", "packages", "payment_mode"] as const;
 
 const patchSchema = z.object({
   status: z.enum(["pending", "assigned", "in_transit", "delivered", "cancelled", "delayed"]).optional(),
   progress: z.coerce.number().int().min(0).max(100).optional(),
   eta: z.iso.datetime().optional().nullable(),
-  notes: z.string().trim().max(1000).optional().nullable(),
+  notes: optionalText(1000),
   current_location: z.string().trim().max(200).optional(),
-}).refine((value) => Object.keys(value).length > 0, "At least one field is required");
+  // booking edit
+  client_id: z.uuid().optional(),
+  origin_city: z.string().trim().min(2).max(100).transform(normalizeCity).optional(),
+  origin_address: optionalText(300),
+  destination_city: z.string().trim().min(2).max(100).transform(normalizeCity).optional(),
+  destination_address: optionalText(300),
+  cargo_description: z.string().trim().min(2).max(300).optional(),
+  cargo_weight_tons: z.coerce.number().positive().max(200).optional(),
+  freight_amount: z.coerce.number().min(0).optional(),
+  pickup_at: z.iso.datetime().optional().nullable(),
+  consignee_name: optionalText(160),
+  consignee_phone: optionalText(40),
+  packages: z.coerce.number().int().min(0).max(100000).optional().nullable(),
+  payment_mode: z.enum(["to_pay", "paid", "on_account"]).optional(),
+}).refine((value) => Object.values(value).some((field) => field !== undefined), "At least one field is required");
+
+const EDITABLE_STATUSES = ["pending", "assigned"];
+const lockedMessage = (status: string) =>
+  status === "delivered" ? "This shipment is already delivered and cannot be changed."
+  : status === "cancelled" ? "This shipment is cancelled and cannot be changed."
+  : "This shipment is already on the way. Only a booking that is waiting for a truck or has a truck assigned can be changed.";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -28,13 +54,37 @@ export async function PATCH(request: Request, { params }: Context) {
   try {
     const { id } = await params;
     const orgId = (await requirePermission("nav.shipments")).organizationId;
-    const { current_location, ...data } = patchSchema.parse(await request.json());
+    const { current_location, ...parsed } = patchSchema.parse(await request.json());
+    // Drop keys that were not sent so they are not overwritten with NULL.
+    const data = Object.fromEntries(Object.entries(parsed).filter(([, value]) => value !== undefined)) as Partial<typeof parsed>;
     const record = await transaction(async (client) => {
       const current = await client.query("SELECT id, status, load_id FROM shipments WHERE id = $1 AND organization_id = $2 FOR UPDATE", [id, orgId]);
       if (!current.rowCount) return null;
-      const loadId: string | null = current.rows[0].load_id;
+      const currentStatus: string = current.rows[0].status;
+      let loadId: string | null = current.rows[0].load_id;
+      const editsBooking = BOOKING_FIELDS.some((field) => data[field] !== undefined);
+      if (editsBooking && !EDITABLE_STATUSES.includes(currentStatus)) throw new HttpError(lockedMessage(currentStatus));
+      if (data.client_id) {
+        const clientCheck = await client.query("SELECT id FROM clients WHERE id = $1 AND organization_id = $2 AND active = true", [data.client_id, orgId]);
+        if (!clientCheck.rowCount) throw new HttpError("This customer is not active or does not exist");
+      }
       // Use a map so each column is assigned only once (Postgres rejects duplicate SET columns).
       const fields = new Map<string, unknown>(Object.entries(data));
+      if (data.status === "cancelled" && currentStatus !== "cancelled") {
+        if (!EDITABLE_STATUSES.includes(currentStatus)) throw new HttpError(currentStatus === "delivered" ? lockedMessage(currentStatus) : "This shipment is already on the way and cannot be cancelled.");
+        if (loadId) {
+          // Take the shipment off its planned trip first; an emptied planned trip is cancelled so the truck is free again.
+          const load = await lockLoad(client, loadId, orgId);
+          if (load.status !== "planned") throw new HttpError(`Trip ${load.load_number} has already left. This shipment cannot be cancelled now.`);
+          await detachShipments(client, loadId, [id]);
+          const remaining = await client.query("SELECT COUNT(*)::int AS n FROM shipments WHERE load_id = $1 AND status <> 'cancelled'", [loadId]);
+          if (!remaining.rows[0].n) await client.query("UPDATE loads SET status = 'cancelled' WHERE id = $1", [loadId]);
+          loadId = null;
+        }
+        fields.set("vehicle_id", null);
+        fields.set("driver_id", null);
+        fields.set("progress", 0);
+      }
       if (data.status === "in_transit" && loadId && current.rows[0].status === "assigned") {
         // Shipments on a load leave together: starting one starts the whole trip.
         await startLoad(client, await lockLoad(client, loadId, orgId));
@@ -55,6 +105,10 @@ export async function PATCH(request: Request, { params }: Context) {
       values.push(id, orgId);
       const result = await client.query(`UPDATE shipments SET ${assignments.join(", ")} WHERE id = $${values.length - 1} AND organization_id = $${values.length} RETURNING *`, values);
       if (!result.rowCount) return null;
+      if (loadId && data.cargo_weight_tons !== undefined) await assertCapacity(client, loadId);
+      if (editsBooking && !data.status) {
+        await client.query("INSERT INTO shipment_events (shipment_id, event_type, title) VALUES ($1, 'edited', 'Booking details changed')", [id]);
+      }
       if (current_location || data.status) {
         await client.query("INSERT INTO shipment_events (shipment_id, event_type, title, location, metadata) VALUES ($1, $2, $3, $4, $5)", [id, data.status ?? "location", data.status ? `Status changed to ${data.status.replaceAll("_", " ")}` : "Location updated", current_location, JSON.stringify({ progress: data.progress })]);
       }
