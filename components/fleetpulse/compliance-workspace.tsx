@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlertTriangle, ArrowLeft, Check, CircleDollarSign, Eye, FileWarning, Pencil, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CircleDollarSign, FileWarning, Pencil, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, crmApi } from "@/lib/api-client";
 import { confirmToast } from "@/lib/confirm-toast";
@@ -64,7 +64,7 @@ export function ComplianceWorkspace() {
   const [reportOpen, setReportOpen] = useState(false);
   const [view, setView] = useState<RecordView | null>(null);
   const [editing, setEditing] = useState<RecordView | null>(null);
-  const returnPosition = useRef({ scrollY: 0, button: null as HTMLButtonElement | null });
+  const returnPosition = useRef({ scrollY: 0, button: null as HTMLElement | null });
 
   const loadSummary = useCallback(async () => {
     const request = ++summaryRequest.current;
@@ -125,7 +125,8 @@ export function ComplianceWorkspace() {
   const docs = useMemo(() => data.documents.filter((d) => (docState === "all" || d.state === docState) && (docEntity === "all" || d.entity_type === docEntity)), [data.documents, docState, docEntity]);
   const hasMoreIncidents = incidents.page * incidents.pageSize < incidents.total;
 
-  function openView(record: RecordView, trigger: HTMLButtonElement) {
+  // Rows open their details on click or Enter; focus returns to the row when going back.
+  function openView(record: RecordView, trigger: HTMLElement) {
     returnPosition.current = { scrollY: window.scrollY, button: trigger };
     setView(record);
   }
@@ -140,7 +141,7 @@ export function ComplianceWorkspace() {
   }
 
   async function removeIncident(incident: Incident) {
-    if (!(await confirmToast(t("Delete {number}?", { number: incident.incident_number }), { description: t("This cannot be undone."), confirmLabel: t("Yes"), cancelLabel: t("No") }))) return;
+    if (!(await confirmToast(t("Delete {number}?", { number: incident.incident_number }), { danger: true, description: t("This cannot be undone."), confirmLabel: t("Yes"), cancelLabel: t("No") }))) return;
     try { await api.delete(`/api/compliance/incidents/${incident.id}`); toast.success(t("Problem deleted")); refreshAll(); }
     catch (error) { toast.error(error instanceof Error ? error.message : t("Delete failed")); }
   }
@@ -155,6 +156,8 @@ export function ComplianceWorkspace() {
   ];
 
   if (!ready) return <PageLoader message={t("Loading safety & documents")} />;
+  if (reportOpen) return <ReportIncidentDialog onClose={() => setReportOpen(false)} onSaved={() => { setReportOpen(false); refreshAll(); }} />;
+  if (editing?.kind === "incident") return <ReportIncidentDialog key={editing.row.id} incident={editing.row} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); if (view) closeView(); refreshAll(); }} />;
   return <>
     {view && <ComplianceRecordView record={view} onBack={closeView} onEdit={() => setEditing(view)} />}
     <div hidden={Boolean(view)} className={cn("space-y-4", view && "hidden")}>
@@ -221,13 +224,13 @@ export function ComplianceWorkspace() {
         <table className="w-full min-w-[760px] text-start">
           <thead className={tableHead}><tr><th className="px-5 py-3.5">{t("Truck / driver")}</th><th className="px-4 py-3.5">{t("Document")}</th><th className="px-4 py-3.5">{t("Expires on")}</th><th className="px-4 py-3.5">{t("Days left")}</th><th className="px-5 py-3.5">{t("Status")}</th><th className="px-5 py-3.5">{t("Action")}</th></tr></thead>
           <tbody className="divide-y divide-[#edf2ef]">
-            {docs.slice(0, docLimit).map((doc) => <tr key={docKey(doc)} className="hover:bg-[#f8fbfa]">
+            {docs.slice(0, docLimit).map((doc) => <tr key={docKey(doc)} tabIndex={0} title={t("View details")} onClick={(event) => openView({ kind: "document", row: doc }, event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView({ kind: "document", row: doc }, event.currentTarget); } }} className="cursor-pointer outline-none transition-colors hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
               <td className="px-5 py-3.5"><p className="text-sm font-black text-[#153d34]">{doc.entity_name}</p><p className="mt-0.5 text-xs capitalize text-[#89a099]">{doc.entity_type === "driver" ? t("Driver") : t("Vehicle")} · {doc.entity_code}</p></td>
               <td className="px-4 py-3.5 text-[13px] font-bold text-[#46675e]">{t(doc.document_type)}</td>
               <td className="px-4 py-3.5 text-[13px] text-[#46675e]">{date(doc.expires_on)}</td>
               <td className={cn("px-4 py-3.5 text-[13px] font-black", doc.days_left < 0 ? "text-rose-600" : doc.state === "expiring" ? "text-amber-600" : "text-[#46675e]")}>{doc.days_left < 0 ? t("{count} days overdue", { count: Math.abs(doc.days_left) }) : t("{count} days", { count: doc.days_left })}</td>
               <td className="px-5 py-3.5"><Badge tone={stateTone(doc.state)}>{t(stateText[doc.state] ?? doc.state)}</Badge></td>
-              <td className="px-5 py-3.5"><RecordActions onView={(button) => openView({ kind: "document", row: doc }, button)} onEdit={() => setEditing({ kind: "document", row: doc })} /></td>
+              <td className="px-5 py-3.5"><RecordActions onEdit={() => setEditing({ kind: "document", row: doc })} /></td>
             </tr>)}
             {!loading && !docs.length && <tr><td colSpan={6} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("No documents match this filter.")}</td></tr>}
           </tbody>
@@ -254,7 +257,7 @@ export function ComplianceWorkspace() {
         <table className="w-full min-w-[980px] text-start">
           <thead className={tableHead}><tr><th className="px-5 py-3.5">{t("Problem")}</th><th className="px-4 py-3.5">{t("Vehicle & driver")}</th><th className="px-4 py-3.5">{t("Details")}</th><th className="px-4 py-3.5">{t("How serious")}</th><th className="px-4 py-3.5">{t("Cost")}</th><th className="px-4 py-3.5">{t("Status")}</th><th className="px-5 py-3.5 text-end">{t("Action")}</th></tr></thead>
           <tbody className="divide-y divide-[#edf2ef]">
-            {incidents.rows.map((incident) => <tr key={incident.id} className="align-top hover:bg-[#f8fbfa]">
+            {incidents.rows.map((incident) => <tr key={incident.id} tabIndex={0} title={t("View details")} onClick={(event) => openView({ kind: "incident", row: incident }, event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView({ kind: "incident", row: incident }, event.currentTarget); } }} className="cursor-pointer align-top outline-none transition-colors hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
               <td className="px-5 py-4"><p className="text-sm font-black text-[#153d34]">{incident.incident_number}</p><p className="mt-1 text-xs text-[#89a099]">{t(codeLabel("incidentType", incident.incident_type))} · {date(incident.occurred_at)}</p></td>
               <td className="px-4 py-4"><p className="text-[13px] font-bold text-[#46675e]">{incident.registration_number ?? t("No vehicle")}</p><p className="mt-1 text-xs text-[#849b94]">{incident.driver_name ?? t("No driver")}{incident.shipment_number ? ` · ${incident.shipment_number}` : ""}</p></td>
               <td className="max-w-[320px] px-4 py-4"><p className="text-[13px] text-[#46675e]">{incident.description}</p>{incident.location && <p className="mt-1 text-xs text-[#849b94]">{incident.location}</p>}</td>
@@ -263,7 +266,6 @@ export function ComplianceWorkspace() {
               <td className="px-4 py-4"><Badge tone={statusTone(incident.status)}>{t(codeLabel("incidentStatus", incident.status))}</Badge>{incident.resolved_at && <p className="mt-1 text-[10px] text-[#8ba099]">{date(incident.resolved_at)}</p>}</td>
               <td className="px-5 py-4">
                 <RecordActions
-                  onView={(button) => openView({ kind: "incident", row: incident }, button)}
                   onEdit={() => setEditing({ kind: "incident", row: incident })}
                 >
                   <button type="button" onClick={() => removeIncident(incident)} aria-label={t("Delete {number}", { number: incident.incident_number })} className="grid size-9 place-items-center rounded-lg border border-rose-100 text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
@@ -278,8 +280,6 @@ export function ComplianceWorkspace() {
     </Card>
 
     </div>
-    {reportOpen && <ReportIncidentDialog onClose={() => setReportOpen(false)} onSaved={() => { setReportOpen(false); refreshAll(); }} />}
-    {editing?.kind === "incident" && <ReportIncidentDialog incident={editing.row} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); if (view) closeView(); refreshAll(); }} />}
     {editing?.kind === "document" && <EditDocumentDialog document={editing.row} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); if (view) closeView(); void loadSummary(); }} />}
   </>;
 }
@@ -302,13 +302,13 @@ function ScrollFooter({ count, total, loading, more, error, onMore }: {
   );
 }
 
-function RecordActions({ onView, onEdit, children }: {
-  onView: (button: HTMLButtonElement) => void; onEdit: () => void; children?: ReactNode;
+function RecordActions({ onEdit, children }: {
+  onEdit: () => void; children?: ReactNode;
 }) {
   const t = useT();
   return (
-    <div className="flex items-center gap-1.5">
-      <Button type="button" size="sm" variant="secondary" onClick={(event) => onView(event.currentTarget)}><Eye size={14} aria-hidden="true" />{t("View")}</Button>
+    // Clicks here must not also open the row.
+    <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} className="flex items-center gap-1.5">
       <Button type="button" size="sm" variant="secondary" onClick={onEdit}><Pencil size={14} aria-hidden="true" />{t("Edit")}</Button>
       {children}
     </div>
@@ -408,6 +408,8 @@ function EditDocumentDialog({ document, onClose, onSaved }: { document: Document
 
 function ReportIncidentDialog({ incident, onClose, onSaved }: { incident?: Incident; onClose: () => void; onSaved: () => void }) {
   const t = useT();
+  // A new page: start at the top.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, []);
   const [vehicles, setVehicles] = useState<Option[]>([]); const [drivers, setDrivers] = useState<Option[]>([]); const [shipments, setShipments] = useState<Option[]>([]);
   const [form, setForm] = useState(() => {
     const occurred = incident ? new Date(incident.occurred_at) : new Date();
@@ -459,15 +461,19 @@ function ReportIncidentDialog({ incident, onClose, onSaved }: { incident?: Incid
     finally { setSaving(false); }
   }
 
-  return <Dialog.Root open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
-      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
-        <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
-          <div><Dialog.Title className="text-xl font-black tracking-tight">{t(incident ? "Edit problem" : "Report a problem")}</Dialog.Title><Dialog.Description className="mt-1 text-sm text-emerald-100/80">{incident?.incident_number ?? t("Enter an accident, breakdown, challan or goods damage.")}</Dialog.Description></div>
-          <Dialog.Close disabled={saving} aria-label={t("Close")} className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
-        </div>
-        <form onSubmit={submit} className="grid gap-4 p-6 sm:grid-cols-2">
+  // Opens as its own page (like New booking), with a Back button.
+  return <div className="space-y-6">
+    <header className="flex items-center gap-3">
+      <button type="button" onClick={onClose} disabled={saving} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5] disabled:opacity-50">
+        <ArrowLeft size={17} className="rtl:rotate-180" />
+      </button>
+      <div>
+        <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t(incident ? "Edit problem" : "Report a problem")}</h2>
+        <p className="mt-1 text-sm text-[#789088]">{incident?.incident_number ?? t("Enter an accident, breakdown, challan or goods damage.")}</p>
+      </div>
+    </header>
+    <Card className="mx-auto w-full max-w-5xl overflow-hidden border-[#dce8e3]">
+        <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
           <CustomSelect required label={t("Type of problem")} placeholder={t("Select what happened")} value={form.incident_type} onValueChange={(incident_type) => setForm({ ...form, incident_type })} options={labelOptions("incidentType", TYPES).map((o) => ({ ...o, label: t(o.label) }))} />
           <CustomSelect required label={t("How serious")} placeholder={t("Select how serious it is")} value={form.severity} onValueChange={(severity) => setForm({ ...form, severity })} options={labelOptions("severity", SEVERITIES).map((o) => ({ ...o, label: t(o.label) }))} />
           {incident ? (
@@ -482,11 +488,10 @@ function ReportIncidentDialog({ incident, onClose, onSaved }: { incident?: Incid
           <FloatingInput label={t("Location")} placeholder={t("e.g. M-2 Motorway near Kallar Kahar")} containerClassName="sm:col-span-2" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
           <FloatingTextarea required label={t("What happened?")} placeholder={t("e.g. Front tyre burst, truck stopped on shoulder, no injuries")} containerClassName="sm:col-span-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4 sm:col-span-2">
-            <Dialog.Close asChild><Button type="button" variant="secondary" disabled={saving}>{t("Cancel")}</Button></Dialog.Close>
+            <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>{t("Cancel")}</Button>
             <button type="submit" disabled={saving || form.description.trim().length < 5} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t(incident ? "Save changes" : "Report a problem")}</button>
           </div>
         </form>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+    </Card>
+  </div>;
 }

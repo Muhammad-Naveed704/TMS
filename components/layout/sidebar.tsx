@@ -174,8 +174,10 @@ function NavGroup({
                   <span className="flex-1">{t(itemLabel)}</span>
                   {count > 0 && (
                     <span
+                      dir="ltr"
                       className={cn(
-                        "min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold",
+                        // Fixed height + line-height 1 + grid centring keeps the number in the middle (also in Urdu).
+                        "inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 font-[family-name:var(--font-sans)] text-[11px] leading-none font-bold tabular-nums",
                         active
                           ? "bg-orange-50 text-[#db5729]"
                           : "bg-white/[.08] text-emerald-100/60",

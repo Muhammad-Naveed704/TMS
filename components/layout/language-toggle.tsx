@@ -4,7 +4,7 @@ import { Languages } from "lucide-react";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { cn } from "@/lib/utils";
 
-/** English ⇄ اردو switch. The button shows the OTHER language's name, written in that language. */
+/** English ⇄ اردو switch. The button shows the language in use now ("ENG" or "اردو"); clicking switches to the other. */
 export function LanguageToggle({ className }: { className?: string }) {
   const { locale, setLocale, t } = useLanguage();
   const next = locale === "ur" ? "en" : "ur";
@@ -20,13 +20,13 @@ export function LanguageToggle({ className }: { className?: string }) {
       )}
     >
       <Languages size={16} className="shrink-0" />
-      {next === "ur" ? (
-        <span lang="ur" dir="rtl" className="font-[family-name:var(--font-urdu)] text-[13px] leading-6">
+      {locale === "ur" ? (
+        <span lang="ur" dir="rtl" className="font-[family-name:'FP_Urdu',var(--font-urdu)] text-[13px] leading-6">
           اردو
         </span>
       ) : (
-        <span lang="en" dir="ltr" className="font-[family-name:var(--font-sans)]">
-          English
+        <span lang="en" dir="ltr" className="font-[family-name:var(--font-sans)] tracking-wide">
+          ENG
         </span>
       )}
     </button>

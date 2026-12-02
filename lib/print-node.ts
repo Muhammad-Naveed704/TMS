@@ -18,7 +18,7 @@ export function printNode(node: HTMLElement, title: string) {
   doc.open();
   doc.write(`<!doctype html><html ${htmlAttrs}><head><meta charset="utf-8"><title>${title.replace(/</g, "&lt;")}</title><base href="${location.origin}/">${styles}
     <style>@page { size: A4; margin: 10mm; } html, body { background: #fff !important; margin: 0; } .print-sheet { box-shadow: none !important; margin: 0 0 0 0 !important; } .page-break { break-after: page; }
-    .print-sheet .urdu { font-family: var(--font-urdu), var(--font-sans), ui-sans-serif, sans-serif; letter-spacing: 0 !important; text-transform: none !important; }</style>
+    .print-sheet .urdu { font-family: "FP Urdu", var(--font-urdu), var(--font-sans), ui-sans-serif, sans-serif; letter-spacing: 0 !important; text-transform: none !important; }</style>
     </head><body class="${attr(document.body.className)}">${node.innerHTML}</body></html>`);
   doc.close();
   const win = iframe.contentWindow!;

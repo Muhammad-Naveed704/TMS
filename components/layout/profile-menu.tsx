@@ -34,7 +34,7 @@ export function ProfileMenu({ user }: { user: SessionUser }) {
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content align="end" sideOffset={10} className="z-50 w-[290px] overflow-hidden rounded-2xl border border-[#dce8e3] bg-white p-1.5 shadow-2xl outline-none">
+      <DropdownMenu.Content align="end" sideOffset={10} collisionPadding={16} className="z-50 w-[290px] overflow-hidden rounded-2xl border border-[#dce8e3] bg-white p-1.5 shadow-2xl outline-none">
         <div className="flex items-center gap-3 rounded-xl bg-[#f7faf9] p-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#0f5448] text-sm font-black text-white">{initials(user.name)}</span>
           <div className="min-w-0">

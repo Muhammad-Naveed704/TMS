@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
-import { Check, ChevronDown, ChevronRight, Clock3, Layers, MapPin, Package, Pencil, Plus, RefreshCw, Search, Truck, UserRound, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, Layers, MapPin, Package, Pencil, Plus, RefreshCw, Search, Truck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { confirmToast } from "@/lib/confirm-toast";
-import { Badge, Button } from "@/components/ui/primitives";
+import { Badge, Button, Card } from "@/components/ui/primitives";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { cn } from "@/lib/utils";
@@ -73,7 +72,7 @@ export function DispatchBoard() {
   const more = (key: string) => setLimits((old) => ({ ...old, [key]: (old[key] ?? PAGE) + PAGE }));
 
   async function act(target: Load, action: "start" | "complete" | "cancel") {
-    if (action === "cancel" && !(await confirmToast(t("Cancel {load}?", { load: target.load_number }), { description: t("Its shipments will wait for a truck again.") }))) return;
+    if (action === "cancel" && !(await confirmToast(t("Cancel {load}?", { load: target.load_number }), { danger: true, description: t("Its shipments will wait for a truck again.") }))) return;
     if (action === "complete" && !(await confirmToast(t("Complete {load}?", { load: target.load_number }), { description: t("All shipments still on the truck will be marked delivered.") }))) return;
     setBusyId(target.id);
     try {
@@ -92,6 +91,7 @@ export function DispatchBoard() {
   ] as const;
 
   if (!ready) return <PageLoader message={t("Loading trip planning")} />;
+  if (dialog) return <LoadDialog key={dialog.mode === "edit" ? dialog.load.id : `new-${dialog.preselect ?? ""}`} state={dialog} board={board} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(); }} />;
   return <>
     <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
@@ -133,12 +133,12 @@ export function DispatchBoard() {
             </div>
           </article>)}
           {column.key === "planned" && planned.slice(0, shown("planned")).map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
-            <Button size="sm" variant="secondary" onClick={() => setDialog({ mode: "edit", load: row })}><Pencil size={14} />{t("Edit")}</Button>
-            <Button size="sm" variant="ghost" onClick={() => act(row, "cancel")}>{t("Cancel")}</Button>
-            <button disabled={busyId === row.id} onClick={() => act(row, "start")} className="ms-auto inline-flex h-9 items-center gap-1 rounded-xl bg-[#0f5448] px-3 text-xs font-black text-white disabled:opacity-50">{t("Start trip")}<ChevronRight size={14} className="rtl:rotate-180" /></button>
+            <button type="button" onClick={() => setDialog({ mode: "edit", load: row })} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors border border-[#dce8e3] bg-white text-[#45665d] hover:bg-[#f2f7f5]"><Pencil size={13} />{t("Edit")}</button>
+            <button type="button" onClick={() => act(row, "cancel")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors text-[#789088] hover:bg-rose-50 hover:text-rose-600">{t("Cancel")}</button>
+            <button type="button" disabled={busyId === row.id} onClick={() => act(row, "start")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors ms-auto bg-[#0f5448] font-black text-white hover:bg-[#0b4239] disabled:opacity-50">{t("Start trip")}<ChevronRight size={14} className="rtl:rotate-180" /></button>
           </LoadCard>)}
           {column.key === "active" && active.slice(0, shown("active")).map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
-            <button disabled={busyId === row.id} onClick={() => act(row, "complete")} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ef6c3b] px-3 text-xs font-black text-white disabled:opacity-50"><Check size={14} />{t("Complete load")}</button>
+            <button type="button" disabled={busyId === row.id} onClick={() => act(row, "complete")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors ms-auto bg-[#ef6c3b] font-black text-white hover:bg-[#db5729] disabled:opacity-50"><Check size={14} />{t("Complete load")}</button>
           </LoadCard>)}
           {column.key === "done" && done.slice(0, shown("done")).map((row) => <LoadCard key={row.id} load={row} busy={false} compact />)}
           {column.count > shown(column.key) && <button onClick={() => more(column.key)} className="w-full rounded-xl border border-dashed border-[#b8cec7] bg-white/60 py-2.5 text-xs font-bold text-[#0f5448] hover:bg-white">{t("Show {count} more of {total}", { count: Math.min(PAGE, column.count - shown(column.key)), total: column.count - shown(column.key) })}</button>}
@@ -147,7 +147,6 @@ export function DispatchBoard() {
       </section>)}
     </div>
 
-    {dialog && <LoadDialog key={dialog.mode === "edit" ? dialog.load.id : `new-${dialog.preselect ?? ""}`} state={dialog} board={board} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(); }} />}
   </>;
 }
 
@@ -181,7 +180,7 @@ function LoadCard({ load, busy, children, compact = false }: { load: Load; busy:
     </ul>
     <div className="mt-3 flex justify-between text-[11px] text-[#789088]"><span>{t("Charges")} <b className="text-[#153d34]">{money(freight)}</b></span>{Number(load.expense_total) > 0 && <span>{t("Expenses")} <b className="text-[#df5d2d]">{money(load.expense_total)}</b></span>}</div>
     {timeLabel && <p className="mt-1 text-[10px] text-[#8ba099]">{timeLabel}</p>}
-    {children && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#edf2ef] pt-3">{children}</div>}
+    {children && <div className="mt-3 flex items-center gap-1.5 border-t border-[#edf2ef] pt-3">{children}</div>}
   </article>;
 }
 
@@ -201,7 +200,7 @@ function AddToLoadMenu({ shipment, loads, onDone }: { shipment: PendingShipment;
   })} className="ms-auto h-8 max-w-[150px] bg-[#f7faf9] text-[#0f5448]" containerClassName="ms-auto w-auto" />;
 }
 
-/** Mounted fresh (keyed) each time it opens, so initial state comes straight from props. */
+/** Create / edit load page. Mounted fresh (keyed) each time it opens, so initial state comes straight from props. */
 function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create"; preselect?: string } | { mode: "edit"; load: Load }; board: Board; onClose: () => void; onSaved: () => void }) {
   const t = useT();
   const editing = state.mode === "edit" ? state.load : null;
@@ -248,18 +247,19 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
     finally { setSaving(false); }
   }
 
-  return <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
-      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
-        <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
-          <div>
-            <Dialog.Title className="text-xl font-black tracking-tight">{editing ? t("Edit {load}", { load: editing.load_number }) : t("Create load")}</Dialog.Title>
-            <Dialog.Description className="mt-1 text-sm text-emerald-100/80">{t("Pick a truck and driver, then choose the shipments that travel together.")}</Dialog.Description>
-          </div>
-          <Dialog.Close className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
-        </div>
-        <form onSubmit={submit} className="grid gap-4 p-6 sm:grid-cols-2">
+  // Opens as its own page (like New booking / Add vehicle), with a Back button.
+  return <div className="space-y-6">
+    <header className="flex items-center gap-3">
+      <button type="button" onClick={onClose} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]">
+        <ArrowLeft size={17} className="rtl:rotate-180" />
+      </button>
+      <div>
+        <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{editing ? t("Edit {load}", { load: editing.load_number }) : t("Create load")}</h2>
+        <p className="mt-1 text-sm text-[#789088]">{t("Pick a truck and driver, then choose the shipments that travel together.")}</p>
+      </div>
+    </header>
+    <Card className="mx-auto w-full max-w-5xl overflow-hidden border-[#dce8e3]">
+        <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2 sm:p-7">
           <CustomSelect required label={t("Vehicle")} placeholder={t("Select a truck that can carry the weight")} value={vehicleId} onValueChange={setVehicleId} options={vehicles.map((v) => ({ value: v.id, label: `${v.registration_number} · ${v.make} ${v.model} · ${tons(v.capacity_tons)}` }))} />
           <CustomSelect required label={t("Driver")} placeholder={t("Select an available driver")} value={driverId} onValueChange={setDriverId} options={drivers.map((d) => ({ value: d.id, label: `${d.name} · ${d.employee_code}` }))} />
           <FloatingInput type="datetime-local" label={t("Leaving time")} value={departure} onChange={(event) => setDeparture(event.target.value)} />
@@ -271,7 +271,7 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
           <fieldset className="sm:col-span-2">
             <legend className="mb-2 text-sm font-bold text-[#23463e]">{t("Shipments on this load")}</legend>
             {!candidates.length && <p className="rounded-xl border border-dashed border-[#cfdcd7] p-4 text-center text-xs text-[#789088]">{t("No pending shipments. Create a booking on the Shipments page first.")}</p>}
-            <div className="max-h-60 space-y-2 overflow-y-auto pe-1">
+            <div className="max-h-[420px] space-y-2 overflow-y-auto pe-1">
               {candidates.map((s) => <label key={s.id} className={cn("flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition", selected.includes(s.id) ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#dce8e3] hover:bg-[#f7faf9]")}>
                 <input type="checkbox" checked={selected.includes(s.id)} onChange={() => toggle(s.id)} className="size-4 accent-[#0f5448]" />
                 <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#153d34]">{s.shipment_number} · {s.client_name}</span><span className="block truncate text-xs text-[#789088]">{s.origin_city} → {s.destination_city} · {s.cargo_description}</span></span>
@@ -281,11 +281,10 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
           </fieldset>
           <FloatingTextarea label={t("Notes for driver / office")} placeholder={t("e.g. Loading at Gate 3, call client 30 min before arrival")} containerClassName="sm:col-span-2" value={notes} onChange={(event) => setNotes(event.target.value)} />
           <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4 sm:col-span-2">
-            <Dialog.Close asChild><Button type="button" variant="secondary">{t("Cancel")}</Button></Dialog.Close>
+            <Button type="button" variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
             <button disabled={saving || !vehicleId || !driverId || (!editing && !selected.length) || over} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{editing ? t("Save load") : t("Create load")}</button>
           </div>
         </form>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>;
+    </Card>
+  </div>;
 }

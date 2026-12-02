@@ -42,7 +42,7 @@ export const PRINT_LANGS: { key: PrintLang; label: string }[] = [{ key: "en", la
 
 type NodeVars = Record<string, React.ReactNode>;
 /** Nastaleeq for Urdu text on the sheet. Letter-spacing / upper-case would break the joined Urdu letters. */
-const URDU_STYLE: React.CSSProperties = { fontFamily: "var(--font-urdu), var(--font-sans), ui-sans-serif, sans-serif", letterSpacing: 0, textTransform: "none", lineHeight: 1.9, fontSize: "1.08em" };
+const URDU_STYLE: React.CSSProperties = { fontFamily: "'FP Urdu', var(--font-urdu), var(--font-sans), ui-sans-serif, sans-serif", letterSpacing: 0, textTransform: "none", lineHeight: 1.9, fontSize: "1.08em" };
 
 function fillNodes(template: string, vars?: NodeVars): React.ReactNode {
   if (!vars) return template;
@@ -74,7 +74,7 @@ const sheetProps = (lang: PrintLang) => ({ dir: lang === "ur" ? "rtl" : "ltr", l
 export function PrintLangPicker({ value, onChange, title }: { value: PrintLang; onChange: (lang: PrintLang) => void; title?: string }) {
   return <div role="radiogroup" aria-label={title} title={title} className="inline-flex rounded-lg border border-[#dce8e3] bg-white p-0.5">
     {PRINT_LANGS.map((option) => <button key={option.key} type="button" role="radio" aria-checked={value === option.key} onClick={() => onChange(option.key)}
-      lang={option.key === "en" ? "en" : "ur"} style={option.key === "en" ? undefined : { fontFamily: "var(--font-urdu), var(--font-sans), sans-serif" }}
+      lang={option.key === "en" ? "en" : "ur"} style={option.key === "en" ? undefined : { fontFamily: "'FP Urdu', var(--font-urdu), var(--font-sans), sans-serif" }}
       className={`rounded-md px-2.5 py-1 text-xs font-bold ${value === option.key ? "bg-[#0f5448] text-white" : "text-[#45665d] hover:bg-[#f2f7f5]"}`}>{option.label}</button>)}
   </div>;
 }

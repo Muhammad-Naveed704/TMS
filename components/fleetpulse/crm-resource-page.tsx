@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowLeft, Ban, Building2, Check, CircleCheck, Database, Eye, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UserRound, WalletCards, Wrench } from "lucide-react";
+import { ArrowLeft, Ban, Building2, Check, CircleCheck, Database, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UserRound, WalletCards, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { confirmToast } from "@/lib/confirm-toast";
 import { api, crmApi, type CRMResource } from "@/lib/api-client";
@@ -79,7 +79,7 @@ const configs: Record<CRMResource, ResourceConfig> = {
       { key: "outstanding", label: "Opening balance - old unpaid (PKR)", type: "number", example: "e.g. 0" }, { key: "payment_terms_days", label: "Credit days", type: "number", example: "e.g. 30" },
       { key: "active", label: "Status", type: "boolean" },
     ],
-    columns: [{ key: "code", label: "Code" }, { key: "name", label: "Company" }, { key: "contact_name", label: "Contact" }, { key: "phone", label: "Phone" }, { key: "payment_terms_days", label: "Credit days", format: (r, t) => t("{count} days", { count: String(r.payment_terms_days) }) }, { key: "credit_limit", label: "Credit limit", format: (r) => money(r.credit_limit) }, { key: "balance_due", label: "Balance due", format: (r, t) => <span className="font-black text-[#ef6c3b]" title={t("Opening balance + unpaid invoices")}>{money(r.balance_due ?? r.outstanding)}</span> }, { key: "active", label: "Status", format: (r, t) => <Badge tone={r.active === false ? "danger" : "success"}>{r.active === false ? t("Inactive") : t("Active")}</Badge> }],
+    columns: [{ key: "code", label: "Code" }, { key: "name", label: "Company" }, { key: "contact_name", label: "Contact" }, { key: "phone", label: "Phone" }, { key: "payment_terms_days", label: "Credit days", format: (r, t) => t("{count} days", { count: String(r.payment_terms_days) }) }, { key: "credit_limit", label: "Credit limit", format: (r) => money(r.credit_limit) }, { key: "balance_due", label: "Balance due", format: (r, t) => <span title={t("Opening balance + unpaid invoices")}>{money(r.balance_due ?? r.outstanding)}</span> }, { key: "active", label: "Status", format: (r, t) => <Badge tone={r.active === false ? "danger" : "success"}>{r.active === false ? t("Inactive") : t("Active")}</Badge> }],
   },
   drivers: {
     title: "Drivers", description: "Licence, who is free, safety score and driving hours.", singular: "driver", icon: UserRound, search: "Search driver, staff code, phone or licence...",
@@ -141,6 +141,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   const t = useT();
   const config = configs[resource]; const Icon = config.icon;
   const isInvoices = resource === "invoices";
+  const isVehicles = resource === "vehicles";
   const item = t(config.singular);
   const [rows, setRows] = useState<RecordRow[]>([]); const [total, setTotal] = useState(0);
   const [query, setQuery] = useState(initialQuery); const [status, setStatus] = useState(initialStatus);
@@ -252,7 +253,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     finally { setSaving(false); }
   }
   async function remove(row: RecordRow) {
-    if (!(await confirmToast(t("Delete this {item}?", { item }), { description: t("This action cannot be undone."), confirmLabel: t("Yes"), cancelLabel: t("No") }))) return;
+    if (!(await confirmToast(t("Delete this {item}?", { item }), { danger: true, description: t("This action cannot be undone."), confirmLabel: t("Yes"), cancelLabel: t("No") }))) return;
     try { await crmApi.remove(resource, row.id); toast.success(t("{item} deleted", { item })); load(); }
     catch (error) { toast.error(error instanceof Error ? error.message : t("Delete failed")); }
   }
@@ -269,7 +270,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     const question = next === "sent" ? t("Mark invoice {number} as sent?", { number }) : t("Cancel invoice {number}?", { number });
     const description = next === "sent" ? t("Do this after you give or send the invoice to the customer.")
       : t("The invoice stays in the list as Cancelled and its bilties can be billed again. This cannot be undone.");
-    const ok = await confirmToast(question, { description, confirmLabel: next === "void" ? t("Cancel invoice") : t("Yes"), cancelLabel: next === "void" ? t("Keep it") : t("No") });
+    const ok = await confirmToast(question, { danger: next === "void", description, confirmLabel: next === "void" ? t("Cancel invoice") : t("Yes"), cancelLabel: next === "void" ? t("Keep it") : t("No") });
     if (!ok) return;
     try {
       await crmApi.update("invoices", row.id, { status: next });
@@ -285,8 +286,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     const canEdit = !isInvoices || invoiceStatus !== "void";
     // Sent / paid invoices are never deleted: cancel them instead.
     const canDelete = !isInvoices || ["draft", "void"].includes(invoiceStatus);
-    return <div className="flex items-center justify-end gap-1">
-      <button type="button" onClick={() => showView(row)} aria-label={t("View")} title={t("View")} className={actionButton}><Eye size={15} /></button>
+    return <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} className="flex items-center justify-end gap-1">
       {isInvoices && invoiceStatus === "draft" && <button type="button" onClick={() => setInvoiceStatus(row, "sent")} className={textButton} title={t("Mark as sent to customer")}><Send size={13} />{t("Mark sent")}</button>}
       {isInvoices && ["sent", "overdue"].includes(invoiceStatus) && <button type="button" onClick={() => setInvoiceStatus(row, "paid")} className={cn(textButton, "border-emerald-200 text-emerald-700 hover:bg-emerald-50")} title={t("Money received")}><CircleCheck size={13} />{t("Mark paid")}</button>}
       {config.printKind && <button type="button" onClick={() => setPrintId(row.id)} aria-label={t("View / print")} title={t("View / print / save as PDF")} className={actionButton}><Printer size={15} /></button>}
@@ -397,22 +397,24 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
       <button onClick={showCreate} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-lg shadow-orange-950/10 hover:bg-[#db5729]"><Plus size={17} />{t("Add {item}", { item })}</button>
     </div>
     <Card className="overflow-hidden border-[#dce8e3]">
-      <div className="flex flex-col gap-3 border-b border-[#edf2ef] p-4 lg:flex-row">
-        <label className="relative min-w-[220px] flex-1">
-          {loading ? <RefreshCw size={19} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-[#0f5448]" /> : <Search size={19} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" />}
-          <input value={query} onChange={(e) => { setQuery(e.target.value); markFiltersLoading(); }} placeholder={t(config.search)} className="h-12 w-full rounded-xl border border-[#dce8e3] bg-[#f6faf8] ps-11 pe-3 text-base outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white focus:ring-4 focus:ring-emerald-50" />
+      <div className="flex flex-col gap-2 border-b border-[#edf2ef] p-3 sm:gap-3 sm:p-4 lg:flex-row lg:items-center">
+        <label className="relative min-w-0 flex-1">
+          {loading ? <RefreshCw size={17} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-[#0f5448]" /> : <Search size={17} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" />}
+          <input value={query} onChange={(e) => { setQuery(e.target.value); markFiltersLoading(); }} placeholder={t(config.search)} className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-10 pe-3 text-sm outline-none transition placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white focus:ring-4 focus:ring-emerald-50" />
         </label>
-        {config.statusFilter && <CustomSelect variant="compact" aria-label={t("Status filter")} value={status} onValueChange={(v) => { setStatus(v); markFiltersLoading(); }} options={[{ value: "", label: t(config.statusFilter.label) }, ...config.statusFilter.options.map((option) => ({ value: option, label: resource === "clients" ? (option === "active" ? t("Active") : t("Inactive")) : t(codeText(config.statusKind, option)) }))]} containerClassName="w-auto" className="h-9 min-w-[132px] px-2 text-xs capitalize" />}
-        <button type="button" onClick={load} aria-label={t("Refresh")} className="inline-flex h-9 items-center gap-2 self-start rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#54736b] lg:self-center"><RefreshCw size={14} className={loading ? "animate-spin" : ""} />{t("Refresh")}</button>
-        <span className="inline-flex h-9 items-center gap-2 self-start rounded-xl bg-[#eef7f4] px-3 text-xs font-bold text-[#0f5448] lg:self-center"><Database size={14} />{t("{count} entries", { count: total.toLocaleString() })}</span>
+        <div className="flex items-center gap-2 sm:gap-3">
+          {config.statusFilter && <CustomSelect variant="compact" aria-label={t("Status filter")} value={status} onValueChange={(v) => { setStatus(v); markFiltersLoading(); }} options={[{ value: "", label: t(config.statusFilter.label) }, ...config.statusFilter.options.map((option) => ({ value: option, label: resource === "clients" ? (option === "active" ? t("Active") : t("Inactive")) : t(codeText(config.statusKind, option)) }))]} containerClassName="min-w-0 flex-1 lg:w-auto lg:flex-none" className="h-11 w-full text-sm lg:min-w-[170px]" />}
+          <button type="button" onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#dce8e3] text-[#54736b] transition hover:bg-[#f2f7f5]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
+          <span className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-[#eef7f4] px-3 text-sm font-bold text-[#0f5448]"><Database size={15} />{t("{count} entries", { count: total.toLocaleString() })}</span>
+        </div>
       </div>
       <div className="max-h-[65vh] overflow-auto" onScroll={(event) => {
         const element = event.currentTarget;
         if (element.scrollHeight - element.scrollTop - element.clientHeight < 120) void loadMore();
-      }}><table className="w-full min-w-[900px] text-start">
+      }}>{isVehicles ? <VehicleGrid rows={rows} loading={loading} loadingMore={loadingMore} item={item} onOpen={showView} onEdit={showEdit} onDelete={remove} /> : <table className="w-full min-w-[900px] text-start">
         <thead className="sticky top-0 z-10"><tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">{config.columns.map((column) => <th key={column.key} className="bg-[#f7faf9] px-4 py-3.5 text-start first:ps-5">{t(column.label)}</th>)}<th className="bg-[#f7faf9] px-5 py-3.5 text-end">{t("Actions")}</th></tr></thead>
         <tbody className="divide-y divide-[#edf2ef]">
-          {rows.map((row, index) => <motion.tr initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * .02, .2) }} key={row.id} className="hover:bg-[#f8fbfa]">
+          {rows.map((row, index) => <motion.tr initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * .02, .2) }} key={row.id} tabIndex={0} title={t("View details")} onClick={() => showView(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showView(row); } }} className="cursor-pointer outline-none transition-colors hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
             {config.columns.map((column) => <td key={column.key} className="max-w-[240px] truncate px-4 py-4 text-[13px] font-semibold text-[#46675e] first:ps-5">{column.format ? column.format(row, t) : String(row[column.key] ?? "—")}</td>)}
             <td className="px-5 py-4">{rowActions(row)}</td>
           </motion.tr>)}
@@ -421,13 +423,125 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
           {loading && rows.length > 0 && <tr><td colSpan={config.columns.length + 1} className="py-3 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Updating results")}</span></td></tr>}
           {loadingMore && <tr><td colSpan={config.columns.length + 1} className="py-3 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more")}</span></td></tr>}
         </tbody>
-      </table></div>
+      </table>}</div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088]">
         <span>{t("Showing {shown} of {total}", { shown: rows.length.toLocaleString(), total: total.toLocaleString() })}</span>
         {loading || loadingMore ? <span className="inline-flex items-center gap-2 font-semibold"><RefreshCw size={13} className="animate-spin" />{loadingMore ? t("Loading more") : t("Loading")}</span> : rows.length < total ? <span>{t("Scroll to load more")}</span> : <span>{t("All entries loaded")}</span>}
       </div>
     </Card>
   </div>;
+}
+
+/**
+ * Vehicles grid: fixed columns so rows line up, click a row to see the truck, edit / delete icons on the right,
+ * and cards on phones.
+ */
+function VehicleGrid({ rows, loading, loadingMore, item, onOpen, onEdit, onDelete }: {
+  rows: RecordRow[]; loading: boolean; loadingMore: boolean; item: string;
+  onOpen: (row: RecordRow) => void; onEdit: (row: RecordRow) => void; onDelete: (row: RecordRow) => void;
+}) {
+  const t = useT();
+  const today = isoToday();
+  const iconButton = "grid size-9 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white transition";
+  const open = (row: RecordRow) => ({
+    tabIndex: 0,
+    title: t("View details"),
+    onClick: () => onOpen(row),
+    onKeyDown: (event: React.KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(row); } },
+  });
+  const actions = (row: RecordRow) => (
+    <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} className="flex w-max items-center gap-1.5">
+      <button type="button" onClick={() => onEdit(row)} aria-label={t("Edit")} title={t("Edit")} className={cn(iconButton, "text-[#45665d] hover:bg-[#f2f7f5] hover:text-[#0f5448]")}><Pencil size={15} /></button>
+      <button type="button" onClick={() => onDelete(row)} aria-label={t("Delete")} title={t("Delete")} className={cn(iconButton, "text-[#9aa9a5] hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600")}><Trash2 size={15} /></button>
+    </div>
+  );
+  const fuel = (row: RecordRow, bar = "w-full") => {
+    const level = Math.max(0, Math.min(100, Math.round(Number(row.fuel_level ?? 0))));
+    return <div className="flex items-center gap-2">
+      <div className={cn("h-2 min-w-0 overflow-hidden rounded-full bg-[#edf3f1]", bar)}><div className={cn("h-full rounded-full", level < 25 ? "bg-rose-500" : "bg-[#0f5448]")} style={{ width: `${level}%` }} /></div>
+      <span className={cn("w-9 shrink-0 text-end text-xs font-black tabular-nums", level < 25 ? "text-rose-600" : "text-[#54736b]")}>{level}%</span>
+    </div>;
+  };
+  const service = (row: RecordRow) => {
+    const late = Boolean(row.next_service_on) && String(row.next_service_on).slice(0, 10) < today;
+    return <span className={cn("whitespace-nowrap", late && "font-black text-rose-600")} title={late ? t("Service is overdue") : undefined}>{day(row.next_service_on)}</span>;
+  };
+  const capacity = (row: RecordRow) => `${Number(row.capacity_tons ?? 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })} t`;
+  const empty = !loading && rows.length === 0;
+
+  return <>
+    {/* Phones: one card per truck */}
+    <ul className="divide-y divide-[#edf2ef] md:hidden">
+      {rows.map((row) => <li key={row.id} {...open(row)} className="cursor-pointer space-y-3 px-4 py-4 outline-none transition hover:bg-[#f8fbfa] focus-visible:bg-[#f2f7f5]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-black text-[#153d34]">{String(row.registration_number ?? "—")}</p>
+            <p className="mt-0.5 truncate text-xs text-[#89a099]">{[row.make, row.model].filter(Boolean).join(" ")} · {String(row.vehicle_type ?? "")}</p>
+          </div>
+          {statusBadge(row.status, "vehicle", t)}
+        </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-[#54736b]">
+          <span><span className="text-[#89a099]">{t("Capacity")}: </span><strong className="text-[#153d34]">{capacity(row)}</strong></span>
+          <span className="text-end"><span className="text-[#89a099]">{t("Next service")}: </span>{service(row)}</span>
+          <span className="col-span-2 truncate"><span className="text-[#89a099]">{t("Location")}: </span>{String(row.current_location ?? "—")}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">{fuel(row)}</div>
+          {actions(row)}
+        </div>
+      </li>)}
+      {empty && <li className="px-5 py-16 text-center"><Database size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 font-bold text-[#54736b]">{t("Nothing found")}</p><p className="mt-1 text-sm text-[#91a49f]">{t("Add a new {item} or change your search.", { item })}</p></li>}
+      {loading && rows.length === 0 && <li className="py-12 text-center text-sm font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />{t("Loading")}</span></li>}
+      {loadingMore && <li className="py-3 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more")}</span></li>}
+    </ul>
+
+    {/* Tablets and up: fixed column widths so every row lines up */}
+    <table className="hidden w-full min-w-[980px] table-fixed text-start md:table">
+      <colgroup>
+        <col className="w-[15%]" />
+        <col className="w-[16%]" />
+        <col className="w-[9%]" />
+        <col className="w-[14%]" />
+        <col className="w-[18%]" />
+        <col className="w-[12%]" />
+        <col className="w-[130px]" />
+        <col className="w-[120px]" />
+      </colgroup>
+      <thead className="sticky top-0 z-10">
+        <tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">
+          <th className="px-4 py-3.5 text-start align-middle lg:px-5">{t("Vehicle no.")}</th>
+          <th className="px-3 py-3.5 text-start align-middle">{t("Brand / model")}</th>
+          <th className="px-3 py-3.5 text-start align-middle">{t("Capacity")}</th>
+          <th className="px-3 py-3.5 text-start align-middle">{t("Fuel")}</th>
+          <th className="px-3 py-3.5 text-start align-middle">{t("Location")}</th>
+          <th className="px-3 py-3.5 text-start align-middle">{t("Next service")}</th>
+          <th className="px-3 py-3.5 text-start align-middle">{t("Status")}</th>
+          <th className="px-4 py-3.5 text-start align-middle lg:px-5">{t("Actions")}</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-[#edf2ef]">
+        {rows.map((row) => <tr key={row.id} {...open(row)} className="group cursor-pointer outline-none transition hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
+          <td className="px-4 py-3.5 align-middle lg:px-5">
+            <p className="truncate text-sm font-black text-[#153d34] group-hover:text-[#0f5448] group-hover:underline" title={String(row.registration_number ?? "")}>{String(row.registration_number ?? "—")}</p>
+            <p className="mt-1 truncate text-xs text-[#89a099]" title={String(row.vehicle_type ?? "")}>{String(row.vehicle_type ?? "—")}</p>
+          </td>
+          <td className="px-3 py-3.5 align-middle">
+            <p className="truncate text-[13px] font-bold text-[#46675e]">{String(row.make ?? "—")}</p>
+            <p className="mt-1 truncate text-xs text-[#849b94]">{String(row.model ?? "")}</p>
+          </td>
+          <td className="whitespace-nowrap px-3 py-3.5 align-middle text-sm font-black text-[#153d34] tabular-nums">{capacity(row)}</td>
+          <td className="px-3 py-3.5 align-middle">{fuel(row)}</td>
+          <td className="px-3 py-3.5 align-middle"><p className="truncate text-[13px] font-semibold text-[#46675e]" title={String(row.current_location ?? "")}>{String(row.current_location ?? "—")}</p></td>
+          <td className="px-3 py-3.5 align-middle text-[13px] font-semibold text-[#46675e]">{service(row)}</td>
+          <td className="px-3 py-3.5 align-middle">{statusBadge(row.status, "vehicle", t)}</td>
+          <td className="px-4 py-3.5 align-middle lg:px-5">{actions(row)}</td>
+        </tr>)}
+        {loading && rows.length === 0 && <tr><td colSpan={8} className="py-12 text-center text-sm font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />{t("Loading")}</span></td></tr>}
+        {empty && <tr><td colSpan={8} className="px-5 py-16 text-center"><Database size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 font-bold text-[#54736b]">{t("Nothing found")}</p><p className="mt-1 text-sm text-[#91a49f]">{t("Add a new {item} or change your search.", { item })}</p></td></tr>}
+        {loadingMore && <tr><td colSpan={8} className="py-3 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more")}</span></td></tr>}
+      </tbody>
+    </table>
+  </>;
 }
 
 /** Records payment details and optional proof before an invoice can be marked paid. */

@@ -80,11 +80,11 @@ function NotificationBell() {
     <DropdownMenu.Trigger asChild>
       <button aria-label={unread ? t("Notifications ({count} unread)", { count: unread }) : t("Notifications")} className="relative grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50">
         <Bell size={18} />
-        {unread > 0 && <span className="absolute -end-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full border-2 border-white bg-rose-500 px-1 text-[10px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span dir="ltr" className="absolute -end-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-rose-500 px-1 font-[family-name:var(--font-sans)] text-[10px] leading-none font-black text-white tabular-nums">{unread > 9 ? "9+" : unread}</span>}
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content align="end" sideOffset={10} className="z-50 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-2xl outline-none">
+      <DropdownMenu.Content align="end" sideOffset={10} collisionPadding={16} className="z-50 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-2xl outline-none">
         <div className="flex items-center justify-between border-b border-[#edf2ef] px-4 py-3">
           <div><p className="text-sm font-black text-[#153d34]">{t("Notifications")}</p><p className="text-[11px] text-[#789088]">{t(items.length === 1 ? "{count} alert" : "{count} alerts", { count: items.length })} · {t("{count} unread", { count: unread })}</p></div>
           <button disabled={!unread} onClick={(e) => { e.preventDefault(); markAllRead(); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-[#0f5448] hover:bg-[#edf7f4] disabled:opacity-40"><CheckCheck size={14} />{t("Mark all read")}</button>

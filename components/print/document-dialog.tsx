@@ -57,6 +57,16 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
     : showingReceipt ? t("Print or save the payment receipt (A4)") : t("Print or save as PDF (A4)");
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2.5 border-b border-[#dce8e3] bg-white px-4 py-3 sm:px-5">
+      {/* On a full page the Back button sits before the title, like the other pages. */}
+      {presentation === "page" && <button
+        type="button"
+        aria-label={t("Back")}
+        title={t("Back")}
+        onClick={onClose}
+        className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]"
+      >
+        <ArrowLeft size={17} className="rtl:rotate-180" />
+      </button>}
       <div className="min-w-0 flex-1">
         {presentation === "page"
           ? <h2 className="truncate text-sm font-black text-[#153d34]">{heading}</h2>
@@ -106,14 +116,14 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
         >
           <Printer size={14} />{t("Print / Save as PDF")}
         </button>
-        <button
+        {presentation !== "page" && <button
           type="button"
-          aria-label={t(presentation === "page" ? "Back" : "Close")}
+          aria-label={t("Close")}
           onClick={onClose}
           className="grid size-9 place-items-center rounded-xl border border-[#dce8e3] text-[#54736b] hover:bg-[#f2f7f5]"
         >
-          {presentation === "page" ? <ArrowLeft size={16} className="rtl:rotate-180" /> : <X size={16} />}
-        </button>
+          <X size={16} />
+        </button>}
       </div>
     </div>
   );
