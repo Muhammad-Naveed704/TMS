@@ -1,11 +1,11 @@
 import "server-only";
 import { db } from "./db";
 import { HttpError } from "./api";
+import { ipFromHeaders } from "./request-info";
 
 /** Best-effort client IP (Vercel and most proxies set x-forwarded-for). */
 export function clientIp(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip") || "unknown";
+  return ipFromHeaders(request.headers) ?? "unknown";
 }
 
 type Limits = { perKey: number; perIp: number; windowMinutes: number };

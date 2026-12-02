@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { apiError, HttpError, ok } from "@/lib/server/api";
 import { db, transaction } from "@/lib/server/db";
-import { requirePermission } from "@/lib/server/auth";
+import { audit, auditSnapshot, changedFields, requirePermission } from "@/lib/server/auth";
+import { archiveRecord } from "@/lib/server/archive";
 import { assertCapacity, completeLoadIfDone, detachShipments, lockLoad, startLoad } from "@/lib/server/loads";
 import { normalizeCity } from "@/lib/cities";
 
@@ -53,8 +54,10 @@ export async function GET(request: Request, { params }: Context) {
 export async function PATCH(request: Request, { params }: Context) {
   try {
     const { id } = await params;
-    const orgId = (await requirePermission("nav.shipments")).organizationId;
+    const actor = await requirePermission("nav.shipments");
+    const orgId = actor.organizationId;
     const { current_location, ...parsed } = patchSchema.parse(await request.json());
+    const before = (await db().query("SELECT * FROM shipments WHERE id = $1 AND organization_id = $2", [id, orgId])).rows[0];
     // Drop keys that were not sent so they are not overwritten with NULL.
     const data = Object.fromEntries(Object.entries(parsed).filter(([, value]) => value !== undefined)) as Partial<typeof parsed>;
     const record = await transaction(async (client) => {
@@ -123,6 +126,11 @@ export async function PATCH(request: Request, { params }: Context) {
       }
       return result.rows[0];
     });
+    if (record) {
+      const changes = changedFields(before, record);
+      const action = changes.status ? `shipment.${String(changes.status.to)}` : "shipment.updated";
+      if (Object.keys(changes).length) await audit(actor, action, "shipment", id, { shipment_number: record.shipment_number, changes });
+    }
     return record ? ok(record) : Response.json({ error: "Shipment not found" }, { status: 404 });
   } catch (error) { return apiError(error); }
 }
@@ -130,7 +138,14 @@ export async function PATCH(request: Request, { params }: Context) {
 export async function DELETE(request: Request, { params }: Context) {
   try {
     const { id } = await params;
-    const result = await db().query("DELETE FROM shipments WHERE id = $1 AND organization_id = $2 AND status IN ('pending', 'cancelled') RETURNING id", [id, (await requirePermission("nav.shipments")).organizationId]);
-    return result.rowCount ? Response.json({ success: true }) : Response.json({ error: "Only pending or cancelled shipments can be deleted" }, { status: 409 });
+    const actor = await requirePermission("nav.shipments");
+    const archived = await transaction(async (client) => {
+      const found = await client.query("SELECT * FROM shipments WHERE id = $1 AND organization_id = $2 AND status IN ('pending', 'cancelled') FOR UPDATE", [id, actor.organizationId]);
+      if (!found.rowCount) return null;
+      return { row: found.rows[0], archiveId: await archiveRecord(client, "shipment", actor.organizationId, id, actor.id) };
+    });
+    if (!archived) return Response.json({ error: "Only pending or cancelled shipments can be deleted" }, { status: 409 });
+    await audit(actor, "shipment.archived", "shipment", id, { archive_id: archived.archiveId, record: auditSnapshot(archived.row) });
+    return ok({ success: true, archive_id: archived.archiveId });
   } catch (error) { return apiError(error); }
 }

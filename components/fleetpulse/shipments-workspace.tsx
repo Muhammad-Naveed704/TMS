@@ -3,7 +3,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { motion } from "motion/react";
 import { ArrowLeft, Ban, Check, ChevronRight, Pencil, Plus, Printer, MapPin, PackageCheck, RefreshCw, Route, Search, Send, Truck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { label } from "@/lib/labels";
 import { DocumentDialog } from "@/components/print/document-dialog";
 import type { Paged } from "@/components/ui/pagination";
-import { PageLoader } from "@/components/ui/app-loader";
+import { PageSkeleton } from "@/components/ui/app-loader";
 import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
 
@@ -32,17 +31,17 @@ type TripSummary = { id: string; load_number: string; status: string; shipments:
 
 const money = (value: number) => new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 }).format(value);
 const tons = (value: number | string | null | undefined) => `${Number(value ?? 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })} t`;
-// Solid status colours for the dark detail header.
-const statusPill: Record<string, string> = {
-  pending: "bg-amber-400 text-amber-950",
-  assigned: "bg-indigo-500 text-white",
-  in_transit: "bg-sky-400 text-sky-950",
-  delayed: "bg-rose-500 text-white",
-  delivered: "bg-emerald-400 text-emerald-950",
-  cancelled: "bg-slate-300 text-slate-800",
+// Status dot colour on the dark detail header (the pill itself stays quiet).
+const statusDot: Record<string, string> = {
+  pending: "bg-amber-300",
+  assigned: "bg-white/70",
+  in_transit: "bg-sky-300",
+  delayed: "bg-rose-400",
+  delivered: "bg-emerald-300",
+  cancelled: "bg-white/40",
 };
-const heroButton = "inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-black tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40";
-const tone = (status: string) => status === "delivered" ? "success" : status === "delayed" ? "danger" : status === "pending" ? "warning" : "info";
+const heroButton = "inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40";
+const tone = (status: string) => status === "delivered" ? "success" : status === "delayed" ? "danger" : status === "pending" ? "warning" : status === "in_transit" ? "info" : "neutral";
 const PAGE_SIZE = 50;
 const dateTime = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
 /** Put bold values into a translated sentence: "Booking weight {weight} of …" → text with <b> parts. */
@@ -191,16 +190,16 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
     try { await api.patch(`/api/shipments/${shipment.id}`, { status: "cancelled" }); toast.success(t("Booking cancelled"), { description: shipment.shipment_number }); load(); return true; } catch (error) { toast.error(error instanceof Error ? error.message : t("Could not cancel booking")); return false; }
   }
 
-  if (!ready) return <PageLoader message={t("Loading bookings")} />;
+  if (!ready) return <PageSkeleton message={t("Loading bookings")} />;
   const statCards = [
-    { label: "Open orders", value: stats.active, icon: PackageCheck, color: "bg-emerald-50 text-emerald-700" },
-    { label: "On the way", value: stats.transit, icon: Truck, color: "bg-indigo-50 text-indigo-700" },
-    { label: "Waiting for truck", value: stats.pending, icon: UserRound, color: "bg-amber-50 text-amber-700" },
-    { label: "Booked this month", value: money(stats.month_value), icon: Route, color: "bg-orange-50 text-[#df5d2d]" },
+    { label: "Open orders", value: stats.active, icon: PackageCheck },
+    { label: "On the way", value: stats.transit, icon: Truck },
+    { label: "Waiting for truck", value: stats.pending, icon: UserRound },
+    { label: "Booked this month", value: money(stats.month_value), icon: Route },
   ];
 
   const iconButton = "grid size-9 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5] disabled:opacity-60";
-  const primaryButton = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#ef6c3b] px-3 text-xs font-black text-white transition hover:bg-[#db5729] disabled:opacity-50";
+  const primaryButton = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#cfe0da] bg-white px-3 text-xs font-semibold text-[#0f5448] transition hover:border-[#0f5448] hover:bg-[#f2f7f5] disabled:opacity-50";
 
   // Row / card opens the booking details on click or Enter.
   const rowOpen = (shipment: Shipment) => ({
@@ -266,7 +265,7 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
             </button>
           )}
           <div>
-            <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">
+            <h2 className="text-2xl font-bold tracking-[-.025em] text-[#102d27]">
               {editing ? t("Edit booking") : creating ? t("New booking") : viewingId ? t("Shipment details") : t("Bookings")}
             </h2>
             <p className="mt-1 text-sm text-[#789088]">
@@ -284,7 +283,7 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0b4239]"
           >
             <Plus size={17} />
             {t("New booking")}
@@ -327,20 +326,14 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            {statCards.map(({ label: title, value, icon: Icon, color }, index) => (
-              <motion.div
-                key={title}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.06 }}
-                className="flex min-w-0 items-center gap-3 rounded-[20px] border border-[#dce8e3] bg-white p-3 shadow-[0_8px_28px_rgba(17,70,59,.05)] sm:p-4"
-              >
-                <div className={cn("grid size-10 shrink-0 place-items-center rounded-xl", color)}><Icon size={19} /></div>
+            {statCards.map(({ label: title, value, icon: Icon }) => (
+              <div key={title} className="flex min-w-0 items-center gap-3 rounded-[18px] border border-[#dce8e3] bg-white p-3 sm:p-4">
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f2f6f4] text-[#5f7e75]"><Icon size={19} /></div>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-[#789088]">{t(title)}</p>
-                  <p className="mt-0.5 truncate text-lg font-black tracking-tight text-[#153d34] tabular-nums sm:text-2xl">{value}</p>
+                  <p className="truncate text-xs font-medium text-[#789088]">{t(title)}</p>
+                  <p className="mt-0.5 truncate text-lg font-bold tracking-tight text-[#153d34] tabular-nums sm:text-2xl">{value}</p>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
 
@@ -406,15 +399,15 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
                   <li key={shipment.id} {...rowOpen(shipment)} className="cursor-pointer space-y-3 px-4 py-4 outline-none transition hover:bg-[#f8fbfa] focus-visible:bg-[#f2f7f5] active:bg-[#f2f7f5]">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 truncate text-sm font-black text-[#153d34]">{shipment.shipment_number}{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin text-[#0f5448]" />}</p>
+                        <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-[#153d34]">{shipment.shipment_number}{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin text-[#0f5448]" />}</p>
                         <p className="mt-0.5 truncate text-xs text-[#89a099]">{shipment.consignment_number}</p>
                       </div>
                       <Badge tone={tone(shipment.status)}>{t(label("shipment", shipment.status))}</Badge>
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-[#46675e]">{shipment.client_name}</p>
+                      <p className="truncate text-[13px] font-medium text-[#46675e]">{shipment.client_name}</p>
                       <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-[#849b94]">
-                        <MapPin size={13} className="shrink-0 text-[#ef6c3b]" />
+                        <MapPin size={13} className="shrink-0 text-[#9fb2ac]" />
                         <span className="truncate">{shipment.origin_city} → {shipment.destination_city}</span>
                       </p>
                     </div>
@@ -423,13 +416,13 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
                         <Truck size={13} className="shrink-0" />
                         <span className="truncate">{shipment.registration_number ?? t("No truck yet")} · {shipment.driver_name ?? t("No driver")}</span>
                       </span>
-                      <span className="shrink-0 text-sm font-black text-[#153d34] tabular-nums">{money(shipment.freight_amount)}</span>
+                      <span className="shrink-0 text-sm font-semibold text-[#153d34] tabular-nums">{money(shipment.freight_amount)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#edf3f1]">
                         <div className="h-full rounded-full bg-[#0f5448]" style={{ width: `${shipment.progress}%` }} />
                       </div>
-                      <span className="w-9 text-end text-xs font-black text-[#54736b] tabular-nums">{shipment.progress}%</span>
+                      <span className="w-9 text-end text-xs font-medium text-[#6b847c] tabular-nums">{shipment.progress}%</span>
                     </div>
                     {renderActions(shipment, true)}
                   </li>
@@ -450,7 +443,7 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
                   <col className="w-[190px]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10">
-                  <tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">
+                  <tr className="border-b border-[#e6eeeb] bg-[#f9fbfa] text-[11px] font-semibold uppercase tracking-[.06em] text-[#89a099]">
                     <th className="px-4 py-3.5 text-start align-middle lg:px-5">{t("Order & bilty")}</th>
                     <th className="px-3 py-3.5 text-start align-middle">{t("Customer & route")}</th>
                     <th className="px-3 py-3.5 text-start align-middle">{t("Truck & driver")}</th>
@@ -462,33 +455,33 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
                 </thead>
                 <tbody className="divide-y divide-[#edf2ef]">
                   {rows.map((shipment) => (
-                    <tr key={shipment.id} {...rowOpen(shipment)} className="group cursor-pointer outline-none transition hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
+                    <tr key={shipment.id} {...rowOpen(shipment)} className="group cursor-pointer outline-none transition hover:bg-[#f7faf9] focus-visible:bg-[#f2f7f5]">
                       <td className="px-4 py-3.5 align-middle lg:px-5">
-                        <p className="flex items-center gap-1.5 text-sm font-black text-[#153d34] group-hover:text-[#0f5448]" title={shipment.shipment_number}><span className="truncate group-hover:underline">{shipment.shipment_number}</span>{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin" />}</p>
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-[#153d34] group-hover:text-[#0f5448]" title={shipment.shipment_number}><span className="truncate group-hover:underline">{shipment.shipment_number}</span>{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin" />}</p>
                         <p className="mt-1 truncate text-xs text-[#89a099]" title={shipment.consignment_number}>{shipment.consignment_number}</p>
                       </td>
                       <td className="px-3 py-3.5 align-middle">
-                        <p className="truncate text-[13px] font-bold text-[#46675e]" title={shipment.client_name}>{shipment.client_name}</p>
+                        <p className="truncate text-[13px] font-medium text-[#46675e]" title={shipment.client_name}>{shipment.client_name}</p>
                         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-[#849b94]">
-                          <MapPin size={13} className="shrink-0 text-[#ef6c3b]" />
+                          <MapPin size={13} className="shrink-0 text-[#9fb2ac]" />
                           <span className="truncate" title={`${shipment.origin_city} → ${shipment.destination_city}`}>{shipment.origin_city} → {shipment.destination_city}</span>
                         </p>
                       </td>
                       <td className="px-3 py-3.5 align-middle">
-                        <p className="truncate text-[13px] font-bold text-[#46675e]">{shipment.registration_number ?? t("No truck yet")}</p>
+                        <p className="truncate text-[13px] font-medium text-[#46675e]">{shipment.registration_number ?? t("No truck yet")}</p>
                         <p className="mt-1 truncate text-xs text-[#849b94]">
                           {shipment.driver_name ?? t("No driver")}{shipment.load_number ? ` · ${shipment.load_number}` : ""}
                         </p>
                       </td>
                       <td className="px-3 py-3.5 align-middle">
                         <div className="flex items-center gap-2">
-                          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#edf3f1]">
+                          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#edf3f1]">
                             <div className="h-full rounded-full bg-[#0f5448]" style={{ width: `${shipment.progress}%` }} />
                           </div>
-                          <span className="w-9 shrink-0 text-end text-xs font-black text-[#54736b] tabular-nums">{shipment.progress}%</span>
+                          <span className="w-9 shrink-0 text-end text-xs font-medium text-[#6b847c] tabular-nums">{shipment.progress}%</span>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3.5 text-start align-middle text-sm font-black text-[#153d34] tabular-nums">{money(shipment.freight_amount)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-start align-middle text-sm font-semibold text-[#153d34] tabular-nums">{money(shipment.freight_amount)}</td>
                       <td className="px-3 py-3.5 align-middle"><Badge tone={tone(shipment.status)}>{t(label("shipment", shipment.status))}</Badge></td>
                       <td className="px-4 py-3.5 align-middle lg:px-5">{renderActions(shipment)}</td>
                     </tr>
@@ -511,9 +504,9 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
       )}
       </>
       )}
-    <Dialog.Root open={Boolean(assigning)} onOpenChange={(value) => !value && setAssigning(null)}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none"><div className="flex items-center justify-between bg-[#0f5448] px-6 py-5 text-white"><div><Dialog.Title className="text-lg font-black">{t("Assign truck & driver")}</Dialog.Title><Dialog.Description className="mt-1 text-xs text-emerald-100/65">{assigning?.shipment_number} · {assigning?.origin_city} → {assigning?.destination_city}{options ? ` · ${tons(weight)}` : ""}</Dialog.Description></div><Dialog.Close className="grid size-9 place-items-center rounded-xl bg-white/10"><X size={18} /></Dialog.Close></div><form onSubmit={assign} className="space-y-4 p-6">
+    <Dialog.Root open={Boolean(assigning)} onOpenChange={(value) => !value && setAssigning(null)}><Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" /><Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none"><div className="flex items-center justify-between bg-[#0f5448] px-6 py-5 text-white"><div><Dialog.Title className="text-lg font-bold">{t("Assign truck & driver")}</Dialog.Title><Dialog.Description className="mt-1 text-xs text-emerald-100/65">{assigning?.shipment_number} · {assigning?.origin_city} → {assigning?.destination_city}{options ? ` · ${tons(weight)}` : ""}</Dialog.Description></div><Dialog.Close className="grid size-9 place-items-center rounded-xl bg-white/10"><X size={18} /></Dialog.Close></div><form onSubmit={assign} className="space-y-4 p-6">
       {!options ? <p className="flex items-center justify-center gap-2 py-8 text-sm font-semibold text-[#789088]"><RefreshCw size={16} className="animate-spin" />{t("Loading free trucks and drivers…")}</p> : <>
-        <div role="radiogroup" aria-label={t("How to send this booking")} className="grid grid-cols-2 gap-1 rounded-xl bg-[#f1f6f4] p-1">{([["new", "New trip"], ["trip", "Add to a planned trip"]] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)} className={cn("h-10 rounded-lg px-2 text-sm font-black transition", mode === value ? "bg-white text-[#0f5448] shadow-sm" : "text-[#6b847c] hover:text-[#0f5448]")}>{t(text)}</button>)}</div>
+        <div role="radiogroup" aria-label={t("How to send this booking")} className="grid grid-cols-2 gap-1 rounded-xl bg-[#f1f6f4] p-1">{([["new", "New trip"], ["trip", "Add to a planned trip"]] as const).map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => setMode(value)} className={cn("h-10 rounded-lg px-2 text-sm font-semibold transition", mode === value ? "bg-white text-[#0f5448] shadow-sm" : "text-[#6b847c] hover:text-[#0f5448]")}>{t(text)}</button>)}</div>
         {mode === "new" ? <>
           <CustomSelect required label={t("Free truck")} placeholder={options.trucks.length ? t("Select a truck") : t("No free truck right now")} disabled={!options.trucks.length} value={vehicleId} onValueChange={setVehicleId} options={options.trucks.map((truck) => { const small = weight > Number(truck.capacity_tons); return { value: truck.id, label: `${truck.registration_number} · ${tons(truck.capacity_tons)}`, description: small ? t("Too small for {weight}", { weight: tons(weight) }) : `${truck.make} ${truck.model}`.trim(), disabled: small }; })} />
           <CustomSelect required label={t("Free driver")} placeholder={options.drivers.length ? t("Select a driver") : t("No free driver right now")} disabled={!options.drivers.length} value={driverId} onValueChange={setDriverId} options={options.drivers.map((driver) => ({ value: driver.id, label: `${driver.name} · ${driver.employee_code}` }))} />
@@ -525,7 +518,7 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
         </>}
         {assignProblem && <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{assignProblem}</p>}
       </>}
-      <div className="flex justify-end gap-2 pt-3"><Dialog.Close asChild><Button type="button" variant="secondary">{t("Cancel")}</Button></Dialog.Close><button disabled={saving || !canAssign} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{mode === "trip" ? t("Add to trip") : t("Assign")}</button></div></form></Dialog.Content></Dialog.Portal></Dialog.Root>
+      <div className="flex justify-end gap-2 pt-3"><Dialog.Close asChild><Button type="button" variant="secondary">{t("Cancel")}</Button></Dialog.Close><button disabled={saving || !canAssign} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{mode === "trip" ? t("Add to trip") : t("Assign")}</button></div></form></Dialog.Content></Dialog.Portal></Dialog.Root>
     </div>
   );
 }
@@ -587,21 +580,21 @@ export function ShipmentDetailPage({
 
   return (
     <div className="space-y-5">
-      <section className="overflow-hidden rounded-[24px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
-        <div className="bg-gradient-to-r from-[#0f5448] to-[#1d7563] p-6 text-white sm:p-8">
+      <section className="overflow-hidden rounded-[22px] border border-[#dce8e3] bg-white">
+        <div className="bg-[#0f5448] p-6 text-white sm:p-8">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
             <div>
               <div className="flex flex-wrap items-center gap-3">
-                <p className="text-xs font-bold uppercase tracking-[.12em] text-emerald-100/75">{t("Shipment route")}</p>
-                <span className={cn("inline-flex h-7 items-center gap-2 rounded-lg px-3 text-xs font-black uppercase tracking-[.06em] shadow-[0_6px_18px_rgba(0,0,0,.18)] ring-1 ring-inset ring-black/5", statusPill[shipment.status] ?? statusPill.assigned)}>
+                <p className="text-xs font-medium uppercase tracking-[.1em] text-emerald-100/70">{t("Shipment route")}</p>
+                <span className="inline-flex h-7 items-center gap-2 rounded-full bg-white/12 px-3 text-xs font-semibold text-white ring-1 ring-inset ring-white/20">
                   <span className="relative flex size-2">
-                    {["pending", "assigned", "in_transit", "delayed"].includes(shipment.status) && <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60" />}
-                    <span className="relative inline-flex size-2 rounded-full bg-current" />
+                    {["in_transit", "delayed"].includes(shipment.status) && <span className={cn("absolute inline-flex size-full animate-ping rounded-full opacity-60", statusDot[shipment.status])} />}
+                    <span className={cn("relative inline-flex size-2 rounded-full", statusDot[shipment.status] ?? statusDot.assigned)} />
                   </span>
                   {t(label("shipment", shipment.status))}
                 </span>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-2xl font-black tracking-tight sm:text-3xl">
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-2xl font-bold tracking-tight sm:text-3xl">
                 <span>{shipment.origin_city}</span>
                 <ChevronRight size={22} className="rtl:rotate-180" />
                 <span>{shipment.destination_city}</span>
@@ -612,26 +605,26 @@ export function ShipmentDetailPage({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <button type="button" onClick={onPrint} className={cn(heroButton, "border border-white/35 bg-white/10 text-white backdrop-blur hover:border-white/60 hover:bg-white/20")}>
-                <Printer size={17} strokeWidth={2.4} />{t("Print bilty")}
+              <button type="button" onClick={onPrint} className={cn(heroButton, "border border-white/30 text-white hover:bg-white/10")}>
+                <Printer size={16} />{t("Print bilty")}
               </button>
               {onEdit && ["pending", "assigned"].includes(shipment.status) && (
                 <button type="button" onClick={onEdit} className={cn(heroButton, "bg-white text-[#0f5448] hover:bg-emerald-50")}>
-                  <Pencil size={17} strokeWidth={2.4} />{t("Edit booking")}
+                  <Pencil size={16} />{t("Edit booking")}
                 </button>
               )}
               {onCancel && ["pending", "assigned"].includes(shipment.status) && (
-                <button type="button" onClick={onCancel} className={cn(heroButton, "bg-rose-600 text-white hover:bg-rose-700")}>
-                  <Ban size={17} strokeWidth={2.4} />{t("Cancel booking")}
+                <button type="button" onClick={onCancel} className={cn(heroButton, "text-rose-100 hover:bg-rose-600 hover:text-white")}>
+                  <Ban size={16} />{t("Cancel booking")}
                 </button>
               )}
             </div>
           </div>
           <div className="mt-7 max-w-2xl">
-            <div className="mb-2 flex justify-between text-xs font-bold text-emerald-50/80">
+            <div className="mb-2 flex justify-between text-xs font-medium text-emerald-50/80">
               <span>{t("Delivery progress")}</span><span>{shipment.progress}%</span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-white/20">
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/20">
               <div className="h-full rounded-full bg-white transition-all" style={{ width: `${Math.min(100, Math.max(0, shipment.progress))}%` }} />
             </div>
           </div>
@@ -643,8 +636,8 @@ export function ShipmentDetailPage({
             { label: "Freight charges", value: money(shipment.freight_amount) },
           ].map((item) => (
             <div key={item.label} className="bg-white px-6 py-4">
-              <p className="text-[11px] font-bold uppercase tracking-[.08em] text-[#89a099]">{t(item.label)}</p>
-              <p className="mt-1 text-sm font-black text-[#153d34]">{item.value}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[.06em] text-[#89a099]">{t(item.label)}</p>
+              <p className="mt-1 text-sm font-semibold text-[#153d34]">{item.value}</p>
             </div>
           ))}
         </div>
@@ -652,13 +645,13 @@ export function ShipmentDetailPage({
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <section key={card.title} className="rounded-[20px] border border-[#dce8e3] bg-white p-5 shadow-[0_8px_28px_rgba(17,70,59,.04)]">
-            <h3 className="mb-4 text-sm font-black text-[#153d34]">{t(card.title)}</h3>
+          <section key={card.title} className="rounded-[18px] border border-[#dce8e3] bg-white p-5">
+            <h3 className="mb-4 text-sm font-semibold text-[#153d34]">{t(card.title)}</h3>
             <dl className="space-y-3">
               {card.fields.map((field) => (
                 <div key={field.label} className="border-b border-[#f0f4f2] pb-2 last:border-0 last:pb-0">
-                  <dt className="text-[10px] font-bold uppercase tracking-[.08em] text-[#89a099]">{t(field.label)}</dt>
-                  <dd className="mt-1 break-words text-xs font-semibold text-[#45665d]">{field.value || "—"}</dd>
+                  <dt className="text-[10px] font-medium uppercase tracking-[.06em] text-[#89a099]">{t(field.label)}</dt>
+                  <dd className="mt-1 break-words text-[13px] font-medium text-[#36574e]">{field.value || "—"}</dd>
                 </div>
               ))}
             </dl>
@@ -668,13 +661,13 @@ export function ShipmentDetailPage({
 
       {shipment.notes && (
         <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5">
-          <h3 className="text-sm font-black text-[#153d34]">{t("Booking notes")}</h3>
+          <h3 className="text-sm font-semibold text-[#153d34]">{t("Booking notes")}</h3>
           <p className="mt-2 whitespace-pre-wrap text-sm text-[#54736b]">{shipment.notes}</p>
         </section>
       )}
 
-      <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5 shadow-[0_8px_28px_rgba(17,70,59,.04)]">
-        <h3 className="text-sm font-black text-[#153d34]">{t("Shipment activity")}</h3>
+      <section className="rounded-[18px] border border-[#dce8e3] bg-white p-5">
+        <h3 className="text-sm font-semibold text-[#153d34]">{t("Shipment activity")}</h3>
         {shipment.events.length ? (
           <ol className="mt-5 space-y-4">
             {shipment.events.map((event) => (
@@ -682,11 +675,11 @@ export function ShipmentDetailPage({
                 <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-[#0f5448] ring-4 ring-[#e8f5f1]" />
                 <div className="min-w-0 flex-1 border-b border-[#edf2ef] pb-4 last:border-0 last:pb-0">
                   <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-center">
-                    <p className="text-xs font-extrabold text-[#31584f]">{event.title}</p>
+                    <p className="text-xs font-semibold text-[#31584f]">{event.title}</p>
                     <time className="text-[11px] text-[#89a099]">{dateTime(event.occurred_at)}</time>
                   </div>
                   {event.description && <p className="mt-1 text-xs text-[#789088]">{event.description}</p>}
-                  {event.location && <p className="mt-1 text-[11px] font-semibold text-[#ef6c3b]">{event.location}</p>}
+                  {event.location && <p className="mt-1 text-[11px] font-medium text-[#5f7e75]">{event.location}</p>}
                 </div>
               </li>
             ))}

@@ -27,11 +27,12 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   "/expenses": { title: "Fuel & expenses", subtitle: "Fuel, tolls and other costs" },
   "/invoices": { title: "Invoices & payments", subtitle: "Invoices and money to receive" },
   "/analytics": { title: "Reports", subtitle: "Business reports" },
+  "/profit": { title: "Trip profit", subtitle: "Kiraya minus trip expenses, by trip, truck, route or customer." },
   "/compliance": { title: "Safety & documents", subtitle: "Accidents and expiring papers" },
   "/import": { title: "Excel upload", subtitle: "Add many records from Excel" },
   "/settings": { title: "Settings", subtitle: "Company settings and users" },
 };
-const pagePermissions: Record<string, string> = { "/": "nav.control_tower", "/shipments": "nav.shipments", "/tracking": "nav.tracking", "/routes": "nav.routes", "/fleet": "nav.fleet", "/drivers": "nav.drivers", "/clients": "nav.clients", "/maintenance": "nav.maintenance", "/expenses": "nav.expenses", "/invoices": "nav.invoices", "/analytics": "nav.analytics", "/compliance": "nav.compliance", "/import": "data.import" };
+const pagePermissions: Record<string, string> = { "/": "nav.control_tower", "/shipments": "nav.shipments", "/tracking": "nav.tracking", "/routes": "nav.routes", "/fleet": "nav.fleet", "/drivers": "nav.drivers", "/clients": "nav.clients", "/maintenance": "nav.maintenance", "/expenses": "nav.expenses", "/invoices": "nav.invoices", "/analytics": "nav.analytics", "/profit": "nav.profit", "/compliance": "nav.compliance", "/import": "data.import" };
 
 type Hit = { group: string; label: string; sub: string; href: string };
 const SEEN_KEY = "fleetpulse.seenNotifications";
@@ -51,7 +52,7 @@ export function Topbar({ onMenu, user }: { onMenu: () => void; user: SessionUser
 
   return <header className="sticky top-0 z-30 flex min-h-[76px] items-center gap-2 border-b border-[#dce8e3] bg-white/95 px-3 backdrop-blur-xl sm:gap-4 sm:px-6 lg:px-8">
     <button aria-label={t("Open menu")} className="grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden" onClick={onMenu}><Menu size={20} /></button>
-    <div className="min-w-0"><h1 className="truncate text-lg font-extrabold tracking-[-.025em] text-[#102d27] sm:text-xl">{t(current.title)}</h1><p className="hidden text-[12px] text-[#789088] sm:block">{t(current.subtitle)}</p></div>
+    <div className="min-w-0"><h1 className="truncate text-lg font-bold tracking-[-.025em] text-[#102d27] sm:text-xl">{t(current.title)}</h1><p className="hidden text-[12px] text-[#789088] sm:block">{t(current.subtitle)}</p></div>
     <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
       <button type="button" onClick={() => setSearchOpen(true)} aria-haspopup="dialog" className="hidden h-10 w-[150px] min-w-0 items-center gap-2 rounded-xl border border-[#d5e3de] bg-[#f0f6f3] px-3 text-start text-sm font-medium text-[#48685e] transition motion-reduce:transition-none hover:border-[#9ebbb1] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#398574] md:flex xl:w-[230px] 2xl:w-[280px]"><Search size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{t("Search FleetPulse")}</span><span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#d5e3de] bg-white px-1.5 py-0.5 text-[10px] text-[#48685e] xl:flex" dir="ltr"><Command size={10} /> K</span></button>
       <button onClick={() => setSearchOpen(true)} aria-label={t("Search")} className="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 md:hidden"><Search size={18} /></button>
@@ -80,13 +81,13 @@ function NotificationBell() {
     <DropdownMenu.Trigger asChild>
       <button aria-label={unread ? t("Notifications ({count} unread)", { count: unread }) : t("Notifications")} className="relative grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50">
         <Bell size={18} />
-        {unread > 0 && <span dir="ltr" className="absolute -end-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-rose-500 px-1 font-[family-name:var(--font-sans)] text-[10px] leading-none font-black text-white tabular-nums">{unread > 9 ? "9+" : unread}</span>}
+        {unread > 0 && <span dir="ltr" className="absolute -end-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-white bg-rose-500 px-1 font-[family-name:var(--font-sans)] text-[10px] leading-none font-semibold text-white tabular-nums">{unread > 9 ? "9+" : unread}</span>}
       </button>
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content align="end" sideOffset={10} collisionPadding={16} className="z-50 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-2xl outline-none">
         <div className="flex items-center justify-between border-b border-[#edf2ef] px-4 py-3">
-          <div><p className="text-sm font-black text-[#153d34]">{t("Notifications")}</p><p className="text-[11px] text-[#789088]">{t(items.length === 1 ? "{count} alert" : "{count} alerts", { count: items.length })} · {t("{count} unread", { count: unread })}</p></div>
+          <div><p className="text-sm font-semibold text-[#153d34]">{t("Notifications")}</p><p className="text-[11px] text-[#789088]">{t(items.length === 1 ? "{count} alert" : "{count} alerts", { count: items.length })} · {t("{count} unread", { count: unread })}</p></div>
           <button disabled={!unread} onClick={(e) => { e.preventDefault(); markAllRead(); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-[#0f5448] hover:bg-[#edf7f4] disabled:opacity-40"><CheckCheck size={14} />{t("Mark all read")}</button>
         </div>
         <div className="max-h-[420px] overflow-y-auto">
@@ -153,7 +154,7 @@ function SearchDialog({ open, onOpenChange, permissions }: { open: boolean; onOp
           {results.map((hit, index) => {
             const header = hit.group !== lastGroup ? hit.group : null; lastGroup = hit.group;
             return <div key={`${hit.group}-${hit.href}-${hit.label}`}>
-              {header && <p className="px-4 pb-1 pt-3 text-[10px] font-black uppercase tracking-[.12em] text-[#8ba099]">{t(header)}</p>}
+              {header && <p className="px-4 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[.12em] text-[#8ba099]">{t(header)}</p>}
               <button onMouseEnter={() => setActive(index)} onClick={() => go(hit)} className={cn("flex w-full items-center gap-3 px-4 py-2.5 text-start", index === active ? "bg-[#edf7f4]" : "hover:bg-[#f7faf9]")}>
                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-[#153d34]">{hit.label}</span><span className="block truncate text-xs text-[#789088]">{hit.sub}</span></span>
                 {index === active && <CornerDownLeft size={14} className="text-[#0f5448] rtl:-scale-x-100" />}

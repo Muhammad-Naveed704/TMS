@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { label } from "@/lib/labels";
 import { CustomSelect } from "@/components/ui/custom-select";
 import type { MapStop } from "./leaflet-map";
-import { PageLoader } from "@/components/ui/app-loader";
+import { PageSkeleton } from "@/components/ui/app-loader";
 import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
 
@@ -85,11 +85,11 @@ export function TrackingWorkspace() {
     setFitAll((value) => value + 1);
   };
 
-  if (!ready) return <PageLoader message={t("Loading trucks")} />;
+  if (!ready) return <PageSkeleton kind="map" stats={0} message={t("Loading trucks")} />;
   return <div className="flex h-[calc(100dvh-108px)] min-h-[520px] gap-3 sm:h-[calc(100dvh-124px)] lg:h-[calc(100dvh-132px)]">
     <aside aria-label={t("Fleet vehicles")} className="hidden w-[270px] shrink-0 overflow-hidden rounded-2xl border border-[#d4e2dd] bg-white shadow-sm lg:flex lg:flex-col 2xl:w-[300px]">
       <div className="border-b border-[#e2ebe8] bg-[#fbfdfc] p-4">
-        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-extrabold text-[#163d35]"><Truck size={17} />{t("Fleet vehicles")}</h2><span className="rounded-md bg-[#e9f3ef] px-2 py-1 text-xs font-semibold tabular-nums text-[#315b4f]">{filtered.length} / {vehicles.length}</span></div>
+        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold text-[#163d35]"><Truck size={17} />{t("Fleet vehicles")}</h2><span className="rounded-md bg-[#e9f3ef] px-2 py-1 text-xs font-semibold tabular-nums text-[#315b4f]">{filtered.length} / {vehicles.length}</span></div>
         <div className="relative"><Search size={17} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#57776e]" /><input aria-label={t("Find vehicle, driver, city or load...")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Vehicle, driver or load")} className="h-11 w-full rounded-xl border border-[#d4e2dd] bg-white ps-9 pe-8 text-sm text-[#183a31] outline-none transition motion-reduce:transition-none placeholder:text-[#637e75] focus:border-[#368573] focus:ring-3 focus:ring-emerald-100" />{query && <button type="button" aria-label={t("Clear search")} onClick={() => setQuery("")} className="absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-[#57776e] hover:bg-[#e9f3ef]"><X size={14} /></button>}</div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {(["all", "on_route", "available", "maintenance", "offline"] as const).map((item) => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)} className={cn("min-h-8 rounded-lg px-2.5 text-xs font-bold transition motion-reduce:transition-none", status === item ? "bg-[#0f5448] text-white" : "bg-[#edf4f1] text-[#315b4f] hover:bg-[#e0ede9]")}>
@@ -103,7 +103,7 @@ export function TrackingWorkspace() {
           <span className="min-w-0 flex-1">
             <span className="flex items-center justify-between gap-2"><strong className="text-sm text-[#153d34]">{vehicle.registration_number}</strong><Badge tone={statusTone(vehicle.status)}>{t(statusLabel[vehicle.status])}</Badge></span>
             <span className="mt-1 block truncate text-xs text-[#789088]">{vehicle.driver_name ?? t("No driver assigned")} · {vehicle.make} {vehicle.model}</span>
-            <span className="mt-1 flex items-center gap-1 truncate text-xs text-[#54736b]"><MapPin size={12} className="shrink-0 text-[#ef6c3b]" />{vehicle.current_location ?? t("Location not known")}</span>
+            <span className="mt-1 flex items-center gap-1 truncate text-xs text-[#54736b]"><MapPin size={12} className="shrink-0 text-[#9fb2ac]" />{vehicle.current_location ?? t("Location not known")}</span>
             {vehicle.load_status === "in_transit" && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#edf3f1]"><span className="block h-full rounded-full bg-[#0f5448]" style={{ width: `${vehicle.progress}%` }} /></span>}
           </span>
         </button>)}
@@ -155,19 +155,19 @@ function VehicleDetail({ vehicle: selected, now, onClose, desktop }: { vehicle: 
       {onClose && <button type="button" onClick={onClose} aria-label={t(desktop ? "Close vehicle details" : "Minimise details")} className="grid size-8 shrink-0 place-items-center rounded-lg text-[#426259] hover:bg-[#e2efe9]">{desktop ? <X size={17} /> : <ChevronDown size={18} />}</button>}
     </div>
     {selected.load_number ? <div className="border-b border-[#edf2ef] p-4">
-      <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-black text-[#153d34]"><Layers size={14} className="text-[#ef6c3b]" />{selected.load_number}</span><span className="text-end font-bold capitalize text-[#54736b]">{t(label("load", selected.load_status))} · {selected.shipment_count === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: selected.shipment_count })} · {Number(selected.load_weight)} t</span></div>
+      <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-semibold text-[#153d34]"><Layers size={14} className="text-[#9fb2ac]" />{selected.load_number}</span><span className="text-end font-bold capitalize text-[#54736b]">{t(label("load", selected.load_status))} · {selected.shipment_count === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: selected.shipment_count })} · {Number(selected.load_weight)} t</span></div>
       <p className="mt-2 flex items-center gap-1.5 text-sm font-bold text-[#46675e]"><Navigation size={14} />{local ? t("Within {city} (local delivery)", { city: selected.origin_city }) : `${selected.origin_city} → ${selected.destination_city}`}</p>
       <div className="mt-3 flex justify-between text-[11px] font-bold text-[#789088]"><span>{t("Trip progress")}</span><span>{selected.progress}%</span></div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#edf3f1]"><div className="h-full rounded-full bg-[#0f5448]" style={{ width: `${selected.progress}%` }} /></div>
       <p className="mt-2 text-[11px] text-[#8ba099]">{selected.load_status === "planned" ? t("Leaving time {time}", { time: when(selected.planned_departure_at) }) : t("Left {time}", { time: when(selected.departed_at) })}</p>
-      {selected.stops?.length > 0 && <ol className="mt-3 space-y-1.5">{selected.stops.map((s, i) => <li key={s.shipment_number} className="rounded-lg bg-[#f7faf9] px-2.5 py-2 text-[11px]"><p className="font-black text-[#153d34]">{i + 1}. {s.shipment_number} · {s.client_name}</p><p className="mt-0.5 text-[#54736b]"><span className="font-bold text-[#0f5448]">A</span> {s.origin_address ?? s.origin_city} → <span className="font-bold text-[#df5d2d]">B</span> {s.destination_address ?? s.destination_city} <span className="capitalize text-[#8ba099]">· {t(label("shipment", s.status))}</span></p></li>)}</ol>}
+      {selected.stops?.length > 0 && <ol className="mt-3 space-y-1.5">{selected.stops.map((s, i) => <li key={s.shipment_number} className="rounded-lg bg-[#f7faf9] px-2.5 py-2 text-[11px]"><p className="font-semibold text-[#153d34]">{i + 1}. {s.shipment_number} · {s.client_name}</p><p className="mt-0.5 text-[#54736b]"><span className="font-bold text-[#0f5448]">A</span> {s.origin_address ?? s.origin_city} → <span className="font-bold text-[#df5d2d]">B</span> {s.destination_address ?? s.destination_city} <span className="capitalize text-[#8ba099]">· {t(label("shipment", s.status))}</span></p></li>)}</ol>}
     </div> : <p className="border-b border-[#edf2ef] p-4 text-xs font-semibold text-[#789088]">{t("Not on a trip now.")}</p>}
     <div className="grid grid-cols-2 gap-px bg-[#edf2ef]">
       <Info icon={UserRound} label={t("Driver")} value={selected.driver_name ?? "—"} />
       <Info icon={Phone} label={t("Driver phone")} value={selected.driver_phone ?? "—"} />
       <Info icon={MapPin} label={t("Current location")} value={selected.current_location ?? t("Location not known")} />
       <Info icon={Gauge} label={t("Km reading")} value={`${Number(selected.odometer_km).toLocaleString()} km`} />
-      <div className="bg-white p-4"><p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8ba099]"><Fuel size={11} />{t("Fuel level")}</p><p className={cn("mt-1 text-sm font-black", Number(selected.fuel_level) < 25 ? "text-rose-600" : "text-[#0f5448]")}>{Number(selected.fuel_level)}%</p><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", Number(selected.fuel_level) < 25 ? "bg-rose-500" : "bg-[#0f5448]")} style={{ width: `${Number(selected.fuel_level)}%` }} /></div></div>
+      <div className="bg-white p-4"><p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8ba099]"><Fuel size={11} />{t("Fuel level")}</p><p className={cn("mt-1 text-sm font-semibold", Number(selected.fuel_level) < 25 ? "text-rose-600" : "text-[#0f5448]")}>{Number(selected.fuel_level)}%</p><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", Number(selected.fuel_level) < 25 ? "bg-rose-500" : "bg-[#0f5448]")} style={{ width: `${Number(selected.fuel_level)}%` }} /></div></div>
       <Info icon={Wrench} label={t("Next service")} value={selected.next_service_on ? new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(selected.next_service_on)) : t("Not scheduled")} warn={!!selected.next_service_on && new Date(selected.next_service_on).getTime() < now} />
     </div>
   </>;

@@ -132,7 +132,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
               leftIcon && !floated ? "start-10" : "start-3",
               floated
                 ? cn(
-                    "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
+                    "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-semibold tracking-[0.02em]",
                     labelBgClassName,
                     error
                       ? "text-rose-600"
@@ -142,8 +142,8 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
                   )
                 : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
               // CSS peer fallback for uncontrolled inputs
-              "peer-focus:start-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-extrabold peer-focus:text-[#0f5448]",
-              "peer-[:not(:placeholder-shown)]:start-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-extrabold",
+              "peer-focus:start-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-[#0f5448]",
+              "peer-[:not(:placeholder-shown)]:start-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold",
               floated || "peer-focus:bg-white peer-[:not(:placeholder-shown)]:bg-white",
             )}
           >
@@ -273,7 +273,7 @@ export const FloatingTextarea = forwardRef<
             "pointer-events-none absolute start-3 origin-left select-none transition-all duration-200 ease-out rtl:origin-right",
             floated
               ? cn(
-                  "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
+                  "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-semibold tracking-[0.02em]",
                   labelBgClassName,
                   error
                     ? "text-rose-600"
@@ -282,8 +282,8 @@ export const FloatingTextarea = forwardRef<
                       : "text-[#4a6d64]",
                 )
               : "top-3.5 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
-            "peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:bg-white peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-extrabold peer-focus:text-[#0f5448]",
-            "peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-extrabold",
+            "peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:bg-white peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-[#0f5448]",
+            "peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold",
           )}
         >
           {label}

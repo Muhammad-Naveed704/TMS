@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiError, created, HttpError, ok } from "@/lib/server/api";
 import { db, transaction } from "@/lib/server/db";
-import { requirePermission } from "@/lib/server/auth";
+import { audit, auditSnapshot, requirePermission } from "@/lib/server/auth";
 import { readPaging } from "@/lib/server/paging";
 import { normalizeCity } from "@/lib/cities";
 
@@ -79,7 +79,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const orgId = (await requirePermission("nav.shipments")).organizationId;
+    const actor = await requirePermission("nav.shipments");
+    const orgId = actor.organizationId;
     const input = createShipmentSchema.parse(await request.json());
     const suffix = `${Date.now()}`.slice(-8);
     const record = await transaction(async (client) => {
@@ -97,6 +98,7 @@ export async function POST(request: Request) {
       await client.query("INSERT INTO shipment_events (shipment_id, event_type, title, description, location) VALUES ($1, 'created', 'Booking created', 'Shipment entered in FleetPulse', $2)", [result.rows[0].id, input.origin_city]);
       return result.rows[0];
     });
+    await audit(actor, "shipment.created", "shipment", record.id, { record: auditSnapshot(record) });
     return created(record);
   } catch (error) { return apiError(error); }
 }

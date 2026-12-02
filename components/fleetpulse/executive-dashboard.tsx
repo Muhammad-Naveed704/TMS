@@ -38,7 +38,7 @@ import { DateRangePicker, type DateRangePreset } from "@/components/ui/date-rang
 import { CustomSelect } from "@/components/ui/custom-select";
 import { cn } from "@/lib/utils";
 import { label } from "@/lib/labels";
-import { PageLoader } from "@/components/ui/app-loader";
+import { PageSkeleton } from "@/components/ui/app-loader";
 import { BookingDialog } from "./booking-dialog";
 import { DocumentDialog } from "@/components/print/document-dialog";
 import { useT } from "@/components/i18n/language-provider";
@@ -186,9 +186,9 @@ function Metric({
       animate="visible"
       transition={{ delay, duration: 0.42 }}
       className={cn(
-        "group relative overflow-hidden rounded-[22px] border p-5 shadow-[0_10px_35px_rgba(17,70,59,.06)] transition-transform hover:-translate-y-1",
+        "group relative overflow-hidden rounded-[22px] border p-5 transition-transform",
         featured
-          ? "border-[#ef7040] bg-gradient-to-br from-[#ff8151] to-[#e95b28] text-white"
+          ? "border-[#0f5448] bg-[#0f5448] text-white"
           : "border-[#dfe8e4] bg-white text-[#10211d]",
       )}
     >
@@ -204,7 +204,7 @@ function Metric({
         {change ? (
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold",
+              "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold",
               featured
                 ? "bg-white/18 text-white"
                 : positive
@@ -216,7 +216,7 @@ function Metric({
             {change}
           </span>
         ) : tag ? (
-          <span className="inline-flex items-center rounded-full bg-[#f2f7f5] px-2 py-1 text-xs font-extrabold text-[#45665d]">{tag}</span>
+          <span className="inline-flex items-center rounded-full bg-[#f2f7f5] px-2 py-1 text-xs font-semibold text-[#45665d]">{tag}</span>
         ) : null}
       </div>
       <p
@@ -227,7 +227,7 @@ function Metric({
       >
         {label}
       </p>
-      <p className="mt-1 text-[28px] font-black tracking-[-.045em]">{value}</p>
+      <p className="mt-1 text-[28px] font-semibold tracking-[-.045em]">{value}</p>
       <p
         className={cn(
           "mt-2 text-xs",
@@ -259,7 +259,7 @@ function DashboardTooltip({
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-[#dfe8e4] bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
-      <p className="mb-2 font-extrabold text-[#123f36]">{label}</p>
+      <p className="mb-2 font-semibold text-[#123f36]">{label}</p>
       {payload.map((item) => (
         <p
           key={item.name}
@@ -416,7 +416,7 @@ export function ExecutiveDashboard() {
     [chartData, chartMode],
   );
 
-  if (mode === "loading") return <PageLoader message={t("Loading dashboard")} />;
+  if (mode === "loading") return <PageSkeleton kind="dashboard" message={t("Loading dashboard")} />;
   if (createdBiltyId) {
     return <DocumentDialog kind="bilty" id={createdBiltyId} presentation="page" onClose={() => setCreatedBiltyId(null)} />;
   }
@@ -433,7 +433,7 @@ export function ExecutiveDashboard() {
             <ArrowLeft size={17} className="rtl:rotate-180" />
           </button>
           <div>
-            <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t("New booking")}</h2>
+            <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t("New booking")}</h2>
             <p className="mt-1 text-sm text-[#789088]">{t("Fill the 6 boxes marked * and save. The bilty opens for printing.")}</p>
           </div>
         </header>
@@ -571,7 +571,7 @@ export function ExecutiveDashboard() {
             />
           ))}
           {activeFilters > 0 && (
-            <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#df5d2d] hover:bg-orange-50">
+            <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#0f5448] hover:bg-[#f2f7f5]">
               <X size={13} /> {t("Clear {count}", { count: activeFilters })}
             </button>
           )}
@@ -595,7 +595,7 @@ export function ExecutiveDashboard() {
           change={signed(data.change.shipments)}
           note={t("{active} active now · {transit} in transit", { active: data.shipments.active_shipments, transit: data.shipments.in_transit })}
           icon={PackageCheck}
-          accent="bg-cyan-50 text-cyan-600"
+          accent="bg-[#f2f6f4] text-[#5f7e75]"
           delay={0.08}
         />
         <Metric
@@ -605,7 +605,7 @@ export function ExecutiveDashboard() {
           change={signed(data.change.expenses)}
           note={t("Trucks busy {percent}% · {onTrip}/{total} on trip", { percent: data.fleet.utilization, onTrip: data.fleet.on_route, total: data.fleet.total })}
           icon={Route}
-          accent="bg-indigo-50 text-indigo-600"
+          accent="bg-[#f2f6f4] text-[#5f7e75]"
           delay={0.14}
         />
         <Metric
@@ -614,7 +614,7 @@ export function ExecutiveDashboard() {
           change={onTimeKnown && data.previous.on_time_measured > 0 ? t("{value} points", { value: signed(data.change.on_time_rate, "") }) : undefined}
           note={onTimeKnown ? t("{count} shipments need attention", { count: data.shipments.exceptions }) : t("Add expected delivery date on bookings")}
           icon={Clock3}
-          accent="bg-emerald-50 text-emerald-600"
+          accent="bg-[#f2f6f4] text-[#5f7e75]"
           delay={0.2}
         />
         <Metric
@@ -623,7 +623,7 @@ export function ExecutiveDashboard() {
           tag={t("{count} on trip", { count: data.fleet.on_route })}
           note={t("{available} available · {workshop} in workshop", { available: data.fleet.available, workshop: data.fleet.maintenance })}
           icon={Truck}
-          accent="bg-orange-50 text-[#ef6c3b]"
+          accent="bg-[#f2f6f4] text-[#5f7e75]"
           delay={0.26}
         />
         <Metric
@@ -632,7 +632,7 @@ export function ExecutiveDashboard() {
           tag={t("{count} available", { count: data.drivers.available })}
           note={t("Safety average {score} · {count} close to daily driving-hours limit", { score: data.drivers.average_score, count: data.drivers.hours_alerts })}
           icon={UserRound}
-          accent="bg-sky-50 text-sky-600"
+          accent="bg-[#f2f6f4] text-[#5f7e75]"
           delay={0.32}
         />
       </div>
@@ -643,11 +643,11 @@ export function ExecutiveDashboard() {
           initial="hidden"
           animate="visible"
           transition={{ delay: 0.24 }}
-          className="overflow-hidden rounded-[18px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]"
+          className="overflow-hidden rounded-[18px] border border-[#dfe8e4] bg-white"
         >
           <div className="flex flex-col gap-3 border-b border-[#edf2ef] px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h3 className="text-base font-black tracking-tight text-[#153d34]">
+              <h3 className="text-base font-semibold tracking-tight text-[#153d34]">
                 {t("Transport income")}
               </h3>
               <p className="mt-1 text-xs text-[#789088]">
@@ -661,7 +661,7 @@ export function ExecutiveDashboard() {
                     key={item}
                     onClick={() => setChartMode(item)}
                     className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-extrabold capitalize",
+                      "rounded-md px-3 py-1.5 text-xs font-semibold capitalize",
                       chartMode === item
                         ? "bg-[#0f5448] text-white shadow"
                         : "text-[#698078]",
@@ -677,9 +677,9 @@ export function ExecutiveDashboard() {
                     key={item}
                     onClick={() => setChartGranularity(item)}
                     className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-extrabold capitalize",
+                      "rounded-md px-3 py-1.5 text-xs font-semibold capitalize",
                       chartGranularity === item
-                        ? "bg-[#ef6c3b] text-white shadow"
+                        ? "bg-[#0f5448] text-white"
                         : "text-[#698078]",
                     )}
                   >
@@ -746,18 +746,18 @@ export function ExecutiveDashboard() {
           initial="hidden"
           animate="visible"
           transition={{ delay: 0.3 }}
-          className="rounded-[24px] border border-[#dfe8e4] bg-white p-5 shadow-[0_12px_38px_rgba(17,70,59,.06)]"
+          className="rounded-[24px] border border-[#dfe8e4] bg-white p-5"
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-black text-[#153d34]">
+              <h3 className="text-base font-semibold text-[#153d34]">
                 {t("Right now")}
               </h3>
               <p className="mt-1 text-xs text-[#789088]">
                 {t("Live status")}
               </p>
             </div>
-            <span className="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+            <span className="grid size-10 place-items-center rounded-xl bg-[#f2f6f4] text-[#5f7e75]">
               <Fuel size={19} />
             </span>
           </div>
@@ -810,11 +810,11 @@ export function ExecutiveDashboard() {
             ))}
           </div>
           <div className="mt-6 rounded-2xl bg-gradient-to-br from-[#ecf8f4] to-[#f7fbfa] p-4">
-            <p className="text-[11px] font-black uppercase tracking-[.12em] text-[#6b8d83]">
+            <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-[#6b8d83]">
               {t("Driver safety average")}
             </p>
             <div className="mt-2 flex items-end justify-between">
-              <strong className="text-3xl font-black tracking-tight text-[#0f5448]">
+              <strong className="text-3xl font-bold tracking-tight text-[#0f5448]">
                 {data.drivers.average_score}
               </strong>
               <Badge tone="success">{t("Excellent")}</Badge>
@@ -831,12 +831,12 @@ export function ExecutiveDashboard() {
         initial="hidden"
         animate="visible"
         transition={{ delay: 0.34 }}
-        className="overflow-hidden rounded-[24px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]"
+        className="overflow-hidden rounded-[24px] border border-[#dfe8e4] bg-white"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf2ef] px-5 py-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
             <div>
-              <h3 className="text-base font-black text-[#153d34]">
+              <h3 className="text-base font-semibold text-[#153d34]">
                 {t("Orders in this period")}
               </h3>
               <p className="mt-1 text-xs text-[#789088]">
@@ -883,7 +883,7 @@ export function ExecutiveDashboard() {
         >
           <table className="w-full min-w-[980px] text-start">
             <thead className="sticky top-0 z-10">
-              <tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.09em] text-[#86a099]">
+              <tr className="bg-[#f7faf9] text-[11px] font-semibold uppercase tracking-[.09em] text-[#86a099]">
                 <th className="px-5 py-3.5 text-start">{t("Order & bilty")}</th>
                 <th className="px-4 py-3.5 text-start">{t("Customer & route")}</th>
                 <th className="px-4 py-3.5 text-start">{t("Truck & driver")}</th>
@@ -907,12 +907,12 @@ export function ExecutiveDashboard() {
                           event.stopPropagation();
                           openOrder(shipment, event.currentTarget);
                         }}
-                        className="rounded-sm text-start text-sm font-black text-[#0f5448] group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
+                        className="rounded-sm text-start text-sm font-semibold text-[#0f5448] group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
                       >
                         {shipment.shipment_number}
                       </button>
                     ) : (
-                      <p className="text-sm font-black text-[#163e35]">{shipment.shipment_number}</p>
+                      <p className="text-sm font-semibold text-[#163e35]">{shipment.shipment_number}</p>
                     )}
                     <p className="mt-1 text-xs font-medium text-[#8ca19b]">
                       {shipment.consignment_number}
@@ -923,7 +923,7 @@ export function ExecutiveDashboard() {
                       {shipment.client_name}
                     </p>
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-[#849b94]">
-                      <MapPin size={13} className="text-[#ef6c3b]" />
+                      <MapPin size={13} className="text-[#9fb2ac]" />
                       {shipment.origin_city} → {shipment.destination_city}
                     </p>
                   </td>
@@ -943,18 +943,18 @@ export function ExecutiveDashboard() {
                           style={{ width: `${shipment.progress}%` }}
                         />
                       </div>
-                      <span className="text-xs font-black text-[#55756c]">
+                      <span className="text-xs font-semibold text-[#55756c]">
                         {shipment.progress}%
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-sm font-black text-[#153d34]">
+                  <td className="px-4 py-4 text-sm font-semibold text-[#153d34]">
                     {currency(shipment.freight_amount)}
                   </td>
                   <td className="px-5 py-4">
                     <span
                       className={cn(
-                        "inline-flex rounded-full px-2.5 py-1 text-xs font-extrabold capitalize",
+                        "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize",
                         shipment.status === "delivered"
                           ? "bg-emerald-50 text-emerald-700"
                           : shipment.status === "delayed"
@@ -1013,7 +1013,7 @@ function DashboardOrderView({ order, onClose }: { order: LiveShipment; onClose: 
         <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dce8e3] px-3 text-sm font-semibold text-[#31584f] hover:bg-[#f2f7f5]">
           <ArrowLeft size={16} className="rtl:rotate-180" />{t("Back to dashboard")}
         </button>
-        <h2 ref={heading} tabIndex={-1} className="text-lg font-extrabold text-[#153d34]">{order.shipment_number}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-[#153d34]">{order.shipment_number}</h2>
       </header>
       {detail ? (
         <ShipmentDetailPage shipment={detail} onPrint={() => setPrinting(true)} />

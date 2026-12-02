@@ -1,0 +1,43 @@
+# Checks every push and pull request: types, lint, unit tests and a production build.
+# A red cross on the pull request means something is broken — fix it before merging.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit -p .
+
+      - name: Lint
+        run: npm run lint -- --max-warnings=0
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          # The build does not open the database; a placeholder keeps config checks quiet.
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          NEXT_TELEMETRY_DISABLED: "1"

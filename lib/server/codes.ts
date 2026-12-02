@@ -10,6 +10,7 @@ const CODE_TARGETS = {
   "drivers.employee_code": { table: "drivers", column: "employee_code" },
   "invoices.invoice_number": { table: "invoices", column: "invoice_number" },
   "maintenance_work_orders.work_order_number": { table: "maintenance_work_orders", column: "work_order_number" },
+  "invoice_payments.receipt_number": { table: "invoice_payments", column: "receipt_number" },
 } as const;
 export type CodeTarget = keyof typeof CODE_TARGETS;
 

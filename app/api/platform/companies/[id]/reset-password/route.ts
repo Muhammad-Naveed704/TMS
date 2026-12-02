@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: Context) {
     const { user_id } = schema.parse(await request.json());
     const password = temporaryPassword();
     const result = await db().query(
-      "UPDATE users SET password_hash = crypt($1, gen_salt('bf', 12)), force_password_change = true, status = 'active' WHERE id = $2 AND organization_id = $3 RETURNING id, name, email",
+      "UPDATE users SET password_hash = crypt($1, gen_salt('bf', 12)), force_password_change = true, status = 'active' WHERE id = $2 AND organization_id = $3 AND platform_admin_id IS NULL RETURNING id, name, email",
       [password, user_id, id],
     );
     if (!result.rowCount) return Response.json({ error: "User not found in this company" }, { status: 404 });

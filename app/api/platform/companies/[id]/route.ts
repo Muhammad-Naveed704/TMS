@@ -7,15 +7,15 @@ type Context = { params: Promise<{ id: string }> };
 
 const statsSql = `
   SELECT o.id, o.name, o.slug, o.status, o.plan, o.contact_email, o.notes, o.timezone, o.currency, o.created_at,
-    (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id)::int AS users,
-    (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id AND u.status = 'active')::int AS active_users,
+    (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id AND u.platform_admin_id IS NULL)::int AS users,
+    (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id AND u.platform_admin_id IS NULL AND u.status = 'active')::int AS active_users,
     (SELECT COUNT(*) FROM vehicles v WHERE v.organization_id = o.id)::int AS vehicles,
     (SELECT COUNT(*) FROM drivers d WHERE d.organization_id = o.id)::int AS drivers,
     (SELECT COUNT(*) FROM clients c WHERE c.organization_id = o.id)::int AS clients,
     (SELECT COUNT(*) FROM shipments s WHERE s.organization_id = o.id)::int AS shipments,
     (SELECT COUNT(*) FROM shipments s WHERE s.organization_id = o.id AND s.created_at >= now() - interval '30 days')::int AS shipments_30d,
     (SELECT COALESCE(SUM(freight_amount), 0) FROM shipments s WHERE s.organization_id = o.id AND s.status <> 'cancelled' AND s.created_at >= now() - interval '30 days') AS revenue_30d,
-    (SELECT MAX(u.last_login_at) FROM users u WHERE u.organization_id = o.id) AS last_login_at
+    (SELECT MAX(u.last_login_at) FROM users u WHERE u.organization_id = o.id AND u.platform_admin_id IS NULL) AS last_login_at
   FROM organizations o WHERE o.id = $1`;
 
 export async function GET(_request: Request, { params }: Context) {
@@ -27,7 +27,7 @@ export async function GET(_request: Request, { params }: Context) {
       db().query(
         `SELECT u.id, u.name, u.email, u.status, u.last_login_at, u.force_password_change, MIN(r.level)::int AS level
          FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
-         WHERE u.organization_id = $1 GROUP BY u.id HAVING MIN(r.level) <= 1 ORDER BY MIN(r.level), u.name`,
+         WHERE u.organization_id = $1 AND u.platform_admin_id IS NULL GROUP BY u.id HAVING MIN(r.level) <= 1 ORDER BY MIN(r.level), u.name`,
         [id],
       ),
       db().query(

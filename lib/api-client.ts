@@ -52,7 +52,8 @@ export const api = {
   post: <T>(url: string, data: unknown) => request<T>(url, { method: "POST", body: JSON.stringify(data) }),
   postForm: <T>(url: string, data: FormData) => request<T>(url, { method: "POST", body: data }),
   patch: <T>(url: string, data: unknown) => request<T>(url, { method: "PATCH", body: JSON.stringify(data) }),
-  delete: (url: string) => request<{ success: true }>(url, { method: "DELETE" }),
+  put: <T>(url: string, data: unknown) => request<T>(url, { method: "PUT", body: JSON.stringify(data) }),
+  delete: <T = { success: true }>(url: string, data?: unknown) => request<T>(url, { method: "DELETE", ...(data === undefined ? {} : { body: JSON.stringify(data) }) }),
 };
 
 export type CRMResource = "clients" | "drivers" | "vehicles" | "invoices" | "maintenance";
@@ -61,5 +62,12 @@ export const crmApi = {
   list: <T>(resource: CRMResource, query = "") => api.get<T[]>(`/api/crm/${resource}${query ? `?${query}` : ""}`),
   create: <T>(resource: CRMResource, data: unknown) => api.post<T>(`/api/crm/${resource}`, data),
   update: <T>(resource: CRMResource, id: string, data: unknown) => api.patch<T>(`/api/crm/${resource}/${id}`, data),
-  remove: (resource: CRMResource, id: string) => api.delete(`/api/crm/${resource}/${id}`),
+  remove: (resource: CRMResource, id: string) => api.delete<ArchivedResult>(`/api/crm/${resource}/${id}`),
 };
+
+/** Deleted records go to the archive; restoring brings them back with everything deleted along with them. */
+export const archiveApi = {
+  restore: (archiveId: string) => api.post<{ success: true; entity_type: string; entity_id: string; label: string }>(`/api/archive/${encodeURIComponent(archiveId)}/restore`, {}),
+  purge: (archiveId: string) => api.delete(`/api/archive/${encodeURIComponent(archiveId)}`),
+};
+export type ArchivedResult = { success: true; archive_id?: string };

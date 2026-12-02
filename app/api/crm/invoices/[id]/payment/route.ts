@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { apiError, ok, HttpError } from "@/lib/server/api";
-import { requirePermission } from "@/lib/server/auth";
+import { audit, requirePermission } from "@/lib/server/auth";
 import { recordInvoicePayment } from "@/lib/server/invoices";
 
 type Context = { params: Promise<{ id: string }> };
@@ -33,12 +33,20 @@ export async function POST(request: Request, { params }: Context) {
 
     const payment = {
       paid_at: text("paid_at"),
+      amount: text("amount"),
+      method: text("method"),
+      notes: text("notes"),
       payment_bank_name: text("payment_bank_name"),
       payer_account_number: text("payer_account_number"),
       payer_iban: text("payer_iban"),
       payment_reference: text("payment_reference"),
     };
-    return ok(await recordInvoicePayment(actor.organizationId, id, payment, receipt));
+    const result = await recordInvoicePayment(actor.organizationId, id, payment, receipt);
+    await audit(actor, "invoice.payment_received", "invoice", id, {
+      receipt_number: result.payment?.receipt_number, amount: result.payment?.amount, method: result.payment?.method,
+      paid_at: result.payment?.paid_at, invoice_status: result.status, amount_paid: result.amount_paid, with_proof: Boolean(receipt),
+    });
+    return ok(result);
   } catch (error) {
     return apiError(error);
   }

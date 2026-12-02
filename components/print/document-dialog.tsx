@@ -38,7 +38,9 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
   }, [kind, id]);
 
   const number = data ? (kind === "bilty" ? (data as Bilty).consignment_number : (data as Invoice).invoice_number) : "";
-  const showingReceipt = kind === "invoice" && invoiceView === "receipt" && data?.status === "paid";
+  // A receipt exists as soon as any money is received (full or part payment).
+  const hasReceipt = kind === "invoice" && Boolean(data) && Number((data as Invoice).amount_paid ?? ((data as Invoice).status === "paid" ? 1 : 0)) > 0;
+  const showingReceipt = hasReceipt && invoiceView === "receipt";
   const title = kind === "bilty" ? `Bilty ${number}` : showingReceipt ? `Payment receipt RCPT-${number}` : `Invoice ${number}`;
   const shownTitle = t(kind === "bilty" ? "Bilty {number}" : "Invoice {number}", { number });
   function print() {
@@ -69,8 +71,8 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
       </button>}
       <div className="min-w-0 flex-1">
         {presentation === "page"
-          ? <h2 className="truncate text-sm font-black text-[#153d34]">{heading}</h2>
-          : <Dialog.Title className="truncate text-sm font-black text-[#153d34]">{heading}</Dialog.Title>}
+          ? <h2 className="truncate text-sm font-semibold text-[#153d34]">{heading}</h2>
+          : <Dialog.Title className="truncate text-sm font-semibold text-[#153d34]">{heading}</Dialog.Title>}
         {presentation === "page"
           ? <p className="text-[11px] text-[#789088]">{hint}</p>
           : <Dialog.Description className="text-[11px] text-[#789088]">{hint}</Dialog.Description>}
@@ -88,7 +90,7 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
             {t(copy.label)}
           </label>
         ))}
-        {kind === "invoice" && data && (data as Invoice).status === "paid" && <>
+        {hasReceipt && <>
           <div className="inline-flex rounded-lg border border-[#dce8e3] bg-white p-0.5">
             {(["invoice", "receipt"] as const).map((view) => (
               <button
@@ -112,7 +114,7 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
         <button
           disabled={!data}
           onClick={print}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0f5448] px-3 text-xs font-black text-white transition hover:bg-[#0b4239] disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0f5448] px-3 text-xs font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50"
         >
           <Printer size={14} />{t("Print / Save as PDF")}
         </button>
@@ -137,7 +139,7 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
 
   if (presentation === "page") {
     return (
-      <section className="overflow-hidden rounded-[22px] border border-[#dce8e3] bg-[#e9efec] shadow-[0_12px_38px_rgba(17,70,59,.06)]">
+      <section className="overflow-hidden rounded-[22px] border border-[#dce8e3] bg-[#e9efec]">
         {toolbar}
         <div className="p-3 sm:p-5">{preview}</div>
       </section>

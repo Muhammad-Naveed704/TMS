@@ -7,7 +7,7 @@ export const LABELS = {
   load: { planned: "Planned", in_transit: "On trip", completed: "Completed", cancelled: "Cancelled" },
   vehicle: { available: "Available", on_route: "On trip", maintenance: "In workshop", offline: "Out of service" },
   driver: { available: "Available", driving: "Driving", off_duty: "Off duty", suspended: "Blocked" },
-  invoice: { draft: "Draft (not sent)", sent: "Sent", paid: "Paid", overdue: "Overdue", void: "Cancelled" },
+  invoice: { draft: "Draft (not sent)", sent: "Sent", partial: "Part paid", paid: "Paid", overdue: "Overdue", void: "Cancelled" },
   expense: { paid: "Paid", pending: "Waiting for approval", rejected: "Rejected" },
   maintenance: { scheduled: "Scheduled", in_progress: "In progress", completed: "Completed", cancelled: "Cancelled" },
   priority: { normal: "Normal", high: "High", critical: "Urgent" },
@@ -16,6 +16,7 @@ export const LABELS = {
   incidentType: { accident: "Accident", breakdown: "Breakdown", traffic_violation: "Challan (traffic fine)", cargo_damage: "Goods damaged", theft: "Theft", other: "Other" },
   user: { active: "Active", invited: "Not joined yet", suspended: "Blocked" },
   payment: { to_pay: "Receiver pays", paid: "Paid at booking", on_account: "Credit (bill later)" },
+  payMethod: { cash: "Cash", bank: "Bank transfer", cheque: "Cheque", online: "Online (Easypaisa / JazzCash)" },
 } as const;
 
 export type LabelKind = keyof typeof LABELS;

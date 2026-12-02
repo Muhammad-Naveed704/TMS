@@ -1,9 +1,10 @@
+import { archiveOne, type ArchiveEntity } from "./archive";
 import "server-only";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { db, transaction } from "./db";
 import { isUniqueViolation, nextCode, type CodeTarget } from "./codes";
-import { clientBalanceSql, createInvoice, deleteInvoice, invoiceDisplayStatusSql, invoiceStatusCondition, updateInvoice } from "./invoices";
+import { clientBalanceSql, createInvoice, deleteInvoice, invoiceBalanceSql, invoiceDisplayStatusSql, invoiceStatusCondition, updateInvoice } from "./invoices";
 
 const optionalText = z.string().trim().max(500).optional().nullable();
 /** Code made by the server when left empty (see autoCodes). */
@@ -79,6 +80,15 @@ const autoCodes: Partial<Record<CRMResource, { column: string; target: CodeTarge
   maintenance: { column: "work_order_number", target: "maintenance_work_orders.work_order_number", prefix: "WO" },
 };
 
+/** One saved record as it is now (used to keep old values in the audit trail). */
+export async function getResourceRow(resource: CRMResource, organizationId: string, id: string) {
+  const result = await db().query(`SELECT * FROM ${resourceDefinitions[resource].table} WHERE id = $1 AND organization_id = $2`, [id, organizationId]);
+  return (result.rows[0] ?? null) as Record<string, unknown> | null;
+}
+
+/** Singular name used in the audit trail and the archive ("client", "vehicle", …). */
+export const auditEntity: Record<CRMResource, ArchiveEntity> = { clients: "client", drivers: "driver", vehicles: "vehicle", invoices: "invoice", maintenance: "maintenance" };
+
 export function isCRMResource(value: string): value is CRMResource {
   return value in resourceDefinitions;
 }
@@ -100,9 +110,9 @@ const listColumns: Record<CRMResource, string> = {
   clients: `t.*, ${clientBalanceSql("t")} AS balance_due`,
   drivers: "t.*", vehicles: "t.*",
   // status = shown status (a sent invoice past its due date is "overdue").
-  invoices: `t.id, t.organization_id, t.invoice_number, t.shipment_id, t.client_id, t.subtotal, t.tax_amount, t.total_amount,
+  invoices: `t.id, t.organization_id, t.invoice_number, t.shipment_id, t.client_id, t.subtotal, t.tax_amount, t.total_amount, t.amount_paid, ${invoiceBalanceSql("t")} AS balance,
     ${invoiceDisplayStatusSql("t")} AS status, t.issued_on, t.due_on, t.paid_at, t.payment_bank_name, t.payer_account_number, t.payer_iban, t.payment_reference,
-    EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = t.id AND pr.organization_id = t.organization_id) AS has_payment_receipt,
+    (EXISTS (SELECT 1 FROM invoice_payments pp WHERE pp.invoice_id = t.id AND pp.proof_data IS NOT NULL) OR EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = t.id AND pr.organization_id = t.organization_id)) AS has_payment_receipt,
     t.created_at, t.updated_at,
     s.shipment_number, c.name AS client_name, c.payment_terms_days,
     COALESCE(${invoiceBilties}, s.consignment_number) AS bilty_numbers,
@@ -120,7 +130,7 @@ export async function listResource(resource: CRMResource, organizationId: string
     conditions.push(`(${columns.map((column) => `${column} ILIKE $${params.length}`).join(" OR ")})`);
   }
   if (status && resource === "invoices") {
-    if (!["overdue", "sent"].includes(status)) params.push(status);
+    if (!["overdue", "sent", "partial"].includes(status)) params.push(status);
     conditions.push(invoiceStatusCondition("t", status, `$${params.length}`));
   } else if (status && ["drivers", "vehicles", "maintenance"].includes(resource)) {
     params.push(status);
@@ -207,11 +217,10 @@ export async function updateResource(resource: CRMResource, organizationId: stri
   });
 }
 
-export async function deleteResource(resource: CRMResource, organizationId: string, id: string) {
-  if (resource === "invoices") return deleteInvoice(organizationId, id);
-  const definition = resourceDefinitions[resource];
-  const result = await db().query(`DELETE FROM ${definition.table} WHERE id = $1 AND organization_id = $2 RETURNING id`, [id, organizationId]);
-  return result.rowCount === 1;
+/** "Delete" moves the record to the archive (restorable for 30 days). Returns the archive id, or null when not found. */
+export async function deleteResource(resource: CRMResource, organizationId: string, id: string, actorId: string | null) {
+  if (resource === "invoices") return deleteInvoice(organizationId, id, actorId);
+  return archiveOne(auditEntity[resource], organizationId, id, actorId);
 }
 
 /** The create-validation schema for a resource (used by bulk import). */

@@ -143,7 +143,10 @@ section[aria-labelledby="recent-expenses-title"] > div {
 .fp-loader-ring { background: conic-gradient(from 0deg, transparent 0 55%, #ef6c3b 75%, #0f5448 100%); animation: fp-spin 1.1s linear infinite; }
 .fp-loader-bar { animation: fp-progress 1.4s cubic-bezier(.4,0,.2,1) infinite; }
 .fp-loader-float { animation: fp-float 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .fp-loader-ring, .fp-loader-bar, .fp-loader-float { animation-duration: 0s; animation-iteration-count: 1; } }
+/* Skeleton blocks: grey shapes of the page with a soft moving shine. */
+@keyframes fp-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.fp-skeleton { background: linear-gradient(90deg, #edf3f1 0%, #f7faf9 45%, #edf3f1 90%); background-size: 200% 100%; animation: fp-shimmer 1.3s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .fp-loader-ring, .fp-loader-bar, .fp-loader-float, .fp-skeleton { animation-duration: 0s; animation-iteration-count: 1; } }
 
 /* ---------- Urdu (اردو) ---------- */
 /*

@@ -154,7 +154,7 @@ export function DateRangePicker({
         >
           <div className="flex items-start justify-between border-b border-[#edf2ef] px-5 py-4">
             <div>
-              <h3 className="text-sm font-black text-[#153d34]">{t(title ?? "Date range")}</h3>
+              <h3 className="text-sm font-semibold text-[#153d34]">{t(title ?? "Date range")}</h3>
               <p className="mt-1 text-[11px] text-[#789088]">
                 {t(description ?? "Choose dates to include in this period.")}
               </p>
@@ -183,7 +183,7 @@ export function DateRangePicker({
                       : "text-[#45665d] hover:bg-white",
                   )}
                 >
-                  <span className="block text-xs font-extrabold">{t(preset.label)}</span>
+                  <span className="block text-xs font-semibold">{t(preset.label)}</span>
                   {preset.description && (
                     <span className="mt-0.5 block text-[10px] text-[#789088]">
                       {t(preset.description)}
@@ -195,7 +195,7 @@ export function DateRangePicker({
 
             <div className="min-w-0 flex-1 p-4 sm:p-5">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-black text-[#153d34]">
+                <h4 className="text-sm font-semibold text-[#153d34]">
                   {format(displayMonth, "MMMM yyyy")}
                 </h4>
                 <div className="flex gap-1">
@@ -245,7 +245,7 @@ export function DateRangePicker({
                         !isSameMonth(day, monthStart) && "text-[#b5c3be]",
                         isSameMonth(day, monthStart) && "text-[#45665d]",
                         inRange && "bg-[#e6f3ef]",
-                        (isStart || isEnd) && "bg-[#0f5448] font-black text-white hover:bg-[#0f5448]",
+                        (isStart || isEnd) && "bg-[#0f5448] font-semibold text-white hover:bg-[#0f5448]",
                         isDisabled && "cursor-not-allowed opacity-35",
                         !isDisabled && !isStart && !isEnd && "hover:bg-[#f2f7f5]",
                       )}
@@ -284,7 +284,7 @@ export function DateRangePicker({
                   onApply(draft, draftPreset);
                   setOpen(false);
                 }}
-                className="h-9 rounded-xl bg-[#0f5448] px-4 text-xs font-extrabold text-white hover:bg-[#0b463c] disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded-xl bg-[#0f5448] px-4 text-xs font-semibold text-white hover:bg-[#0b463c] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {t("Apply range")}
               </button>
