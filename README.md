@@ -52,6 +52,19 @@ npm run dev
 ```
 Open `http://localhost:3000` (or the port printed in terminal, e.g. `3002`).
 
+### Tracking map and road routing
+
+The tracking map displays the coordinates stored for each vehicle. Its refresh interval is a database sync and does not provide a GPS feed by itself.
+
+For planned road lines and estimated travel distance and duration, point the app at an OSRM instance with Pakistan road data. Add these server-only variables to `.env.local` and restart the dev server:
+
+```env
+OSRM_BASE_URL=http://localhost:5000
+OSRM_PROFILE=driving
+```
+
+Use an OSRM profile built for your fleet's vehicle restrictions when needed. The routing request contains only approximate pickup/drop coordinates and uses the stop order shown by the workspace's route logic (pickups, then drops). Without an available router, the map still shows vehicles and stop pins.
+
 ---
 
 ## Sharing Your Exact Live Docker Database Data (Optional)

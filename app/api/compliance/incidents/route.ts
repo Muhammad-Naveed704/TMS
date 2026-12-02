@@ -55,7 +55,7 @@ export async function GET(request: Request) {
       return ok(result.rows);
     }
     const [rows, total] = await Promise.all([
-      db().query(`${listSelect} ${filter} ORDER BY i.occurred_at DESC LIMIT ${paging.limit} OFFSET ${paging.offset}`, values),
+      db().query(`${listSelect} ${filter} ORDER BY i.occurred_at DESC, i.id DESC LIMIT ${paging.limit} OFFSET ${paging.offset}`, values),
       db().query(`SELECT COUNT(*)::int AS total FROM compliance_incidents i LEFT JOIN vehicles v ON v.id = i.vehicle_id LEFT JOIN drivers d ON d.id = i.driver_id LEFT JOIN shipments s ON s.id = i.shipment_id ${filter}`, values),
     ]);
     return ok({ rows: rows.rows, total: total.rows[0].total, page: paging.page, pageSize: paging.pageSize });

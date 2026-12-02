@@ -23,7 +23,7 @@ type Stats = { active: number; transit: number; pending: number; month_value: nu
 
 type Shipment = { id: string; shipment_number: string; consignment_number: string; client_name: string; origin_city: string; destination_city: string; status: string; progress: number; freight_amount: number; driver_name: string | null; registration_number: string | null; eta: string | null; load_number?: string | null; load_id?: string | null; cargo_weight_tons?: number | string | null };
 type ShipmentEvent = { id: string; event_type: string; title: string; description: string | null; location: string | null; occurred_at: string };
-type ShipmentDetail = Shipment & { cargo_description: string | null; origin_address: string | null; destination_address: string | null; current_location: string | null; pickup_at: string | null; created_at: string; delivered_at: string | null; packages: number | null; payment_mode: string; consignee_name: string | null; consignee_phone: string | null; notes: string | null; events: ShipmentEvent[] };
+export type ShipmentDetail = Shipment & { cargo_description: string | null; origin_address: string | null; destination_address: string | null; current_location: string | null; pickup_at: string | null; created_at: string; delivered_at: string | null; packages: number | null; payment_mode: string; consignee_name: string | null; consignee_phone: string | null; notes: string | null; events: ShipmentEvent[] };
 type FreeTruck = { id: string; registration_number: string; make: string; model: string; capacity_tons: number | string };
 type FreeDriver = { id: string; name: string; employee_code: string };
 type PlannedTrip = { id: string; load_number: string; origin_city: string; destination_city: string; registration_number: string; driver_name: string; capacity_tons: number | string; used_tons: number | string; shipment_count: number };
@@ -463,14 +463,14 @@ function ShipmentsView({ initialQuery, initialStatus }: { initialQuery: string; 
   );
 }
 
-function ShipmentDetailPage({
+export function ShipmentDetailPage({
   shipment,
   onPrint,
   onEdit,
 }: {
   shipment: ShipmentDetail;
   onPrint: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
 }) {
   const t = useT();
   const cards = [
@@ -538,7 +538,7 @@ function ShipmentDetailPage({
               <button type="button" onClick={onPrint} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-extrabold text-white transition hover:bg-white/20">
                 <Printer size={15} />{t("Print bilty")}
               </button>
-              {["pending", "assigned"].includes(shipment.status) && (
+              {onEdit && ["pending", "assigned"].includes(shipment.status) && (
                 <button type="button" onClick={onEdit} className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-xs font-extrabold text-[#0f5448] transition hover:bg-emerald-50">
                   <Pencil size={15} />{t("Edit booking")}
                 </button>

@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ChevronDown, ChevronUp, Fuel, Gauge, Layers, MapPin, Maximize2, Navigation, Phone, Radio, RefreshCw, Search, Truck, UserRound, Wrench } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronDown, ChevronUp, Fuel, Gauge, Layers, MapPin, Maximize2, Navigation, Phone, Radio, RefreshCw, Search, Truck, UserRound, Wrench, X } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -39,15 +38,26 @@ export function TrackingWorkspace() {
   const [status, setStatus] = useState<"all" | TrackedVehicle["status"]>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const inFlight = useRef(false);
   const [now, setNow] = useState(() => Date.now());
   const [detailOpen, setDetailOpen] = useState(true);
   const [fitAll, setFitAll] = useState(0);
 
   const load = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
-    try { setData(await api.get<TrackingData>("/api/tracking")); }
-    catch (error) { toast.error(error instanceof Error ? error.message : tr("Could not load truck locations")); }
-    finally { setLoading(false); setReady(true); }
+    try {
+      setData(await api.get<TrackingData>("/api/tracking"));
+      setRefreshFailed(false);
+    } catch {
+      setRefreshFailed(true);
+    } finally {
+      inFlight.current = false;
+      setLoading(false);
+      setReady(true);
+    }
   }, []);
 
   useEffect(() => { const timer = setTimeout(load, 0); return () => clearTimeout(timer); }, [load]);
@@ -65,22 +75,30 @@ export function TrackingWorkspace() {
     return vehicles.filter((v) => (status === "all" || v.status === status) && (!q || [v.registration_number, v.make, v.model, v.current_location, v.driver_name, v.origin_city, v.destination_city, v.load_number].some((field) => field?.toLowerCase().includes(q))));
   }, [vehicles, query, status]);
   const selected = vehicles.find((v) => v.id === selectedId) ?? null;
+  const mapVehicles = selected && !filtered.some((v) => v.id === selected.id) ? [...filtered, selected] : filtered;
   const secondsAgo = data ? Math.max(0, Math.round((now - new Date(data.fetched_at).getTime()) / 1000)) : null;
   const choose = (id: string) => { setSelectedId(id); setDetailOpen(true); };
+  const fitFleet = () => {
+    setSelectedId(null);
+    setStatus("all");
+    setQuery("");
+    setFitAll((value) => value + 1);
+  };
 
   if (!ready) return <PageLoader message={t("Loading trucks")} />;
-  return <div className="-m-4 flex h-[calc(100vh-76px)] min-h-[680px] overflow-hidden sm:-m-6 lg:-m-7">
-    <aside className="hidden w-[330px] shrink-0 border-e border-[#dce8e3] bg-white lg:flex lg:flex-col">
-      <div className="border-b border-[#edf2ef] p-4">
-        <div className="relative"><Search size={17} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Find vehicle, driver, city or load...")} className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-10 pe-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:ring-4 focus:ring-emerald-50" /></div>
+  return <div className="flex h-[calc(100dvh-108px)] min-h-[520px] gap-3 sm:h-[calc(100dvh-124px)] lg:h-[calc(100dvh-132px)]">
+    <aside aria-label={t("Fleet vehicles")} className="hidden w-[270px] shrink-0 overflow-hidden rounded-2xl border border-[#d4e2dd] bg-white shadow-sm lg:flex lg:flex-col 2xl:w-[300px]">
+      <div className="border-b border-[#e2ebe8] bg-[#fbfdfc] p-4">
+        <div className="mb-3 flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-extrabold text-[#163d35]"><Truck size={17} />{t("Fleet vehicles")}</h2><span className="rounded-md bg-[#e9f3ef] px-2 py-1 text-xs font-semibold tabular-nums text-[#315b4f]">{filtered.length} / {vehicles.length}</span></div>
+        <div className="relative"><Search size={17} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#57776e]" /><input aria-label={t("Find vehicle, driver, city or load...")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Vehicle, driver or load")} className="h-11 w-full rounded-xl border border-[#d4e2dd] bg-white ps-9 pe-8 text-sm text-[#183a31] outline-none transition motion-reduce:transition-none placeholder:text-[#637e75] focus:border-[#368573] focus:ring-3 focus:ring-emerald-100" />{query && <button type="button" aria-label={t("Clear search")} onClick={() => setQuery("")} className="absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-[#57776e] hover:bg-[#e9f3ef]"><X size={14} /></button>}</div>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {(["all", "on_route", "available", "maintenance", "offline"] as const).map((item) => <button key={item} onClick={() => setStatus(item)} className={cn("h-8 rounded-lg px-2.5 text-[11px] font-bold transition", status === item ? "bg-[#0f5448] text-white" : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]")}>
+          {(["all", "on_route", "available", "maintenance", "offline"] as const).map((item) => <button key={item} type="button" aria-pressed={status === item} onClick={() => setStatus(item)} className={cn("min-h-8 rounded-lg px-2.5 text-xs font-bold transition motion-reduce:transition-none", status === item ? "bg-[#0f5448] text-white" : "bg-[#edf4f1] text-[#315b4f] hover:bg-[#e0ede9]")}>
             {item === "all" ? t("All ({count})", { count: vehicles.length }) : `${t(statusLabel[item])} (${data?.counts[item] ?? 0})`}
           </button>)}
         </div>
       </div>
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        {filtered.map((vehicle) => <button key={vehicle.id} onClick={() => choose(vehicle.id)} className={cn("flex w-full gap-3 border-b border-[#edf2ef] p-4 text-start transition", selected?.id === vehicle.id ? "bg-emerald-50/80" : "hover:bg-[#f8fbfa]")}>
+        {filtered.map((vehicle) => <button key={vehicle.id} type="button" aria-pressed={selected?.id === vehicle.id} onClick={() => choose(vehicle.id)} className={cn("flex w-full gap-2.5 border-b border-[#e9efec] border-s-3 p-3 text-start transition motion-reduce:transition-none", selected?.id === vehicle.id ? "border-s-[#0f5448] bg-[#eaf6f2]" : "border-s-transparent hover:bg-[#f3f8f6]")}>
           <span className="grid size-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: statusColor[vehicle.status] }}><Truck size={18} /></span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center justify-between gap-2"><strong className="text-sm text-[#153d34]">{vehicle.registration_number}</strong><Badge tone={statusTone(vehicle.status)}>{t(statusLabel[vehicle.status])}</Badge></span>
@@ -89,23 +107,23 @@ export function TrackingWorkspace() {
             {vehicle.load_status === "in_transit" && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#edf3f1]"><span className="block h-full rounded-full bg-[#0f5448]" style={{ width: `${vehicle.progress}%` }} /></span>}
           </span>
         </button>)}
-        {!loading && !filtered.length && <p className="p-8 text-center text-sm font-semibold text-[#789088]">{t("No vehicles match.")}</p>}
+        {!loading && !filtered.length && <p className="p-8 text-center text-sm font-semibold text-[#54736b]">{t(refreshFailed && !data ? "Could not load truck locations" : "No vehicles match.")}</p>}
       </div>
     </aside>
 
-    <div className="relative min-w-0 flex-1 overflow-hidden bg-[#eef5f2]">
-      <LeafletMap vehicles={filtered} selectedId={selected?.id ?? null} onSelect={choose} fitAll={fitAll} />
-      <button onClick={() => { setSelectedId(null); setFitAll((n) => n + 1); }} className="absolute bottom-4 start-4 z-[500] inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] shadow-lg hover:bg-[#f2f7f5]"><Maximize2 size={14} />{t("Show all trucks")}</button>
+    <section aria-label={t("Fleet map")} className="relative isolate min-w-0 flex-1 overflow-hidden rounded-2xl border border-[#cbdad5] bg-[#eef5f2] shadow-sm">
+      <LeafletMap vehicles={mapVehicles} selected={selected} onSelect={choose} fitAll={fitAll} />
+      <button type="button" onClick={fitFleet} className="absolute bottom-7 start-3 z-[500] inline-flex h-10 items-center gap-2 rounded-xl border border-[#cbdad5] bg-white px-3 text-xs font-bold text-[#25483f] shadow-md hover:bg-[#edf6f2]"><Maximize2 size={15} />{t("Show all trucks")}</button>
 
       <div className="pointer-events-none absolute inset-x-4 top-4 z-[500] flex flex-wrap items-start justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[#dce8e3] bg-white/95 px-3 py-2 text-xs font-semibold text-[#54736b] shadow-lg backdrop-blur">
-          <Radio size={15} className={data?.live_tracking ? "text-emerald-500" : "text-slate-400"} />
-          {data?.live_tracking ? t("Live · updates every 30 sec") : t("Live tracking off (Settings → Tracking)")}
-          {secondsAgo != null && <span className="text-[#8ba099]">· {t("updated {seconds}s ago", { seconds: secondsAgo })}</span>}
-          <button onClick={load} aria-label={t("Refresh positions")} className="ms-1 grid size-7 place-items-center rounded-lg border border-[#dce8e3]"><RefreshCw size={13} className={loading ? "animate-spin" : ""} /></button>
+          <Radio size={15} className={refreshFailed ? "text-amber-600" : data?.live_tracking ? "text-emerald-600" : "text-slate-500"} />
+          {t(refreshFailed ? "Refresh failed" : data?.live_tracking ? "Auto-refresh · 30 sec" : "Manual refresh")}
+          {secondsAgo != null && <span className="hidden text-[#54736b] sm:inline">· {t("synced {seconds}s ago", { seconds: secondsAgo })}</span>}
+          <button type="button" disabled={loading} onClick={load} aria-label={t("Refresh positions")} className="ms-1 grid size-7 place-items-center rounded-lg border border-[#dce8e3] hover:bg-[#edf6f2] disabled:opacity-60"><RefreshCw size={13} className={loading ? "motion-safe:animate-spin" : ""} /></button>
         </div>
-        <div className="pointer-events-auto hidden gap-3 rounded-xl border border-[#dce8e3] bg-white/95 px-3 py-2 text-[11px] font-bold text-[#54736b] shadow-lg sm:flex">
-          {(Object.keys(statusLabel) as TrackedVehicle["status"][]).map((s) => <span key={s} className="flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: statusColor[s] }} />{t(statusLabel[s])}</span>)}
+        <div className="hidden rounded-xl border border-[#dce8e3] bg-white/95 px-3 py-2 text-xs font-semibold text-[#426259] shadow-md sm:block">
+          <span className="flex items-center gap-1.5"><MapPin size={14} />{t("Last stored positions")}</span>
         </div>
       </div>
 
@@ -120,21 +138,21 @@ export function TrackingWorkspace() {
           ? <div className="max-h-[55vh] overflow-y-auto rounded-[20px] border border-[#dce8e3] bg-white shadow-2xl sm:ms-auto sm:w-[380px]"><VehicleDetail vehicle={selected} now={now} onClose={() => setDetailOpen(false)} /></div>
           : <button onClick={() => setDetailOpen(true)} className="flex w-full items-center gap-3 rounded-2xl border border-[#dce8e3] bg-white px-4 py-3 text-start shadow-xl sm:ms-auto sm:w-[380px]"><span className="grid size-9 place-items-center rounded-xl text-white" style={{ background: statusColor[selected.status] }}><Truck size={17} /></span><span className="min-w-0 flex-1"><strong className="block text-sm text-[#153d34]">{selected.registration_number}</strong><span className="block truncate text-xs text-[#789088]">{selected.current_location ?? "—"}</span></span><ChevronUp size={18} className="text-[#54736b]" /></button>}
       </div>}
-    </div>
+    </section>
 
     {/* xl+: details get their own column instead of covering the map */}
-    <aside className="hidden w-[360px] shrink-0 overflow-y-auto border-s border-[#dce8e3] bg-white xl:block">{selected ? <VehicleDetail vehicle={selected} now={now} /> : <div className="grid h-full place-items-center p-8 text-center"><div><MapPin size={28} className="mx-auto text-[#a8bab5]" /><p className="mt-3 text-sm font-bold text-[#54736b]">{t("Select a truck")}</p><p className="mt-1 text-xs text-[#8ba099]">{t("Click a truck on the map or in the list to zoom to it and see pickup → drop points.")}</p></div></div>}</aside>
+    {selected && <aside aria-label={t("Vehicle details")} className="hidden w-[300px] shrink-0 overflow-y-auto rounded-2xl border border-[#d4e2dd] bg-white shadow-sm xl:block 2xl:w-[330px]"><VehicleDetail vehicle={selected} now={now} onClose={() => setSelectedId(null)} desktop /></aside>}
   </div>;
 }
 
-function VehicleDetail({ vehicle: selected, now, onClose }: { vehicle: TrackedVehicle; now: number; onClose?: () => void }) {
+function VehicleDetail({ vehicle: selected, now, onClose, desktop }: { vehicle: TrackedVehicle; now: number; onClose?: () => void; desktop?: boolean }) {
   const t = useT();
   const local = selected.origin_city && selected.origin_city === selected.destination_city;
   return <>
-    <div className="flex items-center gap-3 border-b border-[#edf2ef] p-4">
+    <div className="flex items-center gap-3 border-b border-[#dce8e3] bg-[#f3f9f6] p-4">
       <div className="grid size-11 place-items-center rounded-2xl text-white" style={{ background: statusColor[selected.status] }}><Truck size={21} /></div>
       <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><strong className="text-[#153d34]">{selected.registration_number}</strong><Badge tone={statusTone(selected.status)}>{t(statusLabel[selected.status])}</Badge></div><p className="mt-1 truncate text-xs text-[#789088]">{selected.make} {selected.model} · {selected.vehicle_type} · {Number(selected.capacity_tons)} t</p></div>
-      {onClose && <button onClick={onClose} aria-label={t("Minimise details")} className="grid size-8 place-items-center rounded-lg text-[#54736b] hover:bg-[#f2f7f5]"><ChevronDown size={18} /></button>}
+      {onClose && <button type="button" onClick={onClose} aria-label={t(desktop ? "Close vehicle details" : "Minimise details")} className="grid size-8 shrink-0 place-items-center rounded-lg text-[#426259] hover:bg-[#e2efe9]">{desktop ? <X size={17} /> : <ChevronDown size={18} />}</button>}
     </div>
     {selected.load_number ? <div className="border-b border-[#edf2ef] p-4">
       <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-black text-[#153d34]"><Layers size={14} className="text-[#ef6c3b]" />{selected.load_number}</span><span className="text-end font-bold capitalize text-[#54736b]">{t(label("load", selected.load_status))} · {selected.shipment_count === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: selected.shipment_count })} · {Number(selected.load_weight)} t</span></div>

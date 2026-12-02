@@ -1,85 +1,168 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
-import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { LocateFixed, Minus, Plus } from "lucide-react";
+import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { resolvePoint } from "@/lib/geo";
+import { api } from "@/lib/api-client";
 import { useT } from "@/components/i18n/language-provider";
 
-export type MapStop = { shipment_number: string; client_name: string; status: string; origin_city: string; origin_address: string | null; destination_city: string; destination_address: string | null };
-export type MapVehicle = {
-  id: string; registration_number: string; status: "on_route" | "available" | "maintenance" | "offline";
-  latitude: number | null; longitude: number | null; load_status: "planned" | "in_transit" | null;
-  origin_city: string | null; destination_city: string | null; stops?: MapStop[];
+type Point = [number, number];
+export type MapStop = {
+  shipment_number: string; client_name: string; status: string;
+  origin_city: string; origin_address: string | null;
+  destination_city: string; destination_address: string | null;
 };
+export type MapVehicle = {
+  id: string; registration_number: string;
+  status: "on_route" | "available" | "maintenance" | "offline";
+  latitude: number | null; longitude: number | null; load_id: string | null;
+  origin_city: string | null; destination_city: string | null; stops: MapStop[];
+};
+type Waypoint = { point: Point; label: string; kind: "Pickup" | "Drop" };
+type Road = { status: "ready"; points: Point[]; distanceKm: number; durationMinutes: number }
+  | { status: "unconfigured" | "unavailable" };
 
-const statusColor: Record<MapVehicle["status"], string> = { on_route: "#0f5448", available: "#0ea5e9", maintenance: "#ef6c3b", offline: "#94a3b8" };
-const PAKISTAN: L.LatLngBoundsExpression = [[23.6, 60.8], [37.1, 77.8]];
+export const vehicleColors = { on_route: "#08745c", available: "#147fc4", maintenance: "#cf531d", offline: "#64748b" };
+const pakistan: L.LatLngBoundsExpression = [[23.6, 60.8], [37.1, 77.8]];
+const truckIcon = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12v11H3zM15 10h4l3 4v3h-7"/><circle cx="7" cy="18" r="2" fill="currentColor"/><circle cx="18" cy="18" r="2" fill="currentColor"/></svg>';
 
-const pin = (letter: string, color: string) => L.divIcon({
-  className: "",
-  html: `<div style="display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:${color};color:#fff;font:800 12px system-ui;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.25)">${letter}</div>`,
-  iconSize: [26, 26], iconAnchor: [13, 13],
-});
-
-/** Route for the selected vehicle only: pickup(s) → truck (travelled, solid) → drop(s) (remaining, dashed). */
-function useRoute(vehicle: MapVehicle | null) {
-  return useMemo(() => {
-    if (!vehicle || vehicle.latitude == null || vehicle.longitude == null) return null;
-    const truck: [number, number] = [Number(vehicle.latitude), Number(vehicle.longitude)];
-    const stops = vehicle.stops ?? [];
-    const pickups = stops.map((s) => ({ point: resolvePoint(s.origin_city, s.origin_address), label: s.origin_address ?? s.origin_city, stop: s })).filter((p) => p.point) as { point: [number, number]; label: string; stop: MapStop }[];
-    const drops = stops.map((s) => ({ point: resolvePoint(s.destination_city, s.destination_address), label: s.destination_address ?? s.destination_city, stop: s })).filter((p) => p.point) as { point: [number, number]; label: string; stop: MapStop }[];
-    if (!pickups.length && vehicle.origin_city) { const p = resolvePoint(vehicle.origin_city); if (p) pickups.push({ point: p, label: vehicle.origin_city, stop: null as never }); }
-    if (!drops.length && vehicle.destination_city) { const p = resolvePoint(vehicle.destination_city); if (p) drops.push({ point: p, label: vehicle.destination_city, stop: null as never }); }
-    const started = vehicle.load_status === "in_transit";
-    return { truck, pickups, drops, started };
-  }, [vehicle]);
+export function vehiclePoint(vehicle?: MapVehicle | null): Point | null {
+  if (vehicle?.latitude == null || vehicle.longitude == null) return null;
+  const lat = Number(vehicle.latitude);
+  const lng = Number(vehicle.longitude);
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;
 }
 
-function Camera({ vehicle, route, fitAll, points }: { vehicle: MapVehicle | null; route: ReturnType<typeof useRoute>; fitAll: number; points: [number, number][] }) {
+function plannedStops(vehicle: MapVehicle | null): Waypoint[] {
+  if (!vehicle?.load_id) return [];
+  const endpoints = (kind: Waypoint["kind"], places: { city: string | null; address?: string | null }[]) => {
+    const seen = new Set<string>();
+    const markers: Waypoint[] = [];
+    for (const { city, address } of places) {
+      const point = resolvePoint(city, address);
+      if (!point || seen.has(point.join(","))) continue;
+      seen.add(point.join(","));
+      markers.push({ point, label: address || city || "", kind });
+    }
+    return markers;
+  };
+  const pickups = endpoints("Pickup", vehicle.stops.map((stop) => ({ city: stop.origin_city, address: stop.origin_address })));
+  const drops = endpoints("Drop", vehicle.stops.map((stop) => ({ city: stop.destination_city, address: stop.destination_address })));
+  return [
+    ...(pickups.length ? pickups : endpoints("Pickup", [{ city: vehicle.origin_city }])),
+    ...(drops.length ? drops : endpoints("Drop", [{ city: vehicle.destination_city }])),
+  ];
+}
+
+function pin(content: string, color: string, size: number, active = false) {
+  return L.divIcon({
+    className: "fleet-marker-shell",
+    html: `<span class="fleet-marker ${active ? "fleet-marker-active" : ""}" style="--marker-color:${color}">${content}</span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    tooltipAnchor: [0, -size / 2],
+  });
+}
+
+const truckPins = Object.fromEntries(Object.entries(vehicleColors).map(([status, color]) => [
+  status, [pin(truckIcon, color, 31), pin(truckIcon, color, 40, true)],
+])) as Record<MapVehicle["status"], [L.DivIcon, L.DivIcon]>;
+
+function Camera({ selectedId, selection, points, fitAll }: {
+  selectedId: string | null; selection: Point[]; points: Point[]; fitAll: number;
+}) {
   const map = useMap();
-  // Zoom to the selected truck and its stops (local trips end up at street level).
+  const lastFit = useRef("");
   useEffect(() => {
-    if (!vehicle || vehicle.latitude == null) return;
-    const pts: [number, number][] = route ? [route.truck, ...route.pickups.map((p) => p.point), ...route.drops.map((p) => p.point)] : [[Number(vehicle.latitude), Number(vehicle.longitude)]];
-    if (pts.length === 1) map.flyTo(pts[0], 12, { duration: 0.8 });
-    else map.flyToBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 13, duration: 0.8 });
-  }, [vehicle, route, map]);
-  // "Fit to fleet" button.
+    const key = selectedId ? `vehicle:${selectedId}:${Boolean(selection.length)}` : `fleet:${fitAll}`;
+    if (lastFit.current === key) return;
+    lastFit.current = key;
+    const target = selectedId && selection.length ? selection : points;
+    map.stop();
+    if (target.length) map.fitBounds(L.latLngBounds(target), { padding: [48, 72], maxZoom: selectedId ? 13 : 8 });
+    else map.fitBounds(pakistan);
+  }, [fitAll, map, points, selectedId, selection]);
+
   useEffect(() => {
-    if (!fitAll) return;
-    if (points.length) map.flyToBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 7, duration: 0.8 });
-    else map.flyToBounds(PAKISTAN, { duration: 0.8 });
-  }, [fitAll, points, map]);
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
   return null;
 }
 
-export default function LeafletMap({ vehicles, selectedId, onSelect, fitAll }: { vehicles: MapVehicle[]; selectedId: string | null; onSelect: (id: string) => void; fitAll: number }) {
+function ZoomTools({ point }: { point: Point | null }) {
+  const map = useMap();
   const t = useT();
-  const selected = vehicles.find((v) => v.id === selectedId) ?? null;
-  const route = useRoute(selected);
-  const points = useMemo(() => vehicles.filter((v) => v.latitude != null && v.longitude != null).map((v) => [Number(v.latitude), Number(v.longitude)] as [number, number]), [vehicles]);
+  return <div className="fleet-map-tools">
+    <button type="button" aria-label={t("Zoom in")} title={t("Zoom in")} onClick={() => map.zoomIn()}><Plus size={17} /></button>
+    <button type="button" aria-label={t("Zoom out")} title={t("Zoom out")} onClick={() => map.zoomOut()}><Minus size={17} /></button>
+    {point && <button type="button" aria-label={t("Center on vehicle")} title={t("Center on vehicle")} onClick={() => map.setView(point, Math.max(map.getZoom(), 11))}><LocateFixed size={17} /></button>}
+  </div>;
+}
 
-  return <MapContainer bounds={PAKISTAN} className="keep-ltr size-full" zoomControl={false} attributionControl preferCanvas>
-    <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={18} />
-    <Camera vehicle={selected} route={route} fitAll={fitAll} points={points} />
+export default function LeafletMap({ vehicles, selected, onSelect, fitAll }: {
+  vehicles: MapVehicle[]; selected: MapVehicle | null; onSelect: (id: string) => void; fitAll: number;
+}) {
+  const t = useT();
+  const stops = useMemo(() => plannedStops(selected), [selected]);
+  const point = vehiclePoint(selected);
+  const routePoints = stops.map((stop) => stop.point).filter((stop, index, points) =>
+    index === 0 || stop.join(",") !== points[index - 1].join(",")
+  );
+  const routeKey = routePoints.length >= 2 && routePoints.length <= 25 ? JSON.stringify(routePoints) : "";
+  const [road, setRoad] = useState<{ key: string; result: Road } | null>(null);
+  useEffect(() => {
+    if (!routeKey) return;
+    let cancelled = false;
+    api.post<Road>("/api/tracking/road-route", { stops: JSON.parse(routeKey) })
+      .then((result) => { if (!cancelled) setRoad({ key: routeKey, result }); })
+      .catch(() => { if (!cancelled) setRoad({ key: routeKey, result: { status: "unavailable" } }); });
+    return () => { cancelled = true; };
+  }, [routeKey]);
 
-    {route && <>
-      {route.pickups.map((p) => <Polyline key={`a-${p.label}`} positions={[p.point, route.started ? route.truck : route.drops[0]?.point ?? route.truck]} pathOptions={{ color: "#0f5448", weight: 4, opacity: route.started ? 0.85 : 0.4 }} />)}
-      {route.drops.map((d) => <Polyline key={`b-${d.label}`} positions={[route.truck, d.point]} pathOptions={{ color: "#ef6c3b", weight: 4, opacity: 0.9, dashArray: "8 8" }} />)}
-      {route.pickups.map((p, i) => <Marker key={`pa-${p.label}-${i}`} position={p.point} icon={pin("A", "#0f5448")}><Tooltip direction="top" offset={[0, -12]} permanent className="!rounded-lg !border-0 !px-2 !py-0.5 !text-[11px] !font-bold !shadow">{t("Pickup")} · {p.label}</Tooltip></Marker>)}
-      {route.drops.map((d, i) => <Marker key={`pb-${d.label}-${i}`} position={d.point} icon={pin(route.drops.length > 1 ? String(i + 1) : "B", "#ef6c3b")}><Tooltip direction="top" offset={[0, -12]} permanent className="!rounded-lg !border-0 !px-2 !py-0.5 !text-[11px] !font-bold !shadow">{t("Drop")} · {d.label}</Tooltip></Marker>)}
-    </>}
+  const result = routeKey && road?.key === routeKey ? road.result : null;
+  const points = vehicles.flatMap((vehicle) => {
+    const position = vehiclePoint(vehicle);
+    return position ? [position] : [];
+  });
+  const status = !routeKey ? "Road route needs two to 25 mapped stops"
+    : !result ? "Loading road route…"
+      : result.status === "unconfigured" ? "Road routing is not configured" : "Road route unavailable";
 
-    {vehicles.filter((v) => v.latitude != null && v.longitude != null).map((v) => {
-      const active = v.id === selectedId;
-      return <CircleMarker key={v.id} center={[Number(v.latitude), Number(v.longitude)]} radius={active ? 11 : 7}
-        pathOptions={{ color: "#ffffff", weight: 3, fillColor: active ? "#102d27" : statusColor[v.status], fillOpacity: 1 }}
-        eventHandlers={{ click: () => onSelect(v.id) }}>
-        <Tooltip direction="top" offset={[0, -8]} permanent={active} className="!rounded-lg !px-2 !py-0.5 !text-[11px] !font-black">{v.registration_number}</Tooltip>
-      </CircleMarker>;
-    })}
-  </MapContainer>;
+  return <>
+    <MapContainer bounds={pakistan} className="fleet-map keep-ltr size-full" zoomControl={false} scrollWheelZoom attributionControl>
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
+      <Camera selectedId={selected?.id ?? null} selection={[...(point ? [point] : []), ...routePoints]} fitAll={fitAll} points={points} />
+      <ZoomTools point={point} />
+      {result?.status === "ready" && <>
+        <Polyline positions={result.points} pathOptions={{ color: "#ffffff", weight: 9, opacity: 0.95, interactive: false }} />
+        <Polyline positions={result.points} pathOptions={{ color: "#1465d4", weight: 5, opacity: 0.95, interactive: false }} />
+      </>}
+      {stops.map(({ point, label, kind }, i) => (
+        <Marker key={`${kind}-${i}`} position={point} icon={pin(kind === "Pickup" ? "P" : "D", kind === "Pickup" ? "#174266" : "#c74619", 25)} title={`${t(kind)} · ${label}`}>
+          <Tooltip direction="top">{t(kind)} · {label}</Tooltip>
+        </Marker>
+      ))}
+      {vehicles.map((vehicle) => {
+        const position = vehiclePoint(vehicle);
+        if (!position) return null;
+        const active = vehicle.id === selected?.id;
+        return <Marker key={vehicle.id} position={position} icon={truckPins[vehicle.status][active ? 1 : 0]}
+          title={vehicle.registration_number} alt={vehicle.registration_number} zIndexOffset={active ? 1000 : 0}
+          eventHandlers={{ click: () => onSelect(vehicle.id) }}>
+          <Tooltip direction="top" permanent={active} className="fleet-vehicle-tooltip">{vehicle.registration_number}</Tooltip>
+        </Marker>;
+      })}
+    </MapContainer>
+    {selected?.load_id && <div className="absolute inset-x-3 top-[7.25rem] z-[500] w-fit max-w-[calc(100%-1.5rem)] rounded-xl border border-[#cfddd9] bg-white px-3 py-2 text-xs font-semibold text-[#264841] shadow-md lg:top-[4.6rem]" role="status">
+      {result?.status === "ready"
+        ? <><span className="me-2 inline-block h-1 w-5 rounded bg-[#1465d4] align-middle" />{t("Planned road route")} · {Math.round(result.distanceKm).toLocaleString()} km · {Math.round(result.durationMinutes)} min {t("estimated")}</>
+        : t(status)}
+      {!!stops.length && <span className="mt-0.5 block font-normal text-[#526e67]">{t("Stop pins use area or city coordinates")}</span>}
+    </div>}
+  </>;
 }

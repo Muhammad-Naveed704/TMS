@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import {
-  ArrowDownRight, ArrowUpRight, BarChart3, Check, Clock3, Download, FileText,
-  Layers, Package, Printer, RefreshCw, RotateCcw, Sparkles, TrendingUp, Truck, Wallet, X,
+  ArrowDownRight, ArrowLeft, ArrowUpRight, BarChart3, Check, ChevronRight, Clock3, Download, FileText,
+  Layers, Package, Printer, RefreshCw, RotateCcw, Search, Sparkles, TrendingUp, Truck, Wallet, X,
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart,
@@ -13,7 +13,6 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
-import { Pagination, paginate } from "@/components/ui/pagination";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
@@ -35,6 +34,11 @@ type Corridor = { origin_city: string; destination_city: string; shipments: numb
 type ClientRow = { id: string; code: string; name: string; outstanding: number; credit_limit: number; shipments: number; revenue: number; tonnage: number };
 type VehicleRow = { id: string; registration_number: string; make: string; model: string; vehicle_type: string; capacity_tons: number; status: string; revenue: number; shipments: number; loads: number; expenses: number; profit: number; active_days: number; utilization: number };
 type DriverRow = { id: string; name: string; employee_code: string; safety_score: number; status: string; loads: number; shipments: number; revenue: number; on_time_rate: number | null; incidents: number };
+type ReportSelection =
+  | { kind: "customer"; row: ClientRow }
+  | { kind: "truck"; row: VehicleRow }
+  | { kind: "driver"; row: DriverRow };
+type ReportView = { selection: ReportSelection; range: Analytics["range"]; totalRevenue: number };
 type Analytics = {
   range: { from: string; to: string; days: number; previous: { from: string; to: string }; granularity: Granularity };
   data_range: { min: string | null; max: string | null };
@@ -46,12 +50,15 @@ type Filters = { from: string; to: string; granularity: Granularity; client_id: 
 
 // ---------- helpers ----------
 const DAY = 86_400_000;
+const REPORT_BATCH_SIZE = 10;
 const localIso = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 const todayIso = () => localIso(new Date());
 const shift = (iso: string, days: number) => localIso(new Date(new Date(`${iso}T12:00:00`).getTime() + days * DAY));
 const pkr = (value: number, compact = true) => new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", notation: compact && Math.abs(value) >= 100_000 ? "compact" : "standard", maximumFractionDigits: compact ? 1 : 0 }).format(Number(value ?? 0));
 const num = (value: number, digits = 0) => Number(value ?? 0).toLocaleString("en-PK", { maximumFractionDigits: digits });
 const pct = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${num(value, 1)}%`;
+const revenueShare = (revenue: number, total: number) => Number(total) > 0 ? 100 * Number(revenue) / Number(total) : 0;
+const matchesCustomer = (row: ClientRow, query: string) => [row.name, row.code].some((value) => value.toLowerCase().includes(query));
 const pretty = (text: string) => text.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
 function bucketLabel(iso: string, g: Granularity, t: Translate) {
   const date = new Date(`${iso}T00:00:00Z`);
@@ -112,6 +119,14 @@ export function AnalyticsWorkspace() {
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportView, setReportView] = useState<ReportView | null>(null);
+  const reportReturn = useRef<{
+    scrollY: number;
+    trigger: HTMLButtonElement | null;
+    viewport: HTMLElement | null;
+    tableTop: number;
+    tableLeft: number;
+  } | null>(null);
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -151,54 +166,63 @@ export function AnalyticsWorkspace() {
     toast.success(t("Trend exported"), { description: t("{count} rows downloaded as CSV", { count: data.series.length }) });
   }
 
+  function openReport(selection: ReportSelection, trigger: HTMLButtonElement | null) {
+    if (!data) return;
+    const viewport = trigger?.closest<HTMLElement>("[data-report-viewport]") ?? null;
+    reportReturn.current = { scrollY: window.scrollY, trigger, viewport, tableTop: viewport?.scrollTop ?? 0, tableLeft: viewport?.scrollLeft ?? 0 };
+    setReportView({ selection, range: data.range, totalRevenue: data.kpis.revenue });
+  }
+
+  function closeReport() {
+    const previous = reportReturn.current;
+    setReportView(null);
+    if (previous) {
+      requestAnimationFrame(() => {
+        previous.viewport?.scrollTo({ top: previous.tableTop, left: previous.tableLeft, behavior: "instant" });
+        window.scrollTo({ top: previous.scrollY, behavior: "instant" });
+        previous.trigger?.focus({ preventScroll: true });
+      });
+    }
+  }
+
   if (!ready) return <PageLoader message={t("Loading reports")} />;
   return (
-    <div className="space-y-5">
-      {/* header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><BarChart3 size={21} /></span>
-          <div>
-            <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t("Business reports")}</h2>
-            <p className="mt-1 text-sm text-[#789088]">{t("Income, costs, trucks and drivers.")}</p>
+    <>
+    {reportView && <ReportDetailView view={reportView} onBack={closeReport} />}
+    <div hidden={Boolean(reportView)} className={cn("space-y-4", reportView && "hidden")}>
+      <section aria-label={t("Business reports")} className="rounded-2xl border border-[#dce8e3] bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf2ef] px-3 py-2.5 sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <DateRangePicker
+              value={filters}
+              presets={PRESETS.map((item) => ({
+                ...item,
+                getRange: () => presetRange(item.key, data?.data_range.min ?? null),
+              }))}
+              onApply={(range, presetKey) => {
+                const selectedPreset = PRESETS.find((item) => item.key === presetKey);
+                set({ ...range, ...(selectedPreset ? { granularity: selectedPreset.granularity } : {}) });
+              }}
+            />
+            <div role="group" aria-label={t("Period")} className="flex rounded-lg bg-[#f1f6f4] p-0.5">
+              {(["day", "week", "month"] as const).map((g) => (
+                <button key={g} type="button" aria-pressed={filters.granularity === g} onClick={() => set({ granularity: g })} className={cn("min-h-8 rounded-md px-2.5 text-sm font-semibold capitalize", filters.granularity === g ? "bg-[#0f5448] text-white" : "text-[#45665d] hover:bg-[#e5efeb]")}>{t(g)}</button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-9 place-items-center rounded-xl border border-[#dce8e3] text-[#45665d] hover:bg-[#f4f8f6]"><RefreshCw size={15} className={loading ? "motion-safe:animate-spin" : ""} /></button>
+            <button type="button" onClick={exportSeries} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-3 text-sm font-semibold text-[#45665d] hover:bg-[#f4f8f6] disabled:opacity-50"><Download size={15} />{t("Export")}</button>
+            <button type="button" onClick={() => setReportOpen(true)} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ce4c20] px-3 text-sm font-semibold text-white hover:bg-[#b7411b] disabled:opacity-50"><Sparkles size={15} />{t("Make report")}</button>
           </div>
         </div>
-        <div className="flex gap-2">
-          <button onClick={load} aria-label={t("Refresh")} className="grid size-11 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#54736b]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
-          <button onClick={exportSeries} disabled={!data} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#dce8e3] bg-white px-4 text-sm font-bold text-[#45665d] disabled:opacity-50"><Download size={16} />{t("Export")}</button>
-          <button onClick={() => setReportOpen(true)} disabled={!data} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:bg-[#db5729] disabled:opacity-50"><Sparkles size={16} />{t("Make report")}</button>
-        </div>
-      </div>
-
-      {/* filters */}
-      <section className="rounded-[22px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#edf2ef] p-4">
-          <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">{t("Period")}</span>
-          <DateRangePicker
-            value={filters}
-            presets={PRESETS.map((item) => ({
-              ...item,
-              getRange: () => presetRange(item.key, data?.data_range.min ?? null),
-            }))}
-            onApply={(range, presetKey) => {
-              const selectedPreset = PRESETS.find((item) => item.key === presetKey);
-              set({ ...range, ...(selectedPreset ? { granularity: selectedPreset.granularity } : {}) });
-            }}
-          />
-          <div className="ms-auto flex rounded-lg bg-[#f1f6f4] p-1">
-            {(["day", "week", "month"] as const).map((g) => (
-              <button key={g} onClick={() => set({ granularity: g })} className={cn("rounded-md px-3 py-1.5 text-xs font-extrabold capitalize", filters.granularity === g ? "bg-[#ef6c3b] text-white shadow" : "text-[#698078]")}>{t(g)}</button>
-            ))}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-          <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">{t("Filters")}</span>
+        <div role="group" aria-label={t("Filters")} className="flex flex-wrap items-center gap-1.5 px-3 py-2.5 sm:px-4">
           <FilterSelect label={t("All clients")} value={filters.client_id} onChange={(client_id) => set({ client_id })} options={(data?.options.clients ?? []).map((c) => ({ value: c.id, label: c.name }))} />
           <FilterSelect label={t("All truck types")} value={filters.vehicle_type} onChange={(vehicle_type) => set({ vehicle_type })} options={(data?.options.vehicle_types ?? []).map((v) => ({ value: v, label: v }))} />
           <FilterSelect label={t("All from-cities")} value={filters.origin} onChange={(origin) => set({ origin })} options={(data?.options.origins ?? []).map((v) => ({ value: v, label: t("From {city}", { city: v }) }))} />
           <FilterSelect label={t("All to-cities")} value={filters.destination} onChange={(destination) => set({ destination })} options={(data?.options.destinations ?? []).map((v) => ({ value: v, label: t("To {city}", { city: v }) }))} />
-          <button onClick={reset} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-[#df5d2d] hover:bg-orange-50"><RotateCcw size={13} />{t("Reset")}{activeFilters ? ` (${activeFilters})` : ""}</button>
-          {data && <span className="ms-auto hidden text-xs font-medium text-[#8ba099] lg:block">{t("Compared with {from} → {to} ({days} days)", { from: data.range.previous.from, to: data.range.previous.to, days: data.range.days })}</span>}
+          <button type="button" onClick={reset} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-[#b7411b] hover:bg-orange-50"><RotateCcw size={13} />{t("Reset")}{activeFilters ? ` (${activeFilters})` : ""}</button>
+          {data && <span className="ms-auto text-xs font-medium text-[#52736a]">{t("Compared with {from} → {to} ({days} days)", { from: data.range.previous.from, to: data.range.previous.to, days: data.range.days })}</span>}
         </div>
       </section>
 
@@ -286,22 +310,25 @@ export function AnalyticsWorkspace() {
 
       {/* tables */}
       <PagedTable<ClientRow>
-        title={t("Income by customer")} subtitle={t("Biggest customers and what they owe")} icon={Layers}
+        title={t("Income by customer")} icon={Layers}
         rows={data?.clients ?? []} loading={loading && !data}
+        search={{ label: t("Search customers"), matches: matchesCustomer }}
+        onViewRow={(row, trigger) => openReport({ kind: "customer", row }, trigger)}
         columns={[
-          { label: t("Client"), render: (r) => <><p className="font-black text-[#153d34]">{r.name}</p><p className="text-xs text-[#89a099]">{r.code}</p></> },
-          { label: t("Shipments"), align: "right", render: (r) => num(r.shipments) },
-          { label: t("Weight (tons)"), align: "right", render: (r) => `${num(r.tonnage)} t` },
-          { label: t("Income"), align: "right", render: (r) => <b className="text-[#153d34]">{pkr(r.revenue)}</b> },
-          { label: t("Share"), render: (r) => { const total = data!.kpis.revenue || 1; return <Meter value={(Number(r.revenue) / total) * 100} />; } },
-          { label: t("Balance due"), align: "right", render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
+          { label: t("Client"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.code}</span></> },
+          { label: t("Shipments"), render: (r) => num(r.shipments) },
+          { label: t("Weight (tons)"), render: (r) => `${num(r.tonnage)} t` },
+          { label: t("Income"), render: (r) => <b className="text-[#153d34]">{pkr(r.revenue)}</b> },
+          { label: t("Share"), render: (r) => <Meter value={revenueShare(r.revenue, data?.kpis.revenue ?? 0)} /> },
+          { label: t("Balance due"), render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
         ]}
       />
       <PagedTable<VehicleRow>
         title={t("Truck report")} subtitle={t("Income, cost and busy days (days on trip out of all days)")} icon={Truck}
         rows={data?.vehicles ?? []} loading={loading && !data}
+        onViewRow={(row, trigger) => openReport({ kind: "truck", row }, trigger)}
         columns={[
-          { label: t("Vehicle"), render: (r) => <><p className="font-black text-[#153d34]">{r.registration_number}</p><p className="text-xs text-[#89a099]">{r.make} {r.model} · {r.vehicle_type}</p></> },
+          { label: t("Vehicle"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.registration_number}</span><span className="block text-xs text-[#52736a]">{r.make} {r.model} · {r.vehicle_type}</span></> },
           { label: t("Loads"), align: "right", render: (r) => num(r.loads) },
           { label: t("Income"), align: "right", render: (r) => pkr(r.revenue) },
           { label: t("Expenses"), align: "right", render: (r) => pkr(r.expenses) },
@@ -312,8 +339,9 @@ export function AnalyticsWorkspace() {
       <PagedTable<DriverRow>
         title={t("Driver report")} subtitle={t("Trips, on-time, safety and accidents in the period")} icon={Package}
         rows={data?.drivers ?? []} loading={loading && !data}
+        onViewRow={(row, trigger) => openReport({ kind: "driver", row }, trigger)}
         columns={[
-          { label: t("Driver"), render: (r) => <><p className="font-black text-[#153d34]">{r.name}</p><p className="text-xs text-[#89a099]">{r.employee_code} · {t(codeLabel("driver", r.status))}</p></> },
+          { label: t("Driver"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.employee_code} · {t(codeLabel("driver", r.status))}</span></> },
           { label: t("Loads"), align: "right", render: (r) => num(r.loads) },
           { label: t("Income"), align: "right", render: (r) => pkr(r.revenue) },
           { label: t("On-time"), render: (r) => r.on_time_rate === null ? <span className="text-xs text-[#8ba099]">{t("No deliveries")}</span> : <Meter value={Number(r.on_time_rate)} warnBelow={75} /> },
@@ -324,13 +352,127 @@ export function AnalyticsWorkspace() {
 
       {data && <ReportDialog open={reportOpen} onOpenChange={setReportOpen} data={data} summary={filterSummary} />}
     </div>
+    </>
+  );
+}
+
+function reportDetails(view: ReportView, t: Translate) {
+  const { selection, totalRevenue } = view;
+  switch (selection.kind) {
+    case "customer": {
+      const { row } = selection;
+      return {
+        title: row.name,
+        subtitle: row.code,
+        stats: [
+          { label: "Income", value: pkr(row.revenue, false) },
+          { label: "Share", value: pct(revenueShare(row.revenue, totalRevenue)) },
+          { label: "Shipments", value: num(row.shipments) },
+          { label: "Weight (tons)", value: num(row.tonnage, 2) },
+        ],
+        detailsTitle: "Account balance",
+        details: [
+          { label: "Balance due", value: pkr(row.outstanding, false) },
+          { label: "Credit limit", value: pkr(row.credit_limit, false) },
+        ],
+      };
+    }
+    case "truck": {
+      const { row } = selection;
+      return {
+        title: row.registration_number,
+        subtitle: [row.make, row.model].filter(Boolean).join(" "),
+        stats: [
+          { label: "Income", value: pkr(row.revenue, false) },
+          { label: "Expenses", value: pkr(row.expenses, false) },
+          { label: "Profit", value: pkr(row.profit, false) },
+          { label: "Busy days %", value: pct(row.utilization) },
+        ],
+        detailsTitle: "Truck report",
+        details: [
+          { label: "Status", value: t(codeLabel("vehicle", row.status)) },
+          { label: "Type", value: row.vehicle_type },
+          { label: "Capacity (tons)", value: num(row.capacity_tons, 2) },
+          { label: "Loads", value: num(row.loads) },
+          { label: "Shipments", value: num(row.shipments) },
+          { label: "Active days", value: num(row.active_days) },
+        ],
+      };
+    }
+    case "driver": {
+      const { row } = selection;
+      return {
+        title: row.name,
+        subtitle: row.employee_code,
+        stats: [
+          { label: "Income", value: pkr(row.revenue, false) },
+          { label: "On-time delivery", value: row.on_time_rate === null ? t("No deliveries") : pct(row.on_time_rate) },
+          { label: "Safety score", value: num(row.safety_score, 1) },
+          { label: "Accidents", value: num(row.incidents) },
+        ],
+        detailsTitle: "Driver report",
+        details: [
+          { label: "Status", value: t(codeLabel("driver", row.status)) },
+          { label: "Loads", value: num(row.loads) },
+          { label: "Shipments", value: num(row.shipments) },
+        ],
+      };
+    }
+  }
+}
+
+function ReportDetailView({ view, onBack }: { view: ReportView; onBack: () => void }) {
+  const t = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { range } = view;
+  const { title, subtitle, stats, detailsTitle, details } = reportDetails(view, t);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <section className="space-y-4">
+      <header className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
+        <button type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#dce8e3] px-3 text-sm font-semibold text-[#31584f] hover:bg-[#edf7f4]">
+          <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" />{t("Back to reports")}
+        </button>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            {subtitle && <p className="text-sm font-semibold text-[#52736a]">{subtitle}</p>}
+            <h2 ref={heading} tabIndex={-1} className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#153d34]">{title}</h2>
+          </div>
+          <p className="rounded-lg bg-[#edf7f4] px-3 py-2 text-sm font-medium text-[#31584f]" dir="ltr">{range.from} – {range.to}</p>
+        </div>
+      </header>
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map(({ label, value }) => (
+          <div key={label} className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
+            <dt className="text-sm font-semibold text-[#52736a]">{t(label)}</dt>
+            <dd className="mt-1.5 text-xl font-extrabold tabular-nums text-[#153d34]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
+        <h3 className="font-bold text-[#153d34]">{t(detailsTitle)}</h3>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {details.map(({ label, value }) => (
+            <div key={label}>
+              <dt className="text-sm text-[#52736a]">{t(label)}</dt>
+              <dd className="mt-1 font-bold tabular-nums text-[#153d34]">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </section>
   );
 }
 
 // ---------- pieces ----------
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <CustomSelect variant="compact" aria-label={label} value={value} onValueChange={onChange} options={[{ value: "", label }, ...options]} className={cn("h-9 max-w-[210px]", value && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")} />
+    <CustomSelect variant="compact" aria-label={label} value={value} onValueChange={onChange} options={[{ value: "", label }, ...options]} containerClassName="w-auto min-w-0 max-w-full" className={cn("h-9 max-w-[210px]", value && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")} />
   );
 }
 
@@ -393,29 +535,121 @@ function Meter({ value, warnBelow }: { value: number; warnBelow?: number }) {
 }
 
 type Column<T> = { label: string; align?: "right"; render: (row: T) => React.ReactNode };
-function PagedTable<T extends { id: string }>({ title, subtitle, icon: Icon, rows, columns, loading }: { title: string; subtitle: string; icon: typeof Truck; rows: T[]; columns: Column<T>[]; loading: boolean }) {
+function PagedTable<T extends { id: string }>({
+  title, subtitle, icon: Icon, rows, columns, loading, search, onViewRow,
+}: {
+  title: string;
+  subtitle?: string;
+  icon: typeof Truck;
+  rows: T[];
+  columns: Column<T>[];
+  loading: boolean;
+  search?: { label: string; matches: (row: T, query: string) => boolean };
+  onViewRow?: (row: T, trigger: HTMLButtonElement | null) => void;
+}) {
   const t = useT();
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const current = Math.min(page, pages); // new filters can shrink the list
+  const viewport = useRef<HTMLDivElement>(null);
+  const [batch, setBatch] = useState({ source: rows, limit: REPORT_BATCH_SIZE });
+  const [searchText, setSearchText] = useState("");
+  const term = searchText.trim().toLowerCase();
+  const filteredRows = search && term ? rows.filter((row) => search.matches(row, term)) : rows;
+  const limit = batch.source === rows ? batch.limit : REPORT_BATCH_SIZE;
+  const visibleCount = Math.min(limit, filteredRows.length);
+  const hasMore = visibleCount < filteredRows.length;
+
+  useEffect(() => {
+    viewport.current?.scrollTo({ top: 0 });
+  }, [rows]);
+
+  function showMore() {
+    if (!hasMore) return;
+    setBatch({ source: rows, limit: Math.min(limit + REPORT_BATCH_SIZE, filteredRows.length) });
+  }
+
   return (
     <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
-      <div className="flex items-center gap-3 border-b border-[#edf2ef] px-5 py-4">
-        <span className="grid size-9 place-items-center rounded-xl bg-[#edf7f4] text-[#0f5448]"><Icon size={17} /></span>
-        <div><h3 className="text-base font-black tracking-tight text-[#153d34]">{title}</h3><p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p></div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#edf2ef] px-4 py-2.5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#edf7f4] text-[#0f5448]"><Icon size={17} /></span>
+          <div><h3 className="text-base font-extrabold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p>}</div>
+        </div>
+        {search && (
+          <div className="relative w-64 max-w-full">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#52736a]" />
+            <input
+              type="search"
+              aria-label={search.label}
+              placeholder={search.label}
+              value={searchText}
+              onChange={(event) => {
+                setSearchText(event.target.value);
+                setBatch({ source: rows, limit: REPORT_BATCH_SIZE });
+                viewport.current?.scrollTo({ top: 0 });
+              }}
+              className="h-9 w-full rounded-lg border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm text-[#153d34] outline-none placeholder:text-[#52736a] focus:border-[#66a595] focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
+        )}
       </div>
-      <div className="overflow-x-auto">
+      <div
+        ref={viewport}
+        data-report-viewport
+        tabIndex={0}
+        role="region"
+        aria-label={title}
+        className="max-h-[25rem] overflow-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#66a595]"
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          if (scrollHeight - scrollTop - clientHeight < 72) showMore();
+        }}
+      >
         <table className="w-full min-w-[860px] text-start">
-          <thead><tr className="bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]">{columns.map((c) => <th key={c.label} className={cn("px-5 py-3", c.align === "right" && "text-end")}>{c.label}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-10">
+            <tr className={search ? "bg-[#f3f8f6] text-xs font-bold text-[#52736a]" : "bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]"}>
+              {columns.map((column) => (
+                <th scope="col" key={column.label} className={cn("px-4 py-2.5", column.align === "right" ? "text-end" : "text-start")}>{column.label}</th>
+              ))}
+            </tr>
+          </thead>
           <tbody className="divide-y divide-[#edf2ef] text-[13px] text-[#46675e]">
-            {paginate(rows, current, pageSize).map((row) => <tr key={row.id} className="hover:bg-[#f8fbfa]">{columns.map((c) => <td key={c.label} className={cn("px-5 py-3.5", c.align === "right" && "text-end")}>{c.render(row)}</td>)}</tr>)}
+            {filteredRows.slice(0, visibleCount).map((row) => (
+              <tr
+                key={row.id}
+                onClick={onViewRow ? (event) => onViewRow(row, event.currentTarget.querySelector("button")) : undefined}
+                className={cn("hover:bg-[#f8fbfa]", onViewRow && "group cursor-pointer transition-colors hover:bg-[#edf7f4] focus-within:bg-[#edf7f4]")}
+              >
+                {columns.map((column, index) => (
+                  <td key={column.label} className={cn("px-4 py-2.5 tabular-nums", column.align === "right" && "text-end")}>
+                    {index === 0 && onViewRow ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onViewRow(row, event.currentTarget);
+                        }}
+                        className="inline-flex items-center gap-2 rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
+                      >
+                        <span className="group-hover:underline">{column.render(row)}</span>
+                        <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-[#52736a] rtl:rotate-180" />
+                      </button>
+                    ) : column.render(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
             {loading && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Loading…")}</td></tr>}
-            {!loading && !rows.length && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Nothing found for the selected filters.")}</td></tr>}
+            {!loading && !filteredRows.length && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Nothing found for the selected filters.")}</td></tr>}
           </tbody>
         </table>
       </div>
-      <Pagination page={current} pageSize={pageSize} total={rows.length} onPageChange={setPage} onPageSizeChange={setPageSize} />
+      <div className="flex min-h-11 items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-2 text-xs text-[#52736a]">
+        <span role="status">{t("Showing {from}–{to} of {total}", { from: visibleCount ? 1 : 0, to: visibleCount, total: filteredRows.length })}</span>
+        {hasMore && (
+          <button type="button" onClick={showMore} className="min-h-7 rounded-lg border border-[#dce8e3] px-2.5 font-semibold text-[#0f5448] hover:bg-[#edf7f4]">
+            {t("Load more")}
+          </button>
+        )}
+      </div>
     </section>
   );
 }

@@ -18,7 +18,7 @@ import { LanguageToggle } from "./language-toggle";
 const titles: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Dashboard", subtitle: "Today's work at a glance" },
   "/shipments": { title: "Shipments", subtitle: "Bookings, trucks and deliveries" },
-  "/tracking": { title: "Live tracking", subtitle: "See where every truck is now" },
+  "/tracking": { title: "Live tracking", subtitle: "Fleet positions and planned trips" },
   "/routes": { title: "Trip planning", subtitle: "Put shipments on trucks" },
   "/fleet": { title: "Vehicles", subtitle: "Trucks, capacity and service dates" },
   "/drivers": { title: "Drivers", subtitle: "Driving hours, safety and who is free" },
@@ -49,13 +49,13 @@ export function Topbar({ onMenu, user }: { onMenu: () => void; user: SessionUser
   }, []);
   const today = new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(new Date());
 
-  return <header className="sticky top-0 z-30 flex min-h-[76px] items-center gap-4 border-b border-[#dce8e3] bg-white/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+  return <header className="sticky top-0 z-30 flex min-h-[76px] items-center gap-2 border-b border-[#dce8e3] bg-white/95 px-3 backdrop-blur-xl sm:gap-4 sm:px-6 lg:px-8">
     <button aria-label={t("Open menu")} className="grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden" onClick={onMenu}><Menu size={20} /></button>
     <div className="min-w-0"><h1 className="truncate text-lg font-extrabold tracking-[-.025em] text-[#102d27] sm:text-xl">{t(current.title)}</h1><p className="hidden text-[12px] text-[#789088] sm:block">{t(current.subtitle)}</p></div>
-    <div className="ms-auto flex items-center gap-2.5">
-      <button onClick={() => setSearchOpen(true)} className="hidden h-10 w-[180px] min-w-0 items-center gap-2 rounded-xl border border-[#dce8e3] bg-[#f5f9f7] px-3 text-start text-xs text-[#8ba099] transition hover:border-[#b6cdc5] hover:bg-white md:flex lg:w-[220px] xl:w-[280px] xl:text-sm"><Search size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate"><span className="xl:hidden">{t("Search...")}</span><span className="hidden xl:inline">{t("Search orders, trucks, customers...")}</span></span><span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#dce8e3] bg-white px-1.5 py-0.5 text-[10px] text-[#698078] lg:flex" dir="ltr"><Command size={10} /> K</span></button>
+    <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+      <button type="button" onClick={() => setSearchOpen(true)} aria-haspopup="dialog" className="hidden h-10 w-[150px] min-w-0 items-center gap-2 rounded-xl border border-[#d5e3de] bg-[#f0f6f3] px-3 text-start text-sm font-medium text-[#48685e] transition motion-reduce:transition-none hover:border-[#9ebbb1] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#398574] md:flex xl:w-[230px] 2xl:w-[280px]"><Search size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{t("Search FleetPulse")}</span><span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#d5e3de] bg-white px-1.5 py-0.5 text-[10px] text-[#48685e] xl:flex" dir="ltr"><Command size={10} /> K</span></button>
       <button onClick={() => setSearchOpen(true)} aria-label={t("Search")} className="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 md:hidden"><Search size={18} /></button>
-      <span className="hidden h-9 items-center gap-2 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] sm:inline-flex"><CalendarDays size={15} />{today}</span>
+      <span className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] xl:inline-flex"><CalendarDays size={15} />{today}</span>
       <LanguageToggle />
       <NotificationBell />
       <ProfileMenu user={user} />

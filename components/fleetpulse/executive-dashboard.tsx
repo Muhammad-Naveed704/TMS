@@ -43,6 +43,8 @@ import { BookingDialog } from "./booking-dialog";
 import { DocumentDialog } from "@/components/print/document-dialog";
 import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
+import { useAuth } from "@/components/auth/auth-provider";
+import { ShipmentDetailPage, type ShipmentDetail } from "./shipments-workspace";
 
 type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number; on_time_measured: number };
 type DashboardData = {
@@ -274,13 +276,19 @@ function DashboardTooltip({
 
 export function ExecutiveDashboard() {
   const t = useT();
+  const { can } = useAuth();
+  const canViewOrders = can("nav.shipments");
   const [data, setData] = useState<DashboardData>(fallback);
   const [mode, setMode] = useState<"live" | "error" | "loading">("loading");
   const [range, setRange] = useState(() => presetRange("90 days"));
   const [compare, setCompare] = useState<CompareMode>("previous");
   const [filters, setFilters] = useState<Filters>({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" });
   const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [viewingOrder, setViewingOrder] = useState<LiveShipment | null>(null);
+  const dashboardScroll = useRef(0);
+  const ordersScroll = useRef({ top: 0, left: 0 });
+  const ordersViewport = useRef<HTMLDivElement>(null);
+  const orderButton = useRef<HTMLButtonElement | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [visibleShipments, setVisibleShipments] = useState<LiveShipment[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -443,29 +451,70 @@ export function ExecutiveDashboard() {
       </div>
     );
   }
+  function openOrder(order: LiveShipment, trigger: HTMLButtonElement | null) {
+    dashboardScroll.current = window.scrollY;
+    ordersScroll.current = {
+      top: ordersViewport.current?.scrollTop ?? 0,
+      left: ordersViewport.current?.scrollLeft ?? 0,
+    };
+    orderButton.current = trigger;
+    setViewingOrder(order);
+  }
+
+  function closeOrder() {
+    setViewingOrder(null);
+    requestAnimationFrame(() => {
+      ordersViewport.current?.scrollTo({ ...ordersScroll.current, behavior: "instant" });
+      window.scrollTo({ top: dashboardScroll.current, behavior: "instant" });
+      orderButton.current?.focus({ preventScroll: true });
+    });
+  }
+
   return (
-    <div className="space-y-5">
+    <>
+    {viewingOrder && (
+      <DashboardOrderView key={viewingOrder.id} order={viewingOrder} onClose={closeOrder} />
+    )}
+    <div hidden={Boolean(viewingOrder)} className={cn("space-y-5", viewingOrder && "hidden")}>
       <motion.section
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="rounded-[24px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]"
+        aria-label={t("Dashboard")}
+        className="rounded-2xl border border-[#dce8e3] bg-white shadow-sm"
       >
-        <div className="flex flex-col gap-4 border-b border-[#edf2ef] p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-[11px] font-black uppercase tracking-[.15em] text-[#ef6c3b]">
-              {t("Today at a glance")}
-            </p>
-            <h2 className="mt-1 text-2xl font-black tracking-[-.04em] text-[#102d27]">
-              {t("Dashboard")}
-            </h2>
-            <p className="mt-1 text-sm text-[#789088]">
-              {t("Bookings, trucks, money and drivers in one place.")}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3 py-2.5 sm:px-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <DateRangePicker
+              value={range}
+              presets={DASHBOARD_DATE_PRESETS}
+              onApply={(nextRange) => setRange(nextRange)}
+            />
+            <div role="group" aria-label={t("Compare with")} className="flex flex-wrap gap-0.5 rounded-xl bg-[#f2f7f5] p-0.5">
+              {([["last_year", "Last year"], ["previous", "Period before"], ["last_month", "Last month"]] as const).map(
+                ([value, item]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setCompare(value)}
+                    aria-pressed={compare === value}
+                    title={compare === value && data.period.compareFrom ? `${prettyDate(data.period.compareFrom)} – ${prettyDate(data.period.compareTo)}` : undefined}
+                    className={cn(
+                      "min-h-8 rounded-[10px] px-2.5 text-sm font-semibold transition-colors",
+                      compare === value
+                        ? "bg-[#0f5448] text-white"
+                        : "text-[#45665d] hover:bg-[#e5efeb]",
+                    )}
+                  >
+                    {t(item)}
+                  </button>
+                ),
+              )}
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={cn(
-                "inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold",
+                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold",
                 mode === "live"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : mode === "error"
@@ -481,8 +530,11 @@ export function ExecutiveDashboard() {
                   : t("Connecting...")}
             </span>
             <button
+              type="button"
               onClick={load}
-              className="grid size-10 place-items-center rounded-xl border border-[#dce8e3] text-[#31584f] hover:bg-[#f4f8f6]"
+              aria-label={t("Refresh")}
+              title={t("Refresh")}
+              className="grid size-9 place-items-center rounded-xl border border-[#dce8e3] text-[#31584f] hover:bg-[#f4f8f6]"
             >
               <RefreshCw
                 size={17}
@@ -492,51 +544,14 @@ export function ExecutiveDashboard() {
             <button
               type="button"
               onClick={() => setCreatingBooking(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ce4c20] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#b7411b]"
             >
               <Plus size={16} />
               {t("New booking")}
             </button>
           </div>
         </div>
-        <div className="grid gap-4 p-4 xl:grid-cols-[1.3fr_1fr]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
-              {t("Period")}
-            </span>
-            <DateRangePicker
-              value={range}
-              presets={DASHBOARD_DATE_PRESETS}
-              onApply={(nextRange) => setRange(nextRange)}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-start gap-2 xl:justify-end">
-            <span className="text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
-              {t("Compare with")}
-            </span>
-            {([["last_year", "Last year"], ["previous", "Period before"], ["last_month", "Last month"]] as const).map(
-              ([value, item]) => (
-                <button
-                  key={item}
-                  onClick={() => setCompare(value)}
-                  title={compare === value && data.period.compareFrom ? `${prettyDate(data.period.compareFrom)} – ${prettyDate(data.period.compareTo)}` : undefined}
-                  className={cn(
-                    "h-9 rounded-xl px-3 text-xs font-bold transition",
-                    compare === value
-                      ? "bg-[#ef6c3b] text-white"
-                      : "bg-[#f2f7f5] text-[#54736b] hover:bg-[#e8f1ee]",
-                  )}
-                >
-                  {t(item)}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-[#edf2ef] px-4 py-3">
-          <span className="me-1 text-[11px] font-black uppercase tracking-[.12em] text-[#8ba099]">
-            {t("Filters")}
-          </span>
+        <div role="group" aria-label={t("Filters")} className="flex flex-wrap items-center gap-1.5 border-t border-[#edf2ef] px-3 py-2.5 sm:px-4">
           {([
             ["origin", "All from-cities", data.options.hubs.map((x) => ({ value: x, label: x }))],
             ["corridor", "All routes", data.options.corridors.map((x) => ({ value: x, label: x.replace(">", " → ") }))],
@@ -560,9 +575,6 @@ export function ExecutiveDashboard() {
               <X size={13} /> {t("Clear {count}", { count: activeFilters })}
             </button>
           )}
-          <span className="ms-auto hidden text-xs font-medium text-[#8ba099] lg:block">
-            {prettyDate(data.period.from)} – {prettyDate(data.period.to)} · {t("{count} shipments", { count: data.current.shipments })} · {t("{count} active now", { count: data.shipments.active_shipments })}
-          </span>
         </div>
       </motion.section>
 
@@ -821,25 +833,29 @@ export function ExecutiveDashboard() {
         transition={{ delay: 0.34 }}
         className="overflow-hidden rounded-[24px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]"
       >
-        <div className="flex flex-col gap-3 border-b border-[#edf2ef] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 className="text-base font-black text-[#153d34]">
-              {t("Orders in this period")}
-            </h3>
-            <p className="mt-1 text-xs text-[#789088]">
-              {t("{count} orders match the selected period and filters", { count: data.recentTotal.toLocaleString() })}
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf2ef] px-5 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+            <div>
+              <h3 className="text-base font-black text-[#153d34]">
+                {t("Orders in this period")}
+              </h3>
+              <p className="mt-1 text-xs text-[#789088]">
+                {t("{count} orders match the selected period and filters", { count: data.recentTotal.toLocaleString() })}
+              </p>
+            </div>
+            <div className="relative w-72 max-w-full">
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#54736b]" />
+              <input
+                type="search"
+                aria-label={t("Search orders")}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("Search orders")}
+                className="h-9 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm text-[#153d34] outline-none focus:border-[#66a595] focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {searchOpen && (
-              <input
-                autoFocus
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("Order, bilty no., client, city, truck, driver…")}
-                className="h-9 w-64 rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-3 text-xs outline-none focus:border-[#66a595]"
-              />
-            )}
             <CustomSelect
               variant="compact"
               aria-label={t("Status filter")}
@@ -853,13 +869,10 @@ export function ExecutiveDashboard() {
               {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
               {t("Export")}
             </button>
-            <button onClick={() => { if (searchOpen && search) setSearch(""); setSearchOpen((v) => !v); }} className="inline-flex h-9 items-center gap-2 rounded-xl bg-[#edf7f4] px-3 text-xs font-bold text-[#0f5448]">
-              {searchOpen ? <X size={14} /> : <Search size={14} />}
-              {searchOpen ? t("Close search") : t("Search orders")}
-            </button>
           </div>
         </div>
         <div
+          ref={ordersViewport}
           className="max-h-[65vh] overflow-auto"
           onScroll={(event) => {
             const element = event.currentTarget;
@@ -883,12 +896,24 @@ export function ExecutiveDashboard() {
               {visibleShipments.map((shipment) => (
                 <tr
                   key={shipment.id}
-                  className="group transition hover:bg-[#f8fbfa]"
+                  onClick={canViewOrders ? (event) => openOrder(shipment, event.currentTarget.querySelector("button")) : undefined}
+                  className={cn("group transition", canViewOrders && "cursor-pointer hover:bg-[#edf7f4] focus-within:bg-[#edf7f4]")}
                 >
                   <td className="px-5 py-4">
-                    <p className="text-sm font-black text-[#163e35]">
-                      {shipment.shipment_number}
-                    </p>
+                    {canViewOrders ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openOrder(shipment, event.currentTarget);
+                        }}
+                        className="rounded-sm text-start text-sm font-black text-[#0f5448] group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
+                      >
+                        {shipment.shipment_number}
+                      </button>
+                    ) : (
+                      <p className="text-sm font-black text-[#163e35]">{shipment.shipment_number}</p>
+                    )}
                     <p className="mt-1 text-xs font-medium text-[#8ca19b]">
                       {shipment.consignment_number}
                     </p>
@@ -955,6 +980,50 @@ export function ExecutiveDashboard() {
         </div>
       </motion.section>
 
+    </div>
+    </>
+  );
+}
+
+function DashboardOrderView({ order, onClose }: { order: LiveShipment; onClose: () => void }) {
+  const t = useT();
+  const [detail, setDetail] = useState<ShipmentDetail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    heading.current?.focus({ preventScroll: true });
+    let active = true;
+    api.get<ShipmentDetail>(`/api/shipments/${order.id}`).then(
+      (shipment) => { if (active) setDetail(shipment); },
+      (failure) => { if (active) setError(failure instanceof Error ? failure.message : tr("Could not load shipment details")); },
+    );
+    return () => { active = false; };
+  }, [order.id]);
+
+  if (printing) {
+    return <DocumentDialog kind="bilty" id={order.id} presentation="page" onClose={() => setPrinting(false)} />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <header className="flex items-center gap-3 rounded-2xl border border-[#dce8e3] bg-white px-4 py-3">
+        <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dce8e3] px-3 text-sm font-semibold text-[#31584f] hover:bg-[#f2f7f5]">
+          <ArrowLeft size={16} className="rtl:rotate-180" />{t("Back to dashboard")}
+        </button>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-extrabold text-[#153d34]">{order.shipment_number}</h2>
+      </header>
+      {detail ? (
+        <ShipmentDetailPage shipment={detail} onPrint={() => setPrinting(true)} />
+      ) : error ? (
+        <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>
+      ) : (
+        <p role="status" className="flex min-h-32 items-center justify-center gap-2 rounded-2xl border border-[#dce8e3] bg-white text-sm text-[#54736b]">
+          <RefreshCw size={16} className="motion-safe:animate-spin" />{t("Loading shipment details…")}
+        </p>
+      )}
     </div>
   );
 }
