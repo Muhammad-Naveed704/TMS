@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiError, created, ok } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
-import { requirePermission } from "@/lib/server/auth";
+import { audit, auditSnapshot, requirePermission } from "@/lib/server/auth";
 import { readPaging } from "@/lib/server/paging";
 
 const expenseSchema = z.object({
@@ -83,13 +83,15 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const orgId = (await requirePermission("nav.expenses")).organizationId;
+    const actor = await requirePermission("nav.expenses");
+    const orgId = actor.organizationId;
     const input = expenseSchema.parse(await request.json());
     const expenseNumber = `EXP-${new Date().getFullYear()}-${`${Date.now()}`.slice(-7)}`;
     const result = await db().query(`INSERT INTO trip_expenses
       (organization_id, expense_number, vehicle_id, shipment_id, load_id, category, vendor, amount, status, liters, incurred_at, receipt_number, notes)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
       [orgId, expenseNumber, input.vehicle_id ?? null, input.shipment_id ?? null, input.load_id ?? null, input.category, input.vendor || input.category.charAt(0).toUpperCase() + input.category.slice(1), input.amount, input.status, input.liters ?? null, input.incurred_at, input.receipt_number || null, input.notes || null]);
+    await audit(actor, "expense.created", "expense", result.rows[0].id, { record: auditSnapshot(result.rows[0]) });
     return created(result.rows[0]);
   } catch (error) { return apiError(error); }
 }

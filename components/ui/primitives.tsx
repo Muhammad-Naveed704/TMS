@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 export function Button({ className, variant = "primary", size = "md", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "icon" }) {
   return <button className={cn(
     "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50",
-    variant === "primary" && "bg-indigo-600 text-white shadow-[0_5px_16px_rgba(79,70,229,.2)] hover:bg-indigo-700 focus-visible:ring-indigo-100",
-    variant === "secondary" && "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-slate-100",
-    variant === "ghost" && "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-100",
+    variant === "primary" && "bg-[#0f5448] text-white hover:bg-[#0b4239] focus-visible:ring-[#0f5448]/15",
+    variant === "secondary" && "border border-[#dce8e3] bg-white text-[#36574e] hover:bg-[#f2f7f5] focus-visible:ring-[#0f5448]/10",
+    variant === "ghost" && "text-[#54736b] hover:bg-[#f2f7f5] hover:text-[#153d34] focus-visible:ring-[#0f5448]/10",
     variant === "danger" && "bg-rose-50 text-rose-700 hover:bg-rose-100 focus-visible:ring-rose-100",
     size === "sm" && "h-9 px-3 text-sm",
     size === "md" && "h-11 px-4 text-sm",
@@ -47,7 +47,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   const initials = name.split(" ").map((part) => part[0]).slice(0, 2).join("");
   const palettes = ["bg-indigo-100 text-indigo-700", "bg-cyan-100 text-cyan-700", "bg-amber-100 text-amber-700", "bg-emerald-100 text-emerald-700"];
   const palette = palettes[name.length % palettes.length];
-  return <span className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold", palette, className)}>{initials}</span>;
+  return <span className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-xl text-xs font-semibold", palette, className)}>{initials}</span>;
 }
 
 export function toneForStatus(status: string): "success" | "warning" | "danger" | "info" | "neutral" {

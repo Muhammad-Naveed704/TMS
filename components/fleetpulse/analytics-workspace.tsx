@@ -16,7 +16,7 @@ import { api } from "@/lib/api-client";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
-import { PageLoader } from "@/components/ui/app-loader";
+import { PageSkeleton } from "@/components/ui/app-loader";
 import { label as codeLabel } from "@/lib/labels";
 import { useLanguage, useT } from "@/components/i18n/language-provider";
 import type { Vars } from "@/lib/i18n";
@@ -185,7 +185,7 @@ export function AnalyticsWorkspace() {
     }
   }
 
-  if (!ready) return <PageLoader message={t("Loading reports")} />;
+  if (!ready) return <PageSkeleton kind="dashboard" message={t("Loading reports")} />;
   return (
     <>
     {reportView && <ReportDetailView view={reportView} onBack={closeReport} />}
@@ -441,7 +441,7 @@ function ReportDetailView({ view, onBack }: { view: ReportView; onBack: () => vo
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             {subtitle && <p className="text-sm font-semibold text-[#52736a]">{subtitle}</p>}
-            <h2 ref={heading} tabIndex={-1} className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#153d34]">{title}</h2>
+            <h2 ref={heading} tabIndex={-1} className="mt-0.5 text-2xl font-bold tracking-tight text-[#153d34]">{title}</h2>
           </div>
           <p className="rounded-lg bg-[#edf7f4] px-3 py-2 text-sm font-medium text-[#31584f]" dir="ltr">{range.from} – {range.to}</p>
         </div>
@@ -450,7 +450,7 @@ function ReportDetailView({ view, onBack }: { view: ReportView; onBack: () => vo
         {stats.map(({ label, value }) => (
           <div key={label} className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
             <dt className="text-sm font-semibold text-[#52736a]">{t(label)}</dt>
-            <dd className="mt-1.5 text-xl font-extrabold tabular-nums text-[#153d34]">{value}</dd>
+            <dd className="mt-1.5 text-xl font-bold tabular-nums text-[#153d34]">{value}</dd>
           </div>
         ))}
       </dl>
@@ -480,17 +480,17 @@ function Kpi({ label, value, delta, note, icon: Icon, featured = false, lowerIsB
   const t = useT();
   const good = delta === null ? true : lowerIsBetter ? delta <= 0 : delta >= 0;
   return (
-    <motion.article initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn("relative overflow-hidden rounded-[22px] border p-5 shadow-[0_10px_35px_rgba(17,70,59,.06)]", featured ? "border-[#ef7040] bg-gradient-to-br from-[#ff8151] to-[#e95b28] text-white" : "border-[#dfe8e4] bg-white text-[#10211d]")}>
+    <motion.article initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn("relative overflow-hidden rounded-[22px] border p-5", featured ? "border-[#ef7040] bg-gradient-to-br from-[#ff8151] to-[#e95b28] text-white" : "border-[#dfe8e4] bg-white text-[#10211d]")}>
       <div className="flex items-start justify-between">
         <span className={cn("grid size-10 place-items-center rounded-xl", featured ? "bg-white/20" : "bg-[#edf7f4] text-[#0f5448]")}><Icon size={20} /></span>
         {delta !== null && (
-          <span title={t("compared with before")} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-extrabold", featured ? "bg-white/20 text-white" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>
+          <span title={t("compared with before")} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold", featured ? "bg-white/20 text-white" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>
             {delta >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{delta > 0 ? "+" : ""}{num(delta, 1)}%
           </span>
         )}
       </div>
       <p className={cn("mt-5 text-[13px] font-bold", featured ? "text-orange-50" : "text-[#698078]")}>{label}</p>
-      <p className="mt-1 text-[28px] font-black tracking-[-.045em]">{value}</p>
+      <p className="mt-1 text-[28px] font-semibold tracking-[-.045em]">{value}</p>
       <p className={cn("mt-2 text-xs", featured ? "text-orange-50/85" : "text-[#91a29d]")}>{note}</p>
     </motion.article>
   );
@@ -498,8 +498,8 @@ function Kpi({ label, value, delta, note, icon: Icon, featured = false, lowerIsB
 
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
-      <div className="border-b border-[#edf2ef] px-5 py-4"><h3 className="text-base font-black tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-1 truncate text-xs text-[#789088]">{subtitle}</p>}</div>
+    <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white">
+      <div className="border-b border-[#edf2ef] px-5 py-4"><h3 className="text-base font-semibold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-1 truncate text-xs text-[#789088]">{subtitle}</p>}</div>
       <div className="p-4">{children}</div>
     </section>
   );
@@ -517,7 +517,7 @@ function MoneyTooltip({ active, payload, label }: { active?: boolean; payload?: 
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-xl border border-[#dfe8e4] bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
-      <p className="mb-1 font-extrabold text-[#123f36]">{label}</p>
+      <p className="mb-1 font-semibold text-[#123f36]">{label}</p>
       {payload.map((item) => <p key={item.name} className="mt-1 font-semibold" style={{ color: item.color }}>{item.name}: {pkr(item.value, false)}</p>)}
     </div>
   );
@@ -529,7 +529,7 @@ function Meter({ value, warnBelow }: { value: number; warnBelow?: number }) {
   return (
     <div className="flex min-w-[120px] items-center gap-2">
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", warn ? "bg-[#ef6c3b]" : "bg-gradient-to-r from-[#0f5448] to-[#3ca58d]")} style={{ width: `${v}%` }} /></div>
-      <span className={cn("w-11 text-end text-xs font-black", warn ? "text-[#df5d2d]" : "text-[#54736b]")}>{num(v, 1)}%</span>
+      <span className={cn("w-11 text-end text-xs font-semibold", warn ? "text-[#df5d2d]" : "text-[#54736b]")}>{num(v, 1)}%</span>
     </div>
   );
 }
@@ -567,11 +567,11 @@ function PagedTable<T extends { id: string }>({
   }
 
   return (
-    <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
+    <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#edf2ef] px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#edf7f4] text-[#0f5448]"><Icon size={17} /></span>
-          <div><h3 className="text-base font-extrabold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p>}</div>
+          <div><h3 className="text-base font-semibold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p>}</div>
         </div>
         {search && (
           <div className="relative w-64 max-w-full">
@@ -605,7 +605,7 @@ function PagedTable<T extends { id: string }>({
       >
         <table className="w-full min-w-[860px] text-start">
           <thead className="sticky top-0 z-10">
-            <tr className={search ? "bg-[#f3f8f6] text-xs font-bold text-[#52736a]" : "bg-[#f7faf9] text-[11px] font-black uppercase tracking-[.08em] text-[#89a099]"}>
+            <tr className={search ? "bg-[#f3f8f6] text-xs font-bold text-[#52736a]" : "bg-[#f7faf9] text-[11px] font-semibold uppercase tracking-[.08em] text-[#89a099]"}>
               {columns.map((column) => (
                 <th scope="col" key={column.label} className={cn("px-4 py-2.5", column.align === "right" ? "text-end" : "text-start")}>{column.label}</th>
               ))}
@@ -730,8 +730,8 @@ tr:nth-child(even) td{background:#f7faf9}.foot{margin-top:18px;font-size:11px;co
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
-          <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
-            <div><Dialog.Title className="text-xl font-black tracking-tight">{t("Make report")}</Dialog.Title><Dialog.Description className="mt-1 text-sm text-emerald-100/80">{t("Uses the period and filters currently applied.")}</Dialog.Description></div>
+          <div className="flex items-start justify-between bg-[#0f5448] px-6 py-5 text-white">
+            <div><Dialog.Title className="text-xl font-bold tracking-tight">{t("Make report")}</Dialog.Title><Dialog.Description className="mt-1 text-sm text-emerald-100/80">{t("Uses the period and filters currently applied.")}</Dialog.Description></div>
             <Dialog.Close aria-label={t("Close")} className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
           </div>
           <div className="space-y-5 p-6">
@@ -742,7 +742,7 @@ tr:nth-child(even) td{background:#f7faf9}.foot{margin-top:18px;font-size:11px;co
                 {REPORTS.map((r) => (
                   <label key={r.key} className={cn("cursor-pointer rounded-xl border p-3 transition", type === r.key ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#dce8e3] hover:bg-[#f7faf9]")}>
                     <input type="radio" name="report" value={r.key} checked={type === r.key} onChange={() => setType(r.key)} className="sr-only" />
-                    <span className="flex items-center gap-2 text-sm font-black text-[#153d34]">{type === r.key ? <Check size={14} className="text-[#0f5448]" /> : <FileText size={14} className="text-[#8ba099]" />}{t(r.label)}</span>
+                    <span className="flex items-center gap-2 text-sm font-semibold text-[#153d34]">{type === r.key ? <Check size={14} className="text-[#0f5448]" /> : <FileText size={14} className="text-[#8ba099]" />}{t(r.label)}</span>
                     <span className="mt-1 block text-[11px] text-[#789088]">{t(r.description)}</span>
                   </label>
                 ))}
@@ -760,7 +760,7 @@ tr:nth-child(even) td{background:#f7faf9}.foot{margin-top:18px;font-size:11px;co
             </fieldset>
             <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4">
               <Dialog.Close asChild><button type="button" className="h-11 rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d]">{t("Cancel")}</button></Dialog.Close>
-              <button onClick={generate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729]">{format === "csv" ? <Download size={16} /> : <Printer size={16} />}{format === "csv" ? t("Download") : t("Print")}</button>
+              <button onClick={generate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239]">{format === "csv" ? <Download size={16} /> : <Printer size={16} />}{format === "csv" ? t("Download") : t("Print")}</button>
             </div>
           </div>
         </Dialog.Content>

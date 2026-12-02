@@ -11,6 +11,9 @@ import { ops } from "./ur/ops";
 import { records } from "./ur/records";
 import { admin } from "./ur/admin";
 import { print } from "./ur/print";
+import { reports } from "./ur/reports";
+import { money } from "./ur/money";
+import { login } from "./ur/login";
 
 export type Locale = "en" | "ur";
 export type Vars = Record<string, string | number | null | undefined>;
@@ -18,7 +21,7 @@ export const LOCALES: Locale[] = ["en", "ur"];
 export const LOCALE_STORAGE_KEY = "fp_lang";
 
 // Each screen group keeps its own dictionary file so several people can translate at once.
-const urdu: Record<string, string> = { ...common, ...layout, ...ops, ...records, ...admin, ...print };
+const urdu: Record<string, string> = { ...common, ...layout, ...ops, ...records, ...admin, ...print, ...reports, ...money, ...login };
 
 function fill(text: string, vars?: Vars) {
   if (!vars) return text;

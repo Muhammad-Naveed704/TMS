@@ -19,8 +19,9 @@ export type InvoiceLine = {
   shipment_number: string; consignment_number: string; origin_city: string; destination_city: string; cargo_description: string; cargo_weight_tons: number; packages: number | null;
   delivered_at: string | null; pickup_at: string | null; created_at: string; registration_number: string | null; amount: number;
 };
+export type InvoicePaymentLine = { id: string; receipt_number: string; amount: number | string; paid_at: string; method: string | null; bank_name: string | null; reference: string | null };
 export type Invoice = {
-  invoice_number: string; subtotal: number; tax_amount: number; total_amount: number; status: string; issued_on: string; due_on: string; paid_at: string | null;
+  invoice_number: string; subtotal: number; tax_amount: number; total_amount: number; amount_paid?: number | string; balance?: number | string; payments?: InvoicePaymentLine[]; status: string; issued_on: string; due_on: string; paid_at: string | null;
   payment_bank_name: string | null; payer_account_number: string | null; payer_iban: string | null; payment_reference: string | null; has_payment_receipt: boolean;
   items: InvoiceLine[];
   client_name: string; client_code: string; client_contact: string | null; client_phone: string | null; client_email: string | null; payment_terms_days: number;
@@ -162,12 +163,17 @@ export function InvoiceSheet({ data, lang = "en" }: { data: Invoice; lang?: Prin
   </article>;
 }
 
-/** A printable proof that the invoice total was received. */
+/** A printable proof of the money received on an invoice: every instalment, the total received and what is left. */
 export function PaidReceiptSheet({ data, lang = "en" }: { data: Invoice; lang?: PrintLang }) {
   const { L } = printText(lang);
+  const payments = data.payments ?? [];
+  const received = Number(data.amount_paid ?? data.total_amount);
+  const left = Math.max(0, Number(data.balance ?? Number(data.total_amount) - received));
+  const lastPaid = payments.length ? payments[payments.length - 1].paid_at : data.paid_at;
+  const full = left <= 0;
   return <article {...sheetProps(lang)} className={sheet}>
-    <Letterhead company={{ name: data.company_name, address: data.company_address, phone: data.company_phone, email: data.company_email, ntn: data.company_ntn, strn: data.company_strn }} docTitle={L("Payment receipt")} docNumber={`RCPT-${data.invoice_number}`}
-      right={<div className="mt-1 space-y-1 text-xs text-[#46675e]"><p>{L("Receipt date:")} <b>{date(data.paid_at)}</b></p><p>{L("Invoice no.:")} <b>{data.invoice_number}</b></p><p className="inline-block rounded border-2 border-emerald-600 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700">{L("Paid in full")}</p></div>} />
+    <Letterhead company={{ name: data.company_name, address: data.company_address, phone: data.company_phone, email: data.company_email, ntn: data.company_ntn, strn: data.company_strn }} docTitle={L("Payment receipt")} docNumber={payments.length === 1 ? payments[0].receipt_number : `RCPT-${data.invoice_number}`}
+      right={<div className="mt-1 space-y-1 text-xs text-[#46675e]"><p>{L("Receipt date:")} <b>{date(lastPaid)}</b></p><p>{L("Invoice no.:")} <b>{data.invoice_number}</b></p><p className={full ? "inline-block rounded border-2 border-emerald-600 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700" : "inline-block rounded border-2 border-amber-500 px-2 py-0.5 text-[11px] font-black uppercase text-amber-700"}>{full ? L("Paid in full") : L("Part paid")}</p></div>} />
     <section className="mt-6 grid grid-cols-2 gap-4 text-sm">
       <div className="rounded-lg border border-[#cfdcd7] p-4">
         <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Received from")}</p>
@@ -176,12 +182,20 @@ export function PaidReceiptSheet({ data, lang = "en" }: { data: Invoice; lang?: 
       </div>
       <div className="rounded-lg border border-[#cfdcd7] p-4">
         <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Amount received")}</p>
-        <p className="text-xl font-black text-[#0f5448]" dir="ltr">PKR {amount(data.total_amount, 2)}</p>
-        <p className="mt-1 text-xs text-[#46675e]">{L("Invoice")} {data.invoice_number}</p>
+        <p className="text-xl font-black text-[#0f5448]" dir="ltr">PKR {amount(received, 2)}</p>
+        <p className="mt-1 text-xs text-[#46675e]">{L("Invoice")} {data.invoice_number} · {L("Total")} <span dir="ltr">PKR {amount(data.total_amount, 2)}</span></p>
+        {!full && <p className="mt-0.5 text-xs font-bold text-amber-700">{L("Left to pay")} <span dir="ltr">PKR {amount(left, 2)}</span></p>}
       </div>
     </section>
-    <p className="mt-4 rounded-lg bg-[#f7faf9] px-4 py-3 text-sm">{L("Amount in words:")} <b dir="ltr">{rupeesInWords(data.total_amount)}</b></p>
-    <section className="mt-6 rounded-lg border border-[#cfdcd7] p-4 text-sm">
+    <p className="mt-4 rounded-lg bg-[#f7faf9] px-4 py-3 text-sm">{L("Amount in words:")} <b dir="ltr">{rupeesInWords(received)}</b></p>
+    {payments.length > 1 && <section className="mt-6 rounded-lg border border-[#cfdcd7] p-4 text-sm">
+      <h2 className="mb-3 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Payments received")}</h2>
+      <table className="w-full text-start text-xs">
+        <thead><tr className="border-b border-[#dce8e3] text-[9px] font-black uppercase tracking-wider text-[#789088]"><th className="py-1.5 text-start">{L("Receipt no.")}</th><th className="py-1.5 text-start">{L("Payment date")}</th><th className="py-1.5 text-start">{L("How paid")}</th><th className="py-1.5 text-start">{L("Reference")}</th><th className="py-1.5 text-end">{L("Amount")}</th></tr></thead>
+        <tbody className="divide-y divide-[#edf2ef]">{payments.map((p) => <tr key={p.id}><td className="py-1.5 font-bold">{p.receipt_number}</td><td className="py-1.5">{date(p.paid_at)}</td><td className="py-1.5">{p.method ? L(label("payMethod", p.method)) : "—"}</td><td className="py-1.5">{[p.bank_name, p.reference].filter(Boolean).join(" · ") || "—"}</td><td className="py-1.5 text-end font-bold" dir="ltr">{amount(Number(p.amount), 2)}</td></tr>)}</tbody>
+      </table>
+    </section>}
+    {payments.length <= 1 && <section className="mt-6 rounded-lg border border-[#cfdcd7] p-4 text-sm">
       <h2 className="mb-3 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Payment details")}</h2>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
         <ReceiptDetail label={L("Payment date")} value={date(data.paid_at)} />
@@ -190,7 +204,7 @@ export function PaidReceiptSheet({ data, lang = "en" }: { data: Invoice; lang?: 
         <ReceiptDetail label={L("Payer IBAN")} value={data.payer_iban} />
         <ReceiptDetail label={L("Payment reference / transaction ID")} value={data.payment_reference} />
       </dl>
-    </section>
+    </section>}
     <section className="mt-12 grid grid-cols-2 gap-8 text-center text-xs text-[#46675e]">
       <div><div className="h-10 border-b border-[#153d34]" /><p className="mt-2 font-semibold">{L("Received by")}</p></div>
       <div><div className="h-10 border-b border-[#153d34]" /><p className="mt-2 font-semibold">{L("Authorised signature & stamp")}</p></div>

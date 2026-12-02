@@ -2,14 +2,16 @@ import { z } from "zod";
 import { apiError, ok } from "@/lib/server/api";
 import { audit, requireUser } from "@/lib/server/auth";
 import { AuthError } from "@/lib/server/auth-errors";
+import type { AuthUser } from "@/lib/server/auth";
+import { hideOwners } from "@/lib/server/owner";
 import { db, transaction } from "@/lib/server/db";
 import { canToggleModule, profileFlags, profileSelect, userModules } from "@/lib/server/profiles";
 
 type Context = { params: Promise<{ id: string }> };
 const schema = z.object({ permission_id: z.uuid(), active: z.boolean() });
 
-async function loadProfile(orgId: string, id: string) {
-  return (await db().query(`${profileSelect} WHERE u.organization_id = $1 AND u.id = $2 GROUP BY u.id`, [orgId, id])).rows[0] ?? null;
+async function loadProfile(actor: AuthUser, id: string) {
+  return (await db().query(`${profileSelect} WHERE u.organization_id = $1 AND u.id = $2${hideOwners(actor)} GROUP BY u.id`, [actor.organizationId, id])).rows[0] ?? null;
 }
 
 /** Tabs a user gets from their roles and whether each is on for them (Team & roles → Tabs). */
@@ -17,7 +19,7 @@ export async function GET(_request: Request, { params }: Context) {
   try {
     const actor = await requireUser();
     const { id } = await params;
-    const profile = await loadProfile(actor.organizationId, id);
+    const profile = await loadProfile(actor, id);
     if (!profile) return Response.json({ error: "User not found" }, { status: 404 });
     if (!profileFlags(actor, profile).editable) throw new AuthError("You can only manage tabs for yourself or for people below your level.", 403);
     const modules = (await userModules(db(), id)).map((m) => ({ ...m, can_toggle: canToggleModule(actor, profile, m) }));
@@ -35,7 +37,7 @@ export async function PATCH(request: Request, { params }: Context) {
     const { id } = await params;
     const input = schema.parse(await request.json());
     const changed = await transaction(async (client) => {
-      const profile = (await client.query(`${profileSelect} WHERE u.organization_id = $1 AND u.id = $2 GROUP BY u.id`, [actor.organizationId, id])).rows[0];
+      const profile = (await client.query(`${profileSelect} WHERE u.organization_id = $1 AND u.id = $2${hideOwners(actor)} GROUP BY u.id`, [actor.organizationId, id])).rows[0];
       if (!profile) throw new AuthError("User not found", 403);
       const row = (await userModules(client, id)).find((m) => m.id === input.permission_id);
       if (!row) throw new AuthError("This tab is not given to the user by any of their roles", 403);

@@ -19,6 +19,7 @@ const routePermissions: Array<{ prefix: string; anyOf: string[] }> = [
   { prefix: "/expenses", anyOf: ["nav.expenses"] },
   { prefix: "/invoices", anyOf: ["nav.invoices"] },
   { prefix: "/analytics", anyOf: ["nav.analytics"] },
+  { prefix: "/profit", anyOf: ["nav.profit"] },
   { prefix: "/compliance", anyOf: ["nav.compliance"] },
   { prefix: "/import", anyOf: ["data.import"] },
   { prefix: "/", anyOf: ["nav.control_tower"] },
@@ -36,6 +37,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && !user && !publicRoute) router.replace("/login");
   }, [loading, user, publicRoute, router]);
+  // Company rule: Super Admins must turn on two-step login before using the app.
+  const mustSetUpTwoStep = Boolean(user?.twoFactorRequired) && !publicRoute;
+  useEffect(() => {
+    if (mustSetUpTwoStep && pathname !== "/settings") router.replace("/settings?tab=two-factor");
+  }, [mustSetUpTwoStep, pathname, router]);
   if (platformRoute) return <>{children}</>;
   if (publicRoute) return <>{children}</>;
   if (loading || !user)
@@ -63,11 +69,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {authorized ? (
             children
           ) : (
-            <section className="mx-auto mt-16 max-w-xl rounded-[18px] border border-[#dce8e3] bg-white p-8 text-center shadow-[0_18px_55px_rgba(17,70,59,.08)]">
+            <section className="mx-auto mt-16 max-w-xl rounded-[18px] border border-[#dce8e3] bg-white p-8 text-center">
               <div className="mx-auto grid size-12 place-items-center rounded-xl bg-orange-50 text-xl">
                 🔒
               </div>
-              <h1 className="mt-4 text-2xl font-black tracking-tight text-[#123f36]">
+              <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#123f36]">
                 {t("No access")}
               </h1>
               <p className="mt-2 text-sm leading-6 text-[#6e8880]">
@@ -75,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </p>
               <button
                 onClick={() => router.push("/")}
-                className="mt-5 h-10 rounded-lg bg-[#0f5448] px-5 text-sm font-extrabold text-white"
+                className="mt-5 h-10 rounded-lg bg-[#0f5448] px-5 text-sm font-semibold text-white"
               >
                 {t("Back to dashboard")}
               </button>

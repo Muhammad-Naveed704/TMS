@@ -19,6 +19,7 @@ INSERT INTO permissions (code, name, description, module, sort_order) VALUES
 ('nav.expenses', 'Manage fuel & expenses', 'Create and reconcile operating expenses', 'Finance', 90),
 ('nav.invoices', 'Manage accounts & billing', 'Access invoices and receivables', 'Finance', 100),
 ('nav.analytics', 'View analytics', 'Access performance analytics', 'Intelligence', 110),
+('nav.profit', 'View trip profit', 'Profit and loss per trip, truck, route and customer', 'Intelligence', 115),
 ('nav.compliance', 'Manage compliance', 'Access safety and compliance records', 'Intelligence', 120),
 ('settings.manage', 'Manage workspace settings', 'Update organization and operational preferences', 'Administration', 130),
 ('users.manage', 'Manage users', 'Create, edit, suspend and delete users', 'Administration', 140),
@@ -41,10 +42,10 @@ INSERT INTO role_permissions (role_id, permission_id)
 SELECT '70000000-0000-4000-8000-000000000002', id FROM permissions WHERE code IN ('nav.control_tower','nav.shipments','nav.tracking','nav.routes','nav.fleet','nav.drivers','nav.clients','nav.maintenance')
 ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (role_id, permission_id)
-SELECT '70000000-0000-4000-8000-000000000003', id FROM permissions WHERE code IN ('nav.control_tower','nav.expenses','nav.invoices','nav.analytics')
+SELECT '70000000-0000-4000-8000-000000000003', id FROM permissions WHERE code IN ('nav.control_tower','nav.expenses','nav.invoices','nav.analytics','nav.profit')
 ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (role_id, permission_id)
-SELECT '70000000-0000-4000-8000-000000000004', id FROM permissions WHERE code IN ('nav.control_tower','nav.tracking','nav.analytics','nav.compliance')
+SELECT '70000000-0000-4000-8000-000000000004', id FROM permissions WHERE code IN ('nav.control_tower','nav.tracking','nav.analytics','nav.profit','nav.compliance')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO users (id, organization_id, name, email, phone, job_title, password_hash, status, force_password_change)

@@ -149,7 +149,7 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
   if (presentation === "page") {
     if (!open) return null;
     return (
-      <section className="mx-auto w-full max-w-5xl overflow-hidden rounded-[24px] border border-[#dce8e3] bg-white shadow-[0_12px_38px_rgba(17,70,59,.06)]">
+      <section className="mx-auto w-full max-w-5xl overflow-hidden rounded-[24px] border border-[#dce8e3] bg-white">
         <BookingForm shipmentId={shipment?.id} onSaved={saved} onCancel={() => setOpen(false)} />
       </section>
     );
@@ -161,7 +161,7 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
         {!controlled && (
           <Dialog.Trigger asChild>
             {trigger ?? (
-              <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:-translate-y-0.5 hover:bg-[#db5729]">
+              <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition hover:bg-[#0b4239]">
                 <Plus size={17} />
                 {t("New booking")}
               </button>
@@ -171,9 +171,9 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[26px] border border-white/40 bg-white shadow-2xl outline-none">
-            <div className="flex items-start justify-between bg-gradient-to-r from-[#0d4d42] to-[#17675a] px-6 py-5 text-white">
+            <div className="flex items-start justify-between bg-[#0f5448] px-6 py-5 text-white">
               <div>
-                <Dialog.Title className="text-xl font-black tracking-tight">
+                <Dialog.Title className="text-xl font-bold tracking-tight">
                   {editing ? t("Edit booking") : t("New booking")}
                 </Dialog.Title>
                 <Dialog.Description className="mt-1 text-sm text-emerald-100/80">
@@ -358,14 +358,14 @@ function BookingForm({ shipmentId, onSaved, onCancel }: { shipmentId?: string; o
         type="button"
         onClick={() => setShowMore((v) => !v)}
         aria-expanded={showMore}
-        className="flex items-center justify-between rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-4 py-3 text-start text-sm font-extrabold text-[#0f5448] hover:bg-[#eef6f3] sm:col-span-2"
+        className="flex items-center justify-between rounded-xl border border-[#dce8e3] bg-[#f7faf9] px-4 py-3 text-start text-sm font-semibold text-[#0f5448] hover:bg-[#eef6f3] sm:col-span-2"
       >
         {t("More details (optional)")}
         <ChevronDown size={16} className={cn("transition-transform", showMore && "rotate-180")} />
       </button>
       {showMore && (
         <>
-          <p className="text-[11px] font-black uppercase tracking-[.12em] text-[#ef6c3b] sm:col-span-2">{t("Printed on the bilty")}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-[#5f7e75] sm:col-span-2">{t("Printed on the bilty")}</p>
           <FloatingInput label={t("From address")} placeholder={t("e.g. Plot 12, SITE Area")} value={form.origin_address} onChange={(e) => set("origin_address", e.target.value)} />
           <FloatingInput label={t("To address")} placeholder={t("e.g. Sundar Industrial Estate")} value={form.destination_address} onChange={(e) => set("destination_address", e.target.value)} />
           <FloatingInput label={t("Receiver name")} placeholder={t("e.g. Al-Noor Traders")} value={form.consignee_name} onChange={(e) => set("consignee_name", e.target.value)} />
@@ -384,7 +384,7 @@ function BookingForm({ shipmentId, onSaved, onCancel }: { shipmentId?: string; o
         </Button>
         <button
           disabled={saving}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-extrabold text-white hover:bg-[#0b4138] disabled:opacity-60"
+          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white hover:bg-[#0b4138] disabled:opacity-60"
         >
           {saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}
           {shipmentId ? t("Save changes") : t("Save & make bilty")}

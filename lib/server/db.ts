@@ -10,7 +10,6 @@ types.setTypeParser(20, (value: string) => Number(value));
 types.setTypeParser(1082, (value: string) => value);
 
 declare global {
-  // eslint-disable-next-line no-var
   var fleetpulsePool: Pool | undefined;
 }
 

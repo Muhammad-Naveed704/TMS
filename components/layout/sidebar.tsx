@@ -19,6 +19,7 @@ import {
   Settings,
   ShieldCheck,
   Truck,
+  TrendingUp,
   Upload,
   Users,
   Wrench,
@@ -96,6 +97,12 @@ const intelligence = [
     permission: "nav.analytics",
   },
   {
+    label: "Trip profit",
+    href: "/profit",
+    icon: TrendingUp,
+    permission: "nav.profit",
+  },
+  {
     label: "Safety & documents",
     href: "/compliance",
     icon: ShieldCheck,
@@ -157,7 +164,7 @@ function NavGroup({
                   className={cn(
                     "group flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
                     active
-                      ? "bg-white text-[#103f36] shadow-[0_8px_22px_rgba(4,39,33,.2)]"
+                      ? "bg-[#1f7a68] font-semibold text-white ring-1 ring-inset ring-white/10"
                       : "text-emerald-100/65 hover:bg-white/[.08] hover:text-white",
                   )}
                 >
@@ -165,7 +172,7 @@ function NavGroup({
                     className={cn(
                       "grid size-8 place-items-center rounded-lg",
                       active
-                        ? "bg-[#ef6c3b] text-white shadow-lg shadow-orange-950/20"
+                        ? "text-white"
                         : "group-hover:text-white",
                     )}
                   >
@@ -179,7 +186,7 @@ function NavGroup({
                         // Fixed height + line-height 1 + grid centring keeps the number in the middle (also in Urdu).
                         "inline-grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 font-[family-name:var(--font-sans)] text-[11px] leading-none font-bold tabular-nums",
                         active
-                          ? "bg-orange-50 text-[#db5729]"
+                          ? "bg-white text-[#0f5448]"
                           : "bg-white/[.08] text-emerald-100/60",
                       )}
                     >
@@ -222,12 +229,12 @@ export function Sidebar({
         )}
       >
         <div className="mb-4 flex min-h-12 shrink-0 items-center gap-3 px-2">
-          <div className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b] shadow-[0_8px_28px_rgba(239,108,59,.3)]">
+          <div className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#ef6c3b]">
             <Truck size={22} strokeWidth={2.5} />
             <span className="absolute -bottom-2 -end-1 size-5 rounded-full bg-cyan-400/50 blur-md" />
           </div>
           <div>
-            <div className="text-[17px] font-extrabold tracking-[-.03em]">
+            <div className="text-[17px] font-semibold tracking-[-.03em]">
               FleetPulse
             </div>
             <div className="text-[10px] font-bold uppercase tracking-[.16em] text-orange-200">

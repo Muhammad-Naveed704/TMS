@@ -10,7 +10,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { cn } from "@/lib/utils";
 import { label } from "@/lib/labels";
-import { PageLoader } from "@/components/ui/app-loader";
+import { PageSkeleton } from "@/components/ui/app-loader";
 import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
 
@@ -90,17 +90,17 @@ export function DispatchBoard() {
     { key: "done", title: "Completed", tone: "bg-emerald-500", count: done.length },
   ] as const;
 
-  if (!ready) return <PageLoader message={t("Loading trip planning")} />;
+  if (!ready) return <PageSkeleton kind="board" stats={0} message={t("Loading trip planning")} />;
   if (dialog) return <LoadDialog key={dialog.mode === "edit" ? dialog.load.id : `new-${dialog.preselect ?? ""}`} state={dialog} board={board} onClose={() => setDialog(null)} onSaved={() => { setDialog(null); load(); }} />;
   return <>
     <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
-        <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t("Trip planning")}</h2>
+        <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t("Trip planning")}</h2>
         <p className="mt-1 text-sm text-[#789088]">{t("Put shipments on a truck, pick a driver, start the trip.")}</p>
       </div>
       <div className="flex gap-2">
         <button onClick={load} aria-label={t("Refresh")} className="grid size-11 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#54736b]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
-        <button onClick={() => setDialog({ mode: "create" })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:bg-[#db5729]"><Plus size={17} />{t("Create load")}</button>
+        <button onClick={() => setDialog({ mode: "create" })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition hover:bg-[#0b4239]"><Plus size={17} />{t("Create load")}</button>
       </div>
     </div>
 
@@ -118,27 +118,27 @@ export function DispatchBoard() {
       {columns.map((column) => <section key={column.key} className="flex h-[calc(100vh-290px)] min-h-[440px] w-[310px] shrink-0 flex-col rounded-2xl bg-[#f1f6f4] p-3 xl:w-auto">
         <div className="mb-3 flex shrink-0 items-center gap-2 px-1">
           <span className={cn("size-2.5 rounded-full", column.tone)} />
-          <h3 className="text-sm font-extrabold text-[#2a4a42]">{t(column.title)}</h3>
+          <h3 className="text-sm font-semibold text-[#2a4a42]">{t(column.title)}</h3>
           <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#698078] shadow-sm">{column.count}</span>
         </div>
         <div className="scrollbar-thin -me-1 min-h-0 flex-1 space-y-3 overflow-y-auto pe-1">
           {column.key === "unassigned" && unassigned.slice(0, shown("unassigned")).map((shipment) => <article key={shipment.id} className="rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-2"><strong className="text-sm text-[#153d34]">{shipment.shipment_number}</strong><span className="text-xs font-black text-[#153d34]">{money(shipment.freight_amount)}</span></div>
+            <div className="flex items-start justify-between gap-2"><strong className="text-sm text-[#153d34]">{shipment.shipment_number}</strong><span className="text-xs font-semibold text-[#153d34]">{money(shipment.freight_amount)}</span></div>
             <p className="mt-1 text-xs text-[#789088]">{shipment.client_name}</p>
-            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#54736b]"><MapPin size={13} className="text-[#ef6c3b]" />{shipment.origin_city} → {shipment.destination_city}</p>
+            <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#54736b]"><MapPin size={13} className="text-[#9fb2ac]" />{shipment.origin_city} → {shipment.destination_city}</p>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-[#849b94]"><Package size={13} />{shipment.cargo_description} · {tons(shipment.cargo_weight_tons)}</p>
             <div className="mt-3 flex gap-2 border-t border-[#edf2ef] pt-3">
-              <button onClick={() => setDialog({ mode: "create", preselect: shipment.id })} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#df5d2d]"><Plus size={14} />{t("New load")}</button>
+              <button onClick={() => setDialog({ mode: "create", preselect: shipment.id })} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0f5448] hover:underline"><Plus size={14} />{t("New load")}</button>
               {planned.length > 0 && <AddToLoadMenu shipment={shipment} loads={planned} onDone={load} />}
             </div>
           </article>)}
           {column.key === "planned" && planned.slice(0, shown("planned")).map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
             <button type="button" onClick={() => setDialog({ mode: "edit", load: row })} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors border border-[#dce8e3] bg-white text-[#45665d] hover:bg-[#f2f7f5]"><Pencil size={13} />{t("Edit")}</button>
             <button type="button" onClick={() => act(row, "cancel")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors text-[#789088] hover:bg-rose-50 hover:text-rose-600">{t("Cancel")}</button>
-            <button type="button" disabled={busyId === row.id} onClick={() => act(row, "start")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors ms-auto bg-[#0f5448] font-black text-white hover:bg-[#0b4239] disabled:opacity-50">{t("Start trip")}<ChevronRight size={14} className="rtl:rotate-180" /></button>
+            <button type="button" disabled={busyId === row.id} onClick={() => act(row, "start")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors ms-auto bg-[#0f5448] font-semibold text-white hover:bg-[#0b4239] disabled:opacity-50">{t("Start trip")}<ChevronRight size={14} className="rtl:rotate-180" /></button>
           </LoadCard>)}
           {column.key === "active" && active.slice(0, shown("active")).map((row) => <LoadCard key={row.id} load={row} busy={busyId === row.id}>
-            <button type="button" disabled={busyId === row.id} onClick={() => act(row, "complete")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors ms-auto bg-[#ef6c3b] font-black text-white hover:bg-[#db5729] disabled:opacity-50"><Check size={14} />{t("Complete load")}</button>
+            <button type="button" disabled={busyId === row.id} onClick={() => act(row, "complete")} className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition-colors ms-auto border border-[#cfe0da] bg-white text-[#0f5448] hover:border-[#0f5448] hover:bg-[#f2f7f5] disabled:opacity-50"><Check size={14} />{t("Complete load")}</button>
           </LoadCard>)}
           {column.key === "done" && done.slice(0, shown("done")).map((row) => <LoadCard key={row.id} load={row} busy={false} compact />)}
           {column.count > shown(column.key) && <button onClick={() => more(column.key)} className="w-full rounded-xl border border-dashed border-[#b8cec7] bg-white/60 py-2.5 text-xs font-bold text-[#0f5448] hover:bg-white">{t("Show {count} more of {total}", { count: Math.min(PAGE, column.count - shown(column.key)), total: column.count - shown(column.key) })}</button>}
@@ -158,13 +158,13 @@ function LoadCard({ load, busy, children, compact = false }: { load: Load; busy:
   const freight = load.shipments.reduce((sum, s) => sum + Number(s.freight_amount), 0);
   const timeLabel = load.status === "planned" ? when(load.planned_departure_at) && t("Leaves {time}", { time: when(load.planned_departure_at) }) : load.status === "in_transit" ? t("Left {time}", { time: when(load.departed_at) }) : t("Done {time}", { time: when(load.completed_at) });
   if (!open) return <button onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-xl border border-[#dce8e3] bg-white px-3 py-2.5 text-start shadow-sm transition hover:border-[#9ebdb2]">
-    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-xs font-black text-[#153d34]"><Layers size={12} className="text-[#ef6c3b]" />{load.load_number}<span className="font-semibold text-[#789088]">· {load.registration_number}</span></span><span className="mt-0.5 block truncate text-[11px] text-[#54736b]">{load.origin_city} → {load.destination_city} · {t("{count} shipments", { count: load.shipments.length })} · {money(freight)}</span></span>
+    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 text-xs font-semibold text-[#153d34]"><Layers size={12} className="text-[#9fb2ac]" />{load.load_number}<span className="font-semibold text-[#789088]">· {load.registration_number}</span></span><span className="mt-0.5 block truncate text-[11px] text-[#54736b]">{load.origin_city} → {load.destination_city} · {t("{count} shipments", { count: load.shipments.length })} · {money(freight)}</span></span>
     <span className="shrink-0 text-end text-[10px] text-[#8ba099]">{when(load.completed_at)}<ChevronDown size={13} className="ms-auto mt-0.5" /></span>
   </button>;
   return <article className={cn("rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm transition", busy && "opacity-60")}>
     {compact && <button onClick={() => setOpen(false)} className="float-end -me-1 -mt-1 grid size-6 place-items-center rounded-md text-[#8ba099] hover:bg-[#f2f7f5]" aria-label={t("Collapse")}><ChevronDown size={14} className="rotate-180" /></button>}
     <div className="flex items-start justify-between gap-2">
-      <div className="min-w-0"><strong className="flex items-center gap-1.5 text-sm text-[#153d34]"><Layers size={14} className="text-[#ef6c3b]" />{load.load_number}</strong><p className="mt-1 text-xs font-semibold text-[#54736b]">{load.origin_city} → {load.destination_city}</p></div>
+      <div className="min-w-0"><strong className="flex items-center gap-1.5 text-sm text-[#153d34]"><Layers size={14} className="text-[#9fb2ac]" />{load.load_number}</strong><p className="mt-1 text-xs font-semibold text-[#54736b]">{load.origin_city} → {load.destination_city}</p></div>
       <span className="rounded-md bg-[#edf7f4] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5448]">{load.shipments.length === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: load.shipments.length })}</span>
     </div>
     <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
@@ -176,9 +176,11 @@ function LoadCard({ load, busy, children, compact = false }: { load: Load; busy:
       <div className="mt-1 h-1.5 rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", fill > 90 ? "bg-[#ef6c3b]" : "bg-[#0f5448]")} style={{ width: `${fill}%` }} /></div>
     </div>
     <ul className="mt-3 space-y-1">
-      {load.shipments.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 text-[11px]"><span className="truncate text-[#54736b]"><b className="text-[#153d34]">{s.shipment_number}</b> · {s.client_name} → {s.destination_city}</span><span className={cn("shrink-0 rounded px-1 text-[9px] font-black uppercase", s.status === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-500")}>{t(label("shipment", s.status))}</span></li>)}
+      {load.shipments.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 text-[11px]"><span className="truncate text-[#54736b]"><b className="text-[#153d34]">{s.shipment_number}</b> · {s.client_name} → {s.destination_city}</span><span className={cn("shrink-0 rounded px-1 text-[9px] font-semibold uppercase", s.status === "delivered" ? "bg-emerald-50 text-emerald-700" : "bg-slate-50 text-slate-500")}>{t(label("shipment", s.status))}</span></li>)}
     </ul>
     <div className="mt-3 flex justify-between text-[11px] text-[#789088]"><span>{t("Charges")} <b className="text-[#153d34]">{money(freight)}</b></span>{Number(load.expense_total) > 0 && <span>{t("Expenses")} <b className="text-[#df5d2d]">{money(load.expense_total)}</b></span>}</div>
+    {/* Profit = kiraya minus this trip's expenses (more detail on the Trip profit page). */}
+    {Number(load.expense_total) > 0 && <p className={cn("mt-1 text-[11px] font-bold", freight - Number(load.expense_total) < 0 ? "text-rose-600" : "text-emerald-700")}>{freight - Number(load.expense_total) < 0 ? t("Loss") : t("Profit")} {money(Math.abs(freight - Number(load.expense_total)))}</p>}
     {timeLabel && <p className="mt-1 text-[10px] text-[#8ba099]">{timeLabel}</p>}
     {children && <div className="mt-3 flex items-center gap-1.5 border-t border-[#edf2ef] pt-3">{children}</div>}
   </article>;
@@ -254,7 +256,7 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
         <ArrowLeft size={17} className="rtl:rotate-180" />
       </button>
       <div>
-        <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{editing ? t("Edit {load}", { load: editing.load_number }) : t("Create load")}</h2>
+        <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{editing ? t("Edit {load}", { load: editing.load_number }) : t("Create load")}</h2>
         <p className="mt-1 text-sm text-[#789088]">{t("Pick a truck and driver, then choose the shipments that travel together.")}</p>
       </div>
     </header>
@@ -282,7 +284,7 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
           <FloatingTextarea label={t("Notes for driver / office")} placeholder={t("e.g. Loading at Gate 3, call client 30 min before arrival")} containerClassName="sm:col-span-2" value={notes} onChange={(event) => setNotes(event.target.value)} />
           <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4 sm:col-span-2">
             <Button type="button" variant="secondary" onClick={onClose}>{t("Cancel")}</Button>
-            <button disabled={saving || !vehicleId || !driverId || (!editing && !selected.length) || over} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{editing ? t("Save load") : t("Create load")}</button>
+            <button disabled={saving || !vehicleId || !driverId || (!editing && !selected.length) || over} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{editing ? t("Save load") : t("Create load")}</button>
           </div>
         </form>
     </Card>

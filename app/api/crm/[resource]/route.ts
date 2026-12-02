@@ -1,6 +1,6 @@
 import { apiError, created, ok } from "@/lib/server/api";
-import { createResource, isCRMResource, listResource } from "@/lib/server/crm";
-import { requirePermission } from "@/lib/server/auth";
+import { auditEntity, createResource, isCRMResource, listResource } from "@/lib/server/crm";
+import { audit, auditSnapshot, requirePermission } from "@/lib/server/auth";
 import { readPaging } from "@/lib/server/paging";
 
 type Context = { params: Promise<{ resource: string }> };
@@ -23,6 +23,8 @@ export async function POST(request: Request, { params }: Context) {
     const { resource } = await params;
     if (!isCRMResource(resource)) return Response.json({ error: "Unknown CRM resource" }, { status: 404 });
     const actor = await requirePermission(permissions[resource]);
-    return created(await createResource(resource, actor.organizationId, await request.json()));
+    const record = await createResource(resource, actor.organizationId, await request.json());
+    await audit(actor, `${auditEntity[resource]}.created`, auditEntity[resource], record?.id, { record: auditSnapshot(record) });
+    return created(record);
   } catch (error) { return apiError(error); }
 }

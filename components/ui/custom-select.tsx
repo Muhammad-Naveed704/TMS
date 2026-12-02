@@ -98,7 +98,7 @@ export function CustomSelect({
                       "border-rose-400 data-[state=open]:border-rose-500 data-[state=open]:ring-rose-500/15",
                   )
                 : cn(
-                    "h-10 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-extrabold text-[#45665d]",
+                    "h-10 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-semibold text-[#45665d]",
                     "hover:border-[#9ebdb2] hover:bg-[#f8fbfa]",
                     "data-[state=open]:border-[#0f5448] data-[state=open]:ring-4 data-[state=open]:ring-[#0f5448]/10",
                   ),
@@ -149,7 +149,7 @@ export function CustomSelect({
                 "pointer-events-none absolute start-3 origin-left select-none transition-all duration-200 ease-out rtl:origin-right",
                 floated
                   ? cn(
-                      "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-extrabold tracking-[0.02em]",
+                      "top-0 -translate-y-1/2 rounded px-1.5 text-[11px] font-semibold tracking-[0.02em]",
                       labelBgClassName,
                       error
                         ? "text-rose-600"

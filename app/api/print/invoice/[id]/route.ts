@@ -1,6 +1,7 @@
 import { apiError, ok } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
 import { requirePermission } from "@/lib/server/auth";
+import { invoiceBalanceSql, invoiceDisplayStatusSql, listInvoicePayments } from "@/lib/server/invoices";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -10,10 +11,12 @@ export async function GET(_request: Request, { params }: Context) {
     const user = await requirePermission("nav.invoices");
     const { id } = await params;
     const result = await db().query(
-      `SELECT i.id, i.invoice_number, i.subtotal, i.tax_amount, i.total_amount, i.issued_on, i.due_on, i.paid_at,
+      `SELECT i.id, i.invoice_number, i.subtotal, i.tax_amount, i.total_amount, i.amount_paid, ${invoiceBalanceSql("i")} AS balance,
+         i.issued_on, i.due_on, i.paid_at,
          i.payment_bank_name, i.payer_account_number, i.payer_iban, i.payment_reference,
-         EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = i.id AND pr.organization_id = i.organization_id) AS has_payment_receipt,
-         CASE WHEN i.status = 'sent' AND i.due_on < CURRENT_DATE THEN 'overdue' ELSE i.status::text END AS status,
+         (EXISTS (SELECT 1 FROM invoice_payments pp WHERE pp.invoice_id = i.id AND pp.proof_data IS NOT NULL)
+           OR EXISTS (SELECT 1 FROM invoice_payment_receipts pr WHERE pr.invoice_id = i.id AND pr.organization_id = i.organization_id)) AS has_payment_receipt,
+         ${invoiceDisplayStatusSql("i")} AS status,
          c.name AS client_name, c.code AS client_code, c.contact_name AS client_contact, c.phone AS client_phone, c.email AS client_email, c.payment_terms_days,
          o.name AS company_name, o.address AS company_address, o.phone AS company_phone, o.operations_email AS company_email, o.ntn AS company_ntn, o.strn AS company_strn
        FROM invoices i
@@ -38,6 +41,8 @@ export async function GET(_request: Request, { params }: Context) {
        ORDER BY COALESCE(s.delivered_at, s.created_at), s.consignment_number`,
       [id, user.organizationId],
     );
-    return ok({ ...result.rows[0], items: items.rows });
+    // Every instalment received, for the payment receipt.
+    const payments = await listInvoicePayments(user.organizationId, id);
+    return ok({ ...result.rows[0], items: items.rows, payments });
   } catch (error) { return apiError(error); }
 }

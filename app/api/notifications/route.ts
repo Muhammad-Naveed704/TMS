@@ -40,7 +40,7 @@ export async function GET() {
          ) d ORDER BY due LIMIT 6`,
         [orgId],
       ),
-      db().query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total_amount), 0) AS amount FROM invoices WHERE organization_id = $1 AND (status = 'overdue' OR (status = 'sent' AND due_on < CURRENT_DATE))`, [orgId]),
+      db().query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(total_amount - amount_paid), 0) AS amount FROM invoices WHERE organization_id = $1 AND (status = 'overdue' OR (status = 'sent' AND due_on < CURRENT_DATE))`, [orgId]),
       db().query(`SELECT id, incident_number, incident_type, severity, location, occurred_at FROM compliance_incidents WHERE organization_id = $1 AND status <> 'resolved' AND severity IN ('high','critical') ORDER BY occurred_at DESC LIMIT 4`, [orgId]),
       db().query(`SELECT id, name, current_hours FROM drivers WHERE organization_id = $1 AND current_hours >= 7 ORDER BY current_hours DESC LIMIT 4`, [orgId]),
     ]);

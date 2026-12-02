@@ -473,3 +473,198 @@ BEGIN
 END $$;
 
 COMMIT;
+
+-- Part payments (qiston mein ada'igi): an invoice can be paid in several instalments.
+-- Safe to run more than once. Only adds things; existing data is copied, never changed or deleted.
+
+CREATE TABLE IF NOT EXISTS invoice_payments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  invoice_id uuid NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+  client_id uuid NOT NULL REFERENCES clients(id),
+  receipt_number text NOT NULL,
+  amount numeric(14,2) NOT NULL CHECK (amount > 0),
+  paid_at timestamptz NOT NULL,
+  method text CHECK (method IS NULL OR method IN ('cash', 'bank', 'cheque', 'online')),
+  bank_name text,
+  account_number text,
+  iban text,
+  reference text,
+  notes text,
+  proof_file_name text,
+  proof_mime_type text CHECK (proof_mime_type IS NULL OR proof_mime_type IN ('application/pdf', 'image/jpeg', 'image/png')),
+  proof_data bytea,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, receipt_number)
+);
+CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice ON invoice_payments (invoice_id);
+CREATE INDEX IF NOT EXISTS idx_invoice_payments_client ON invoice_payments (organization_id, client_id, paid_at);
+
+-- Money received so far on the invoice (kept equal to the sum of its payments by the app).
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS amount_paid numeric(14,2) NOT NULL DEFAULT 0;
+
+-- Backfill: every invoice already marked paid gets one payment for its full total,
+-- with the bank details and proof file that were saved on the invoice.
+INSERT INTO invoice_payments (organization_id, invoice_id, client_id, receipt_number, amount, paid_at, method,
+  bank_name, account_number, iban, reference, proof_file_name, proof_mime_type, proof_data)
+SELECT i.organization_id, i.id, i.client_id, 'RCPT-' || i.invoice_number, i.total_amount, COALESCE(i.paid_at, i.updated_at),
+  CASE WHEN COALESCE(i.payment_bank_name, i.payer_account_number, i.payer_iban) IS NOT NULL THEN 'bank' END,
+  i.payment_bank_name, i.payer_account_number, i.payer_iban, i.payment_reference, r.file_name, r.mime_type, r.file_data
+FROM invoices i
+LEFT JOIN invoice_payment_receipts r ON r.invoice_id = i.id
+WHERE i.status = 'paid' AND i.total_amount > 0
+  AND NOT EXISTS (SELECT 1 FROM invoice_payments p WHERE p.invoice_id = i.id)
+ON CONFLICT (organization_id, receipt_number) DO NOTHING;
+
+UPDATE invoices i SET amount_paid = x.paid
+FROM (SELECT inv.id, COALESCE(SUM(p.amount), 0) AS paid FROM invoices inv LEFT JOIN invoice_payments p ON p.invoice_id = inv.id GROUP BY inv.id) x
+WHERE x.id = i.id AND i.amount_paid IS DISTINCT FROM x.paid;
+
+-- Security & error logging (additive, safe to run more than once).
+
+-- Every failed API request: what was called, what went wrong, who and from where.
+CREATE TABLE IF NOT EXISTS error_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_id text,                                   -- shown to the user as "Error ID" so a report can be matched
+  organization_id uuid REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  method text,
+  path text,
+  status integer NOT NULL,
+  level text NOT NULL DEFAULT 'error' CHECK (level IN ('error', 'warning')),
+  message text NOT NULL,                             -- message sent to the user
+  error_code text,                                   -- e.g. Postgres code 23505, ZodError, AuthError
+  details jsonb,                                     -- validation details, constraint name, internal cause
+  stack text,                                        -- server errors (5xx) only; never sent to the browser
+  ip_address inet,
+  user_agent text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_error_logs_created ON error_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_error_logs_org_created ON error_logs (organization_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_error_logs_status ON error_logs (status, created_at DESC);
+
+-- Audit trail: where each change came from.
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS ip_address inet;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS user_agent text;
+CREATE INDEX IF NOT EXISTS idx_audit_org_entity ON audit_logs (organization_id, entity_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_org_actor ON audit_logs (organization_id, actor_user_id, created_at DESC);
+
+-- Login sessions list per user.
+CREATE INDEX IF NOT EXISTS idx_sessions_user_seen ON auth_sessions (user_id, last_seen_at DESC);
+
+-- "Trip profit" gets its own right (it used to ride on "View reports").
+-- Everyone who can see reports today keeps seeing Trip profit; after this it can be switched off per role / user.
+INSERT INTO permissions (code, name, description, module, sort_order)
+VALUES ('nav.profit', 'View trip profit', 'Profit and loss per trip, truck, route and customer', 'Reports', 115)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO role_permissions (role_id, permission_id, active, set_by_level)
+SELECT rp.role_id, profit.id, rp.active, rp.set_by_level
+FROM role_permissions rp
+JOIN permissions reports ON reports.id = rp.permission_id AND reports.code = 'nav.analytics'
+CROSS JOIN permissions profit
+WHERE profit.code = 'nav.profit'
+ON CONFLICT DO NOTHING;
+
+-- A user whose reports page was turned off personally does not suddenly get Trip profit.
+INSERT INTO user_permission_overrides (user_id, permission_id, set_by_level, set_by_user_id)
+SELECT upo.user_id, profit.id, upo.set_by_level, upo.set_by_user_id
+FROM user_permission_overrides upo
+JOIN permissions reports ON reports.id = upo.permission_id AND reports.code = 'nav.analytics'
+CROSS JOIN permissions profit
+WHERE profit.code = 'nav.profit'
+ON CONFLICT DO NOTHING;
+
+-- Archive (recycle bin): a deleted record is moved here with everything deleted along with it,
+-- and can be restored for 30 days. Additive, safe to run more than once.
+CREATE TABLE IF NOT EXISTS archived_records (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  entity_type text NOT NULL,              -- client, driver, vehicle, invoice, maintenance, shipment, expense
+  entity_id uuid NOT NULL,
+  label text NOT NULL,                    -- what the user sees: "Ali Traders (CL-0012)", "INV-2026-0045"
+  data jsonb NOT NULL,                    -- the record itself
+  children jsonb NOT NULL DEFAULT '{}'::jsonb,  -- rows deleted with it (invoice items, payments, booking history …)
+  links jsonb NOT NULL DEFAULT '{}'::jsonb,     -- rows that pointed to it and were cleared (expense → truck …), re-linked on restore
+  archived_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  archived_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '30 days'
+);
+CREATE INDEX IF NOT EXISTS idx_archived_org_time ON archived_records (organization_id, archived_at DESC);
+CREATE INDEX IF NOT EXISTS idx_archived_expiry ON archived_records (expires_at);
+
+-- Right to open Settings → Archive and to delete forever. Given to roles that can manage settings.
+INSERT INTO permissions (code, name, description, module, sort_order)
+VALUES ('archive.manage', 'Manage archive', 'Restore deleted records or delete them forever', 'Administration', 145)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO role_permissions (role_id, permission_id, active, set_by_level)
+SELECT rp.role_id, archive.id, rp.active, rp.set_by_level
+FROM role_permissions rp
+JOIN permissions settings ON settings.id = rp.permission_id AND settings.code = 'settings.manage'
+CROSS JOIN permissions archive
+WHERE archive.code = 'archive.manage'
+ON CONFLICT DO NOTHING;
+
+-- Two-step login (authenticator app). Additive, safe to run more than once.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_factor_secret text;                 -- base32; set during setup, kept while on
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_factor_enabled_at timestamptz;      -- NULL = two-step login is off
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_factor_last_step bigint;            -- last code used (a code works only once)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS two_factor_backup_codes text[] NOT NULL DEFAULT '{}'; -- sha256 of unused backup codes
+
+-- Password was right, waiting for the 6-digit code. Lives for 5 minutes.
+CREATE TABLE IF NOT EXISTS auth_login_challenges (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  attempts int NOT NULL DEFAULT 0,
+  ip_address inet,
+  user_agent text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now() + interval '5 minutes'
+);
+CREATE INDEX IF NOT EXISTS idx_login_challenges_expiry ON auth_login_challenges (expires_at);
+
+-- Company rule (organizations.settings.require_two_factor_admins = true): Super Admins must turn it on.
+
+-- Owner access model. Safe to run more than once.
+--  * The application owner (platform admin) is the hidden Level 0 user of every company and signs in to any company
+--    with the platform email + password. Company users never see L0 users, the L0 role or L0 settings.
+--  * A company's own administrator is Level 1 ("Company Admin"): every company right except Archive and the logs
+--    (activity history / error log). The owner can grant those later.
+
+-- Which platform admin a hidden owner user belongs to (NULL for normal company users).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS platform_admin_id uuid REFERENCES platform_admins(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_org_platform_admin ON users (organization_id, platform_admin_id) WHERE platform_admin_id IS NOT NULL;
+
+UPDATE permissions SET module = 'Admin' WHERE code = 'archive.manage' AND module = 'Administration';
+
+-- The L0 role belongs to the owner.
+UPDATE roles SET name = 'Owner (FleetPulse)', description = 'Application owner: full access in every company', color = '#0f5448'
+WHERE code = 'super_admin' AND is_system;
+
+-- Company Admin (L1) in every company.
+INSERT INTO roles (organization_id, code, name, description, color, is_system, level)
+SELECT o.id, 'admin', 'Company Admin', 'Runs the company: all company rights', '#0f5448', true, 1 FROM organizations o
+ON CONFLICT (organization_id, code) DO NOTHING;
+
+INSERT INTO role_permissions (role_id, permission_id, active, set_by_level)
+SELECT r.id, p.id, true, 0 FROM roles r CROSS JOIN permissions p
+WHERE r.code = 'admin' AND r.is_system AND p.code NOT IN ('archive.manage', 'audit.view')
+ON CONFLICT DO NOTHING;
+
+-- Viewer moves below the Company Admin so the admin can manage it.
+UPDATE roles SET level = 3 WHERE code = 'viewer' AND is_system AND level = 1;
+
+-- Existing company administrators (L0 but not the owner) become Company Admin (L1).
+INSERT INTO user_roles (user_id, role_id)
+SELECT ur.user_id, a.id
+FROM user_roles ur
+JOIN roles s ON s.id = ur.role_id AND s.code = 'super_admin'
+JOIN users u ON u.id = ur.user_id AND u.platform_admin_id IS NULL
+JOIN roles a ON a.organization_id = s.organization_id AND a.code = 'admin'
+ON CONFLICT DO NOTHING;
+
+DELETE FROM user_roles ur USING roles s, users u
+WHERE s.id = ur.role_id AND s.code = 'super_admin' AND u.id = ur.user_id AND u.platform_admin_id IS NULL;

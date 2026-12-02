@@ -49,8 +49,8 @@ export async function DELETE(_request: Request, { params }: Context) {
     const level = await transaction((client) => userLevel(client, actor.organizationId, id));
     if (level === null) return Response.json({ error: "User not found" }, { status: 404 });
     assertCanManageLevel(actor, level, "user");
-    const target = await db().query(`SELECT EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1 AND r.code = 'super_admin') AS is_admin`, [id]);
-    if (target.rows[0]?.is_admin) { const admins = await db().query(`SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.organization_id=$1 AND u.status='active' AND r.code='super_admin'`, [actor.organizationId]); if (admins.rows[0].count <= 1) return Response.json({ error: "The last active Super Admin cannot be deleted" }, { status: 409 }); }
+    const target = await db().query(`SELECT EXISTS(SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1 AND r.code = 'admin') AS is_admin`, [id]);
+    if (target.rows[0]?.is_admin) { const admins = await db().query(`SELECT COUNT(DISTINCT u.id)::int AS count FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.organization_id=$1 AND u.status='active' AND r.code='admin'`, [actor.organizationId]); if (admins.rows[0].count <= 1) return Response.json({ error: "The last active Company Admin cannot be deleted" }, { status: 409 }); }
     const result = await db().query("DELETE FROM users WHERE id=$1 AND organization_id=$2 RETURNING id,email", [id, actor.organizationId]);
     if (!result.rowCount) return Response.json({ error: "User not found" }, { status: 404 });
     await audit(actor, "user.deleted", "user", id, { email: result.rows[0].email }); return Response.json({ success: true });

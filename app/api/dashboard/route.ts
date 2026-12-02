@@ -124,7 +124,7 @@ export async function GET(request: Request) {
         [orgId],
       ),
       db().query(
-        `SELECT COALESCE(SUM(total_amount) FILTER (WHERE status IN ('sent','overdue')), 0) AS receivables, COALESCE(SUM(total_amount) FILTER (WHERE status = 'overdue' OR (status = 'sent' AND due_on < CURRENT_DATE)), 0) AS overdue
+        `SELECT COALESCE(SUM(total_amount - amount_paid) FILTER (WHERE status IN ('sent','overdue')), 0) AS receivables, COALESCE(SUM(total_amount - amount_paid) FILTER (WHERE status = 'overdue' OR (status = 'sent' AND due_on < CURRENT_DATE)), 0) AS overdue
          FROM invoices WHERE organization_id = $1 AND ($2::uuid IS NULL OR client_id = $2)`,
         [orgId, input.client_id ?? null],
       ),

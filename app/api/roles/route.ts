@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiError, created, ok } from "@/lib/server/api";
 import { audit, requirePermission } from "@/lib/server/auth";
+import { hideOwnerRoles } from "@/lib/server/owner";
 import { db, transaction } from "@/lib/server/db";
 import { assertCanManageLevel, assertGrantable, canManageLevel } from "@/lib/server/hierarchy";
 
@@ -21,7 +22,7 @@ export async function GET() {
       COALESCE(jsonb_agg(DISTINCT jsonb_build_object('permission_id',rp.permission_id,'active',rp.active,'set_by_level',rp.set_by_level)) FILTER (WHERE rp.permission_id IS NOT NULL),'[]'::jsonb) AS grants,
       COUNT(DISTINCT ur.user_id)::int AS user_count
       FROM roles r LEFT JOIN role_permissions rp ON rp.role_id=r.id LEFT JOIN permissions p ON p.id=rp.permission_id LEFT JOIN user_roles ur ON ur.role_id=r.id
-      WHERE r.organization_id=$1 GROUP BY r.id ORDER BY r.level, r.is_system DESC, r.name`, [actor.organizationId]);
+      WHERE r.organization_id=$1${hideOwnerRoles(actor)} GROUP BY r.id ORDER BY r.level, r.is_system DESC, r.name`, [actor.organizationId]);
     // `manageable` tells the UI whether to show edit / toggle / delete controls for this viewer.
     return ok(result.rows.map((role) => ({ ...role, manageable: canManageLevel(actor, role.level) })));
   } catch (error) { return apiError(error); }

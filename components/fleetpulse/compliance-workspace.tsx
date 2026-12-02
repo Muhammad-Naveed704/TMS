@@ -12,7 +12,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import type { Paged } from "@/components/ui/pagination";
 import { cn } from "@/lib/utils";
-import { PageLoader } from "@/components/ui/app-loader";
+import { PageSkeleton } from "@/components/ui/app-loader";
 import { label as codeLabel, labelOptions } from "@/lib/labels";
 import { useT } from "@/components/i18n/language-provider";
 
@@ -148,14 +148,14 @@ export function ComplianceWorkspace() {
 
   const s = data.summary;
   const kpis = [
-    { label: t("Papers OK %"), value: `${s.compliance_score}%`, note: t("{valid} of {total} documents valid", { valid: s.total_documents - s.expired_documents, total: s.total_documents }), icon: ShieldCheck, tone: "bg-emerald-50 text-emerald-700", meter: true },
+    { label: t("Papers OK %"), value: `${s.compliance_score}%`, note: t("{valid} of {total} documents valid", { valid: s.total_documents - s.expired_documents, total: s.total_documents }), icon: ShieldCheck, tone: "bg-[#f2f6f4] text-[#5f7e75]", meter: true },
     { label: t("Expired documents"), value: s.expired_documents, icon: FileWarning, tone: "bg-rose-50 text-rose-700" },
     { label: t("Expiring in {count} days", { count: data.window }), value: s.expiring_documents, icon: AlertTriangle, tone: "bg-amber-50 text-amber-700" },
-    { label: t("Open problems"), value: s.open_incidents, note: t("{high} high / very serious · {month} this month", { high: s.open_high_severity, month: s.incidents_this_month }), icon: ShieldAlert, tone: "bg-orange-50 text-[#df5d2d]" },
-    { label: t("Accident cost (this year)"), value: money(s.incident_cost_ytd), icon: CircleDollarSign, tone: "bg-indigo-50 text-indigo-700" },
+    { label: t("Open problems"), value: s.open_incidents, note: t("{high} high / very serious · {month} this month", { high: s.open_high_severity, month: s.incidents_this_month }), icon: ShieldAlert, tone: "bg-[#f2f6f4] text-[#5f7e75]" },
+    { label: t("Accident cost (this year)"), value: money(s.incident_cost_ytd), icon: CircleDollarSign, tone: "bg-[#f2f6f4] text-[#5f7e75]" },
   ];
 
-  if (!ready) return <PageLoader message={t("Loading safety & documents")} />;
+  if (!ready) return <PageSkeleton stats={5} message={t("Loading safety & documents")} />;
   if (reportOpen) return <ReportIncidentDialog onClose={() => setReportOpen(false)} onSaved={() => { setReportOpen(false); refreshAll(); }} />;
   if (editing?.kind === "incident") return <ReportIncidentDialog key={editing.row.id} incident={editing.row} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); if (view) closeView(); refreshAll(); }} />;
   return <>
@@ -163,14 +163,14 @@ export function ComplianceWorkspace() {
     <div hidden={Boolean(view)} className={cn("space-y-4", view && "hidden")}>
     <div className="flex flex-wrap justify-end gap-2">
         <button onClick={refreshAll} aria-label={t("Refresh")} className="grid size-11 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#54736b]"><RefreshCw size={16} className={loading || incLoading ? "animate-spin" : ""} /></button>
-        <button onClick={() => setReportOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-4 text-sm font-extrabold text-white shadow-[0_8px_24px_rgba(239,108,59,.25)] transition hover:bg-[#db5729]"><ShieldAlert size={17} />{t("Report a problem")}</button>
+        <button onClick={() => setReportOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition hover:bg-[#0b4239]"><ShieldAlert size={17} />{t("Report a problem")}</button>
     </div>
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {kpis.map(({ label: title, value, note, icon: Icon, tone, meter }) => <div key={title} className="min-w-0 rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone)}><Icon size={18} /></div>
-          <div className="min-w-0"><p className="text-xs font-semibold text-[#52736a]">{title}</p><p className="mt-0.5 text-lg font-extrabold tabular-nums text-[#153d34]">{value}</p></div>
+          <div className="min-w-0"><p className="text-xs font-semibold text-[#52736a]">{title}</p><p className="mt-0.5 text-lg font-semibold tabular-nums text-[#153d34]">{value}</p></div>
         </div>
         {note && <p className="mt-2 text-xs text-[#52736a]">{note}</p>}
         {meter &&<div className="mt-3 h-2 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", s.compliance_score >= 90 ? "bg-[#0f5448]" : s.compliance_score >= 75 ? "bg-amber-500" : "bg-rose-500")} style={{ width: `${s.compliance_score}%` }} /></div>}
@@ -179,7 +179,7 @@ export function ComplianceWorkspace() {
 
     <div className="grid gap-5 xl:grid-cols-2">
       <Card className="border-[#dce8e3] p-5">
-        <h3 className="text-base font-black text-[#153d34]">{t("Problems by type")}</h3>
+        <h3 className="text-base font-semibold text-[#153d34]">{t("Problems by type")}</h3>
         <p className="mt-1 text-xs text-[#789088]">{t("Last 12 months")}</p>
         <div dir="ltr" className="keep-ltr mt-4 h-[230px]">
           <ResponsiveContainer>
@@ -194,7 +194,7 @@ export function ComplianceWorkspace() {
         </div>
       </Card>
       <Card className="border-[#dce8e3] p-5">
-        <h3 className="text-base font-black text-[#153d34]">{t("Problems per month")}</h3>
+        <h3 className="text-base font-semibold text-[#153d34]">{t("Problems per month")}</h3>
         <div dir="ltr" className="keep-ltr mt-4 h-[230px]">
           <ResponsiveContainer>
             <BarChart data={data.incidentsByMonth}>
@@ -225,10 +225,10 @@ export function ComplianceWorkspace() {
           <thead className={tableHead}><tr><th className="px-5 py-3.5">{t("Truck / driver")}</th><th className="px-4 py-3.5">{t("Document")}</th><th className="px-4 py-3.5">{t("Expires on")}</th><th className="px-4 py-3.5">{t("Days left")}</th><th className="px-5 py-3.5">{t("Status")}</th><th className="px-5 py-3.5">{t("Action")}</th></tr></thead>
           <tbody className="divide-y divide-[#edf2ef]">
             {docs.slice(0, docLimit).map((doc) => <tr key={docKey(doc)} tabIndex={0} title={t("View details")} onClick={(event) => openView({ kind: "document", row: doc }, event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView({ kind: "document", row: doc }, event.currentTarget); } }} className="cursor-pointer outline-none transition-colors hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
-              <td className="px-5 py-3.5"><p className="text-sm font-black text-[#153d34]">{doc.entity_name}</p><p className="mt-0.5 text-xs capitalize text-[#89a099]">{doc.entity_type === "driver" ? t("Driver") : t("Vehicle")} · {doc.entity_code}</p></td>
+              <td className="px-5 py-3.5"><p className="text-sm font-semibold text-[#153d34]">{doc.entity_name}</p><p className="mt-0.5 text-xs capitalize text-[#89a099]">{doc.entity_type === "driver" ? t("Driver") : t("Vehicle")} · {doc.entity_code}</p></td>
               <td className="px-4 py-3.5 text-[13px] font-bold text-[#46675e]">{t(doc.document_type)}</td>
               <td className="px-4 py-3.5 text-[13px] text-[#46675e]">{date(doc.expires_on)}</td>
-              <td className={cn("px-4 py-3.5 text-[13px] font-black", doc.days_left < 0 ? "text-rose-600" : doc.state === "expiring" ? "text-amber-600" : "text-[#46675e]")}>{doc.days_left < 0 ? t("{count} days overdue", { count: Math.abs(doc.days_left) }) : t("{count} days", { count: doc.days_left })}</td>
+              <td className={cn("px-4 py-3.5 text-[13px] font-semibold", doc.days_left < 0 ? "text-rose-600" : doc.state === "expiring" ? "text-amber-600" : "text-[#46675e]")}>{doc.days_left < 0 ? t("{count} days overdue", { count: Math.abs(doc.days_left) }) : t("{count} days", { count: doc.days_left })}</td>
               <td className="px-5 py-3.5"><Badge tone={stateTone(doc.state)}>{t(stateText[doc.state] ?? doc.state)}</Badge></td>
               <td className="px-5 py-3.5"><RecordActions onEdit={() => setEditing({ kind: "document", row: doc })} /></td>
             </tr>)}
@@ -258,11 +258,11 @@ export function ComplianceWorkspace() {
           <thead className={tableHead}><tr><th className="px-5 py-3.5">{t("Problem")}</th><th className="px-4 py-3.5">{t("Vehicle & driver")}</th><th className="px-4 py-3.5">{t("Details")}</th><th className="px-4 py-3.5">{t("How serious")}</th><th className="px-4 py-3.5">{t("Cost")}</th><th className="px-4 py-3.5">{t("Status")}</th><th className="px-5 py-3.5 text-end">{t("Action")}</th></tr></thead>
           <tbody className="divide-y divide-[#edf2ef]">
             {incidents.rows.map((incident) => <tr key={incident.id} tabIndex={0} title={t("View details")} onClick={(event) => openView({ kind: "incident", row: incident }, event.currentTarget)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView({ kind: "incident", row: incident }, event.currentTarget); } }} className="cursor-pointer align-top outline-none transition-colors hover:bg-[#f4f9f7] focus-visible:bg-[#eef6f3]">
-              <td className="px-5 py-4"><p className="text-sm font-black text-[#153d34]">{incident.incident_number}</p><p className="mt-1 text-xs text-[#89a099]">{t(codeLabel("incidentType", incident.incident_type))} · {date(incident.occurred_at)}</p></td>
+              <td className="px-5 py-4"><p className="text-sm font-semibold text-[#153d34]">{incident.incident_number}</p><p className="mt-1 text-xs text-[#89a099]">{t(codeLabel("incidentType", incident.incident_type))} · {date(incident.occurred_at)}</p></td>
               <td className="px-4 py-4"><p className="text-[13px] font-bold text-[#46675e]">{incident.registration_number ?? t("No vehicle")}</p><p className="mt-1 text-xs text-[#849b94]">{incident.driver_name ?? t("No driver")}{incident.shipment_number ? ` · ${incident.shipment_number}` : ""}</p></td>
               <td className="max-w-[320px] px-4 py-4"><p className="text-[13px] text-[#46675e]">{incident.description}</p>{incident.location && <p className="mt-1 text-xs text-[#849b94]">{incident.location}</p>}</td>
               <td className="px-4 py-4"><Badge tone={severityTone(incident.severity)}>{t(codeLabel("severity", incident.severity))}</Badge></td>
-              <td className="px-4 py-4 text-sm font-black text-[#153d34]">{money(incident.cost)}</td>
+              <td className="px-4 py-4 text-sm font-semibold text-[#153d34]">{money(incident.cost)}</td>
               <td className="px-4 py-4"><Badge tone={statusTone(incident.status)}>{t(codeLabel("incidentStatus", incident.status))}</Badge>{incident.resolved_at && <p className="mt-1 text-[10px] text-[#8ba099]">{date(incident.resolved_at)}</p>}</td>
               <td className="px-5 py-4">
                 <RecordActions
@@ -349,7 +349,7 @@ function ComplianceRecordView({ record, onBack, onEdit }: { record: RecordView; 
           <Button type="button" variant="secondary" onClick={onBack}><ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" />{t("Back")}</Button>
           <Button type="button" onClick={onEdit}><Pencil size={16} aria-hidden="true" />{t("Edit")}</Button>
         </div>
-        <h2 ref={heading} tabIndex={-1} className="mt-4 text-xl font-extrabold text-[#153d34]">{title}</h2>
+        <h2 ref={heading} tabIndex={-1} className="mt-4 text-xl font-bold text-[#153d34]">{title}</h2>
       </Card>
       <Card className="p-5">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -391,7 +391,7 @@ function EditDocumentDialog({ document, onClose, onSaved }: { document: Document
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-2xl">
-          <Dialog.Title className="text-lg font-extrabold text-[#153d34]">{t("Edit document")}</Dialog.Title>
+          <Dialog.Title className="text-lg font-semibold text-[#153d34]">{t("Edit document")}</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-[#52736a]">{document.entity_name} · {t(document.document_type)}</Dialog.Description>
           <form onSubmit={save} className="mt-5 space-y-4">
             <FloatingInput required type="date" label={t("Expires on")} value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} />
@@ -468,7 +468,7 @@ function ReportIncidentDialog({ incident, onClose, onSaved }: { incident?: Incid
         <ArrowLeft size={17} className="rtl:rotate-180" />
       </button>
       <div>
-        <h2 className="text-2xl font-black tracking-[-.035em] text-[#102d27]">{t(incident ? "Edit problem" : "Report a problem")}</h2>
+        <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t(incident ? "Edit problem" : "Report a problem")}</h2>
         <p className="mt-1 text-sm text-[#789088]">{incident?.incident_number ?? t("Enter an accident, breakdown, challan or goods damage.")}</p>
       </div>
     </header>
@@ -489,7 +489,7 @@ function ReportIncidentDialog({ incident, onClose, onSaved }: { incident?: Incid
           <FloatingTextarea required label={t("What happened?")} placeholder={t("e.g. Front tyre burst, truck stopped on shoulder, no injuries")} containerClassName="sm:col-span-2" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4 sm:col-span-2">
             <Button type="button" variant="secondary" disabled={saving} onClick={onClose}>{t("Cancel")}</Button>
-            <button type="submit" disabled={saving || form.description.trim().length < 5} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t(incident ? "Save changes" : "Report a problem")}</button>
+            <button type="submit" disabled={saving || form.description.trim().length < 5} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t(incident ? "Save changes" : "Report a problem")}</button>
           </div>
         </form>
     </Card>

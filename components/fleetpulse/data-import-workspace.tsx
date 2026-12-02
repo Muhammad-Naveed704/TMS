@@ -155,39 +155,39 @@ export function DataImportWorkspace() {
 
   return <div className="space-y-5">
     <header>
-      <p className="text-[11px] font-black uppercase tracking-[.14em] text-[#ef6c3b]">{t("Settings")}</p>
-      <h2 className="mt-1 text-2xl font-black tracking-[-.04em] text-[#102d27]">{t("Upload from Excel")}</h2>
+      <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-[#5f7e75]">{t("Settings")}</p>
+      <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#102d27]">{t("Upload from Excel")}</h2>
       <p className="mt-1 text-sm text-[#789088]">{t("Download the Excel template, fill it, upload it, check the rows, then save all at once.")}</p>
     </header>
 
     {/* Step 1 */}
-    <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5 shadow-[0_8px_26px_rgba(15,84,72,.05)]">
+    <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5">
       <StepTitle n={1} title={t("Choose what to import")} />
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         {(Object.values(IMPORT_SPECS)).map((s) => { const Icon = icons[s.resource]; const active = s.resource === resource; return (
           <button key={s.resource} onClick={() => chooseResource(s.resource)} className={cn("flex items-start gap-3 rounded-2xl border p-4 text-start transition", active ? "border-[#0f5448] bg-[#edf7f4] ring-4 ring-[#0f5448]/10" : "border-[#dce8e3] hover:border-[#9ebdb2]")}>
             <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", active ? "bg-[#0f5448] text-white" : "bg-[#f2f7f5] text-[#0f5448]")}><Icon size={20} /></span>
-            <span className="min-w-0"><span className="block font-black text-[#153d34]">{t(s.label)}</span><span className="mt-0.5 block text-xs text-[#789088]">{t(s.description)}</span>{active && <span className="mt-1 block text-[11px] font-bold text-[#0f5448]">{t("{count} already saved", { count: info.count.toLocaleString() })}</span>}</span>
+            <span className="min-w-0"><span className="block font-semibold text-[#153d34]">{t(s.label)}</span><span className="mt-0.5 block text-xs text-[#789088]">{t(s.description)}</span>{active && <span className="mt-1 block text-[11px] font-bold text-[#0f5448]">{t("{count} already saved", { count: info.count.toLocaleString() })}</span>}</span>
           </button>
         ); })}
       </div>
     </section>
 
     {/* Step 2 */}
-    <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5 shadow-[0_8px_26px_rgba(15,84,72,.05)]">
+    <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <StepTitle n={2} title={t("Download & fill the {item} template", { item: t(spec.label).toLowerCase() })} />
-        <button onClick={() => downloadTemplate(spec).catch(() => toast.error(t("Could not create the template")))} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-black text-white hover:bg-[#0b4239]"><Download size={16} />{t("Download {item} template (.xlsx)", { item: t(spec.label) })}</button>
+        <button onClick={() => downloadTemplate(spec).catch(() => toast.error(t("Could not create the template")))} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white hover:bg-[#0b4239]"><Download size={16} />{t("Download {item} template (.xlsx)", { item: t(spec.label) })}</button>
       </div>      <div className="mt-4 overflow-x-auto rounded-xl border border-[#edf2ef]">
         <table className="w-full min-w-[720px] text-start text-xs">
-          <thead><tr className="bg-[#f7faf9] text-[10px] font-black uppercase tracking-[.08em] text-[#89a099]"><th className="px-3 py-2.5">{t("Column")}</th><th className="px-3 py-2.5">{t("Required")}</th><th className="px-3 py-2.5">{t("Example")}</th><th className="px-3 py-2.5">{t("Rules")}</th></tr></thead>
+          <thead><tr className="bg-[#f7faf9] text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]"><th className="px-3 py-2.5">{t("Column")}</th><th className="px-3 py-2.5">{t("Required")}</th><th className="px-3 py-2.5">{t("Example")}</th><th className="px-3 py-2.5">{t("Rules")}</th></tr></thead>
           <tbody className="divide-y divide-[#edf2ef]">{spec.columns.map((c) => <tr key={c.key}><td className="keep-ltr px-3 py-2 font-bold text-[#153d34]" dir="ltr">{c.header}</td><td className="px-3 py-2">{c.required ? <Badge tone="warning">{t("Required")}</Badge> : <span className="text-[#8ba099]">{t("Optional")}</span>}</td><td className="px-3 py-2 font-mono text-[#54736b]">{String(c.example)}</td><td className="px-3 py-2 text-[#6e8880]">{c.options ? `${t(c.help)} (${c.options.join(" / ")})` : t(c.help)}</td></tr>)}</tbody>
         </table>
       </div>
     </section>
 
     {/* Step 3 */}
-    <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5 shadow-[0_8px_26px_rgba(15,84,72,.05)]">
+    <section className="rounded-[20px] border border-[#dce8e3] bg-white p-5">
       <StepTitle n={3} title={t("Upload, review and import")} />
       {!parsed ? (
         <label
@@ -196,7 +196,7 @@ export function DataImportWorkspace() {
           className={cn("mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition", dragging ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#cfdcd7] hover:border-[#9ebdb2] hover:bg-[#f9fbfa]")}
         >
           {busy ? <RefreshCw size={30} className="animate-spin text-[#0f5448]" /> : <UploadCloud size={34} className="text-[#0f5448]" />}
-          <p className="mt-3 text-sm font-black text-[#153d34]">{busy ? t("Reading and checking your file…") : t("Drop your filled {item} template here, or click to choose", { item: t(spec.label).toLowerCase() })}</p>
+          <p className="mt-3 text-sm font-semibold text-[#153d34]">{busy ? t("Reading and checking your file…") : t("Drop your filled {item} template here, or click to choose", { item: t(spec.label).toLowerCase() })}</p>
           <p className="mt-1 text-xs text-[#8ba099]">{t("Excel (.xlsx, .xls) or CSV · up to 5,000 rows")}</p>
           <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={(e) => handleFile(e.target.files?.[0])} />
         </label>
@@ -211,11 +211,11 @@ export function DataImportWorkspace() {
 
           {preview && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {([["all", "Rows in file", preview.summary.total, "bg-[#f2f7f5] text-[#153d34]"], ["new", done ? "Created" : "New", preview.summary.created, "bg-emerald-50 text-emerald-700"], ["update", done ? "Updated" : "Will update", preview.summary.updated, "bg-sky-50 text-sky-700"], ["skip", "Already saved (skip)", preview.summary.skipped, "bg-slate-50 text-slate-600"], ["error", "Errors", preview.summary.failed, "bg-rose-50 text-rose-700"]] as const).map(([key, label, value, tone]) =>
-              <button key={key} onClick={() => { setFilter(key); setPage(1); }} className={cn("rounded-xl p-3 text-start transition", tone, filter === key && "ring-2 ring-[#0f5448]")}><p className="text-[11px] font-bold opacity-80">{t(label)}</p><p className="mt-1 text-2xl font-black">{value.toLocaleString()}</p></button>)}
+              <button key={key} onClick={() => { setFilter(key); setPage(1); }} className={cn("rounded-xl p-3 text-start transition", tone, filter === key && "ring-2 ring-[#0f5448]")}><p className="text-[11px] font-bold opacity-80">{t(label)}</p><p className="mt-1 text-2xl font-bold">{value.toLocaleString()}</p></button>)}
           </div>}
 
           {!done && <fieldset className="rounded-xl border border-[#dce8e3] p-4">
-            <legend className="px-1 text-sm font-black text-[#153d34]">{t("If this {item} is already saved…", { item: t(spec.singular) })}</legend>
+            <legend className="px-1 text-sm font-semibold text-[#153d34]">{t("If this {item} is already saved…", { item: t(spec.singular) })}</legend>
             <div className="mt-1 grid gap-2 sm:grid-cols-2">
               {([["skip", "Skip it", "Keep the saved one as it is."], ["update", "Update it", "Replace with values from the file (empty cells stay the same)."]] as const).map(([value, title, text]) =>
                 <label key={value} className={cn("flex cursor-pointer gap-3 rounded-xl border p-3 transition", duplicates === value ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#dce8e3] hover:bg-[#f9fbfa]")}>
@@ -228,7 +228,7 @@ export function DataImportWorkspace() {
 
           {preview && <div className="overflow-hidden rounded-xl border border-[#edf2ef]">
             <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-start text-sm">
-              <thead><tr className="bg-[#f7faf9] text-[10px] font-black uppercase tracking-[.08em] text-[#89a099]"><th className="px-4 py-2.5">{t("Excel row")}</th><th className="px-4 py-2.5">{t(spec.uniqueLabel)}</th><th className="px-4 py-2.5">{resource === "vehicles" ? t("Brand") : t("Name")}</th><th className="px-4 py-2.5">{t("Result")}</th><th className="px-4 py-2.5">{t("Details")}</th></tr></thead>
+              <thead><tr className="bg-[#f7faf9] text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]"><th className="px-4 py-2.5">{t("Excel row")}</th><th className="px-4 py-2.5">{t(spec.uniqueLabel)}</th><th className="px-4 py-2.5">{resource === "vehicles" ? t("Brand") : t("Name")}</th><th className="px-4 py-2.5">{t("Result")}</th><th className="px-4 py-2.5">{t("Details")}</th></tr></thead>
               <tbody className="divide-y divide-[#edf2ef]">
                 {paginate(rows, page, pageSize).map((r) => <tr key={r.row} className={r.status === "error" ? "bg-rose-50/40" : ""}>
                   <td className="px-4 py-2.5 font-mono text-xs text-[#789088]">{r.row}</td>
@@ -246,16 +246,16 @@ export function DataImportWorkspace() {
           <div className="flex flex-wrap items-center justify-end gap-2">
             {preview && preview.summary.failed > 0 && <button onClick={() => downloadErrors(spec, parsed, preview.results)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700 hover:bg-rose-50"><AlertTriangle size={16} />{t("Download rows with errors")}</button>}
             {done
-              ? <button onClick={reset} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-black text-white"><CheckCircle2 size={16} />{t("Import another file")}</button>
-              : <button disabled={!duplicates || !importable || busy !== ""} onClick={commit} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ef6c3b] px-5 text-sm font-black text-white transition hover:bg-[#db5729] disabled:opacity-50">{busy ? <RefreshCw size={16} className="animate-spin" /> : <UploadCloud size={16} />}{busy === "checking" ? t("Checking…") : busy === "importing" ? t("Importing…") : t("Import {count} {item}", { count: importable.toLocaleString(), item: t(spec.label).toLowerCase() })}</button>}
+              ? <button onClick={reset} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white"><CheckCircle2 size={16} />{t("Import another file")}</button>
+              : <button disabled={!duplicates || !importable || busy !== ""} onClick={commit} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50">{busy ? <RefreshCw size={16} className="animate-spin" /> : <UploadCloud size={16} />}{busy === "checking" ? t("Checking…") : busy === "importing" ? t("Importing…") : t("Import {count} {item}", { count: importable.toLocaleString(), item: t(spec.label).toLowerCase() })}</button>}
           </div>
         </div>
       )}
     </section>
 
     {/* History */}
-    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-[20px] border border-[#dce8e3] bg-white shadow-[0_8px_26px_rgba(15,84,72,.05)]">
-      <header className="flex items-center gap-2 border-b border-[#edf2ef] px-5 py-4"><History size={17} className="text-[#0f5448]" /><h3 className="font-black text-[#153d34]">{t("Recent {item} imports", { item: t(spec.label).toLowerCase() })}</h3></header>
+    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-[20px] border border-[#dce8e3] bg-white">
+      <header className="flex items-center gap-2 border-b border-[#edf2ef] px-5 py-4"><History size={17} className="text-[#0f5448]" /><h3 className="font-semibold text-[#153d34]">{t("Recent {item} imports", { item: t(spec.label).toLowerCase() })}</h3></header>
       {info.history.length ? <ul className="divide-y divide-[#edf2ef]">{info.history.map((h) => <li key={h.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm">
         <span className="font-bold text-[#153d34]">{h.metadata.file ?? t("Upload")}</span>
         <span className="text-xs text-[#789088]">{new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short" }).format(new Date(h.created_at))} · {h.actor_name ?? "—"}</span>
@@ -266,5 +266,5 @@ export function DataImportWorkspace() {
 }
 
 function StepTitle({ n, title }: { n: number; title: string }) {
-  return <h3 className="flex items-center gap-3 text-base font-black text-[#153d34]"><span className="grid size-7 place-items-center rounded-full bg-[#ef6c3b] text-xs font-black text-white">{n}</span>{title}</h3>;
+  return <h3 className="flex items-center gap-3 text-base font-semibold text-[#153d34]"><span className="grid size-7 place-items-center rounded-full bg-[#0f5448] text-xs font-semibold text-white">{n}</span>{title}</h3>;
 }
