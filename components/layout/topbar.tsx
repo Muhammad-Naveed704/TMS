@@ -6,10 +6,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AlertTriangle, Bell, CalendarDays, CheckCheck, Command, CornerDownLeft, Info, Menu, Search, X } from "lucide-react";
+import { AlertTriangle, Bell, CalendarDays, CheckCheck, CornerDownLeft, Info, Menu, Search, X } from "lucide-react";
 import type { SessionUser } from "@/components/auth/auth-provider";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { OPEN_SEARCH_EVENT } from "./sidebar";
 import { useLanguage, useT } from "@/components/i18n/language-provider";
 import { useNotifications } from "./use-notifications";
 import { ProfileMenu } from "./profile-menu";
@@ -45,8 +46,10 @@ export function Topbar({ onMenu, user }: { onMenu: () => void; user: SessionUser
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearchOpen(true); } };
+    const onOpen = () => setSearchOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpen);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener(OPEN_SEARCH_EVENT, onOpen); };
   }, []);
   const today = new Intl.DateTimeFormat(locale === "ur" ? "ur-PK" : "en-PK", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(new Date());
 
@@ -54,7 +57,6 @@ export function Topbar({ onMenu, user }: { onMenu: () => void; user: SessionUser
     <button aria-label={t("Open menu")} className="grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden" onClick={onMenu}><Menu size={20} /></button>
     <div className="min-w-0"><h1 className="truncate text-lg font-bold tracking-[-.025em] text-[#102d27] sm:text-xl">{t(current.title)}</h1><p className="hidden text-[12px] text-[#789088] sm:block">{t(current.subtitle)}</p></div>
     <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-      <button type="button" onClick={() => setSearchOpen(true)} aria-haspopup="dialog" className="hidden h-10 w-[150px] min-w-0 items-center gap-2 rounded-xl border border-[#d5e3de] bg-[#f0f6f3] px-3 text-start text-sm font-medium text-[#48685e] transition motion-reduce:transition-none hover:border-[#9ebbb1] hover:bg-white focus-visible:ring-2 focus-visible:ring-[#398574] md:flex xl:w-[230px] 2xl:w-[280px]"><Search size={16} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{t("Search FleetPulse")}</span><span className="hidden shrink-0 items-center gap-1 rounded-md border border-[#d5e3de] bg-white px-1.5 py-0.5 text-[10px] text-[#48685e] xl:flex" dir="ltr"><Command size={10} /> K</span></button>
       <button onClick={() => setSearchOpen(true)} aria-label={t("Search")} className="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 md:hidden"><Search size={18} /></button>
       <span className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] xl:inline-flex"><CalendarDays size={15} />{today}</span>
       <LanguageToggle />

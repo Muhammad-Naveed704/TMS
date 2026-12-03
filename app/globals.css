@@ -24,7 +24,7 @@ body {
     radial-gradient(circle at 72% -10%, rgba(15, 84, 72, .11), transparent 28rem),
     var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans), Geist, ui-sans-serif, system-ui, sans-serif;
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
@@ -151,15 +151,15 @@ section[aria-labelledby="recent-expenses-title"] > div {
 /* ---------- Urdu (اردو) ---------- */
 /*
  * Jameel Noori Nastaleeq (when installed on the PC) is used ONLY for Urdu letters: its English letters and
- * numbers are an old serif style, so the unicode-range sends Latin text and digits to Inter instead.
+ * numbers are an old serif style, so the unicode-range sends Latin text and digits to Geist instead.
  */
 @font-face {
   font-family: "FP Urdu";
   src: local("Jameel Noori Nastaleeq"), local("JameelNooriNastaleeq"), local("Jameel Noori Nastaleeq Regular");
   unicode-range: U+0600-0605, U+060C-065F, U+066A-06EF, U+06FA-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
 }
-/* Nastaleeq for Urdu text; Latin letters and numbers use Inter. */
-html[lang="ur"] body { font-family: "FP Urdu", var(--font-urdu), var(--font-sans), Inter, ui-sans-serif, system-ui, sans-serif; line-height: 1.9; }
+/* Nastaleeq for Urdu text; Latin letters and numbers use Geist. */
+html[lang="ur"] body { font-family: "FP Urdu", var(--font-urdu), var(--font-sans), Geist, ui-sans-serif, system-ui, sans-serif; line-height: 1.9; }
 /* Letter-spacing breaks the joined Urdu letters, so switch it off everywhere in Urdu. */
 html[lang="ur"] *, html[lang="ur"] *::before, html[lang="ur"] *::after { letter-spacing: normal !important; }
 /* Nastaleeq is visually smaller than Latin at the same size. */

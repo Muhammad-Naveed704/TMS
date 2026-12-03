@@ -11,7 +11,7 @@ export function printNode(node: HTMLElement, title: string) {
   const doc = iframe.contentDocument!;
   const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((el) => el.outerHTML).join("\n");
   // next/font puts the font CSS variables (--font-sans, --font-urdu) on <html>/<body> classes, so copy those
-  // (and lang / dir) too — otherwise Urdu (Nastaleeq) and Inter don't apply in the printed copy.
+  // (and lang / dir) too — otherwise Urdu (Nastaleeq) and Geist don't apply in the printed copy.
   const attr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const root = document.documentElement;
   const htmlAttrs = `lang="${attr(root.lang || "en")}" dir="${attr(root.dir || "ltr")}" class="${attr(root.className)}"`;
