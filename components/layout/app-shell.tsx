@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Sidebar } from "./sidebar";
+import { cn } from "@/lib/utils";
 import { Topbar } from "./topbar";
 import { useAuth } from "@/components/auth/auth-provider";
 import { AppLoader } from "@/components/ui/app-loader";
@@ -27,6 +28,9 @@ const routePermissions: Array<{ prefix: string; anyOf: string[] }> = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Computer screens: the menu starts as an icon bar after every sign-in or page load; ☰ opens it.
+  const [collapsed, setCollapsed] = useState(true);
+  const toggleCollapsed = () => setCollapsed((value) => !value);
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading } = useAuth();
@@ -62,8 +66,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         mobileOpen={mobileOpen}
         closeMobile={() => setMobileOpen(false)}
         user={user}
+        collapsed={collapsed}
+        onToggleCollapsed={toggleCollapsed}
       />
-      <div className="lg:ps-[268px]">
+      <div className={cn("transition-[padding] duration-300", collapsed ? "lg:ps-[72px]" : "lg:ps-[260px]")}>
         <Topbar onMenu={() => setMobileOpen(true)} user={user} />
         <main className="mx-auto max-w-[1760px] p-4 sm:p-6 lg:p-7">
           {authorized ? (
