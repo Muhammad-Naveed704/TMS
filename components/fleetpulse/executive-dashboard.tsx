@@ -434,7 +434,7 @@ export function ExecutiveDashboard() {
           </button>
           <div>
             <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t("New booking")}</h2>
-            <p className="mt-1 text-sm text-[#789088]">{t("Fill the 6 boxes marked * and save. The bilty opens for printing.")}</p>
+            <p className="mt-1 text-sm text-[#789088]">{t("Select a customer and route to create the booking. Other details can be added later.")}</p>
           </div>
         </header>
         <BookingDialog

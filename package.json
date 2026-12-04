@@ -6,6 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "db:setup": "node scripts/setup-db.mjs",
+    "db:workshop": "node scripts/setup-db.mjs --workshop",
+    "tms:migrate": "node scripts/tms-migrate.mjs",
     "db:demo": "node scripts/seed-demo.mjs",
     "start": "next start",
     "lint": "eslint .",

@@ -229,6 +229,11 @@ html[lang="ur"] :is(h1, h2, h3, h4, .truncate) { line-height: 1.8; padding-block
 }
 
 [dir="rtl"] .fleet-map .fleet-map-tools { left: 12px; right: auto; }
+
+/* Numeric fields use typed values; browser spinner arrows add accidental clicks and wheel changes. */
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
 .fleet-map .fleet-map-tools button + button { border-top: 1px solid #e1ebe7; }
 .fleet-map .fleet-map-tools button:hover { background: #edf6f2; }
 .fleet-map .fleet-map-tools button:focus-visible { outline: 2px solid #08745c; outline-offset: -3px; }

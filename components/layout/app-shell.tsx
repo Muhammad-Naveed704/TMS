@@ -71,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
       <div className={cn("transition-[padding] duration-300", collapsed ? "lg:ps-[72px]" : "lg:ps-[260px]")}>
         <Topbar onMenu={() => setMobileOpen(true)} user={user} />
-        <main className="mx-auto max-w-[1760px] p-4 sm:p-6 lg:p-7">
+        <main className={cn("p-4 sm:p-6 lg:p-7", pathname === "/shipments" ? "w-full max-w-none lg:px-5" : "mx-auto max-w-[1760px]")}>
           {authorized ? (
             children
           ) : (

@@ -6,6 +6,19 @@ Enterprise transport control tower and CRM built with Next.js App Router, React,
 
 ## Developer Setup Guide (Run Locally)
 
+The Android and iOS owner companion is in [mobile](mobile/README.md).
+
+### Workshop operations
+
+Open **Maintenance → Workshop operations** for job cards, Maintenance Repair & Expense Requests (MRER), and the preventive service queue.
+
+- **Existing databases:** run `npm run tms:migrate` with the intended `.env.local`. It applies the Workshop migration and future numbered migrations without running the demo seed. New databases get the base schema through `npm run db:setup`.
+- **Access:** assign **Manage maintenance** to workshop staff. Assign **Review workshop MRERs** to reviewers who also have maintenance access. Existing system Super Admin roles receive the new review permission when it is introduced. A reviewer cannot decide a request they submitted.
+- **Workflow:** plan a job, start it, submit requests for parts/labor/services, and close it with a work summary and actual cost. Pending requests must be decided or withdrawn first. Actual cost is capped by approved MRERs. A positive final cost creates one linked **pending** maintenance expense for Finance.
+- **Preventive service:** the queue shows overdue vehicles and those due within 30 days. Each vehicle can have one open preventive job. When completing it, set the next service date to update the vehicle record.
+
+The workshop is a module within the existing Next.js application. The workspace uses shared types and UI components, the API validates commands and checks organization access, and the server service owns workflow transitions. PostgreSQL transactions commit the job, finance entry, service date change and audit events together. Existing Maintenance work orders remain on their current screen. Use one workflow per repair to avoid recording it twice.
+
 Follow these steps to run the project on a new machine:
 
 ### 1. Prerequisites
@@ -44,6 +57,7 @@ Wait a few seconds for PostgreSQL to become ready on port `5432`.
 Run the built-in setup script (creates all tables from `database/schema.sql` and inserts starter data from `database/seed.sql`):
 ```bash
 npm run db:setup
+npm run tms:migrate
 ```
 
 ### 6. Start the Development Server

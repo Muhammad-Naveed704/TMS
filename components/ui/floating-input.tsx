@@ -11,6 +11,7 @@ import {
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n/language-provider";
+import { SingleDatePicker } from "./single-date-picker";
 
 export interface FloatingInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "placeholder"> {
@@ -46,6 +47,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
       disabled,
       onFocus,
       onBlur,
+      onWheel,
       placeholder,
       ...props
     },
@@ -56,16 +58,20 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
     const [focused, setFocused] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const t = useT();
+    if (type === "date" || type === "datetime-local") {
+      return <SingleDatePicker ref={ref} label={label} id={id} type={type} value={value} defaultValue={defaultValue}
+        className={className} containerClassName={containerClassName} labelBgClassName={labelBgClassName}
+        hint={hint} error={error} disabled={disabled} onFocus={onFocus} onBlur={onBlur}
+        placeholder={placeholder} rightSlot={rightSlot} leftIcon={leftIcon} {...props} />;
+    }
     // Every field shows a light-grey hint; fall back to one built from the label.
     const hintText = placeholder ?? t("Enter {field}", { field: label.replace(/\s*\(.*\)$/, "").toLowerCase() });
 
     const isPassword = type === "password";
     const resolvedType = isPassword && showPassword ? "text" : type;
 
-    // Date/time/color inputs always render native browser text, so keep label floated
+    // Time and color inputs render native browser text, so keep their label floated.
     const alwaysFloat =
-      type === "date" ||
-      type === "datetime-local" ||
       type === "time" ||
       type === "month" ||
       type === "color";
@@ -108,6 +114,10 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
             onBlur={(e) => {
               setFocused(false);
               onBlur?.(e);
+            }}
+            onWheel={(e) => {
+              if (type === "number" && document.activeElement === e.currentTarget) e.currentTarget.blur();
+              onWheel?.(e);
             }}
             className={cn(
               "placeholder:font-medium placeholder:text-[#a9bbb5]",

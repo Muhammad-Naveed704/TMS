@@ -25,6 +25,7 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   "/drivers": { title: "Drivers", subtitle: "Driving hours, safety and who is free" },
   "/clients": { title: "Customer CRM", subtitle: "Contacts, credit and balances" },
   "/maintenance": { title: "Maintenance", subtitle: "Service dates and job cards" },
+  "/maintenance/workshop": { title: "Workshop operations", subtitle: "Job cards, MRER approvals and preventive service" },
   "/expenses": { title: "Fuel & expenses", subtitle: "Fuel, tolls and other costs" },
   "/invoices": { title: "Invoices & payments", subtitle: "Invoices and money to receive" },
   "/analytics": { title: "Reports", subtitle: "Business reports" },
@@ -33,7 +34,7 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   "/import": { title: "Excel upload", subtitle: "Add many records from Excel" },
   "/settings": { title: "Settings", subtitle: "Company settings and users" },
 };
-const pagePermissions: Record<string, string> = { "/": "nav.control_tower", "/shipments": "nav.shipments", "/tracking": "nav.tracking", "/routes": "nav.routes", "/fleet": "nav.fleet", "/drivers": "nav.drivers", "/clients": "nav.clients", "/maintenance": "nav.maintenance", "/expenses": "nav.expenses", "/invoices": "nav.invoices", "/analytics": "nav.analytics", "/profit": "nav.profit", "/compliance": "nav.compliance", "/import": "data.import" };
+const pagePermissions: Record<string, string> = { "/": "nav.control_tower", "/shipments": "nav.shipments", "/tracking": "nav.tracking", "/routes": "nav.routes", "/fleet": "nav.fleet", "/drivers": "nav.drivers", "/clients": "nav.clients", "/maintenance": "nav.maintenance", "/maintenance/workshop": "nav.maintenance", "/expenses": "nav.expenses", "/invoices": "nav.invoices", "/analytics": "nav.analytics", "/profit": "nav.profit", "/compliance": "nav.compliance", "/import": "data.import" };
 
 type Hit = { group: string; label: string; sub: string; href: string };
 const SEEN_KEY = "fleetpulse.seenNotifications";

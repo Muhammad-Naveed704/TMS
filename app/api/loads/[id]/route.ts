@@ -63,7 +63,10 @@ export async function PATCH(request: Request, { params }: Context) {
           await client.query("UPDATE shipments SET vehicle_id = $1, driver_id = $2 WHERE load_id = $3", [vehicleId, driverId, load.id]);
         }
         await client.query(
-          `UPDATE loads SET vehicle_id = $1, driver_id = $2,
+          `UPDATE loads SET capacity_override_limit_tons = CASE WHEN vehicle_id = $1 THEN capacity_override_limit_tons ELSE NULL END,
+             capacity_override_by = CASE WHEN vehicle_id = $1 THEN capacity_override_by ELSE NULL END,
+             capacity_override_at = CASE WHEN vehicle_id = $1 THEN capacity_override_at ELSE NULL END,
+             vehicle_id = $1, driver_id = $2,
              planned_departure_at = CASE WHEN $3::boolean THEN $4::timestamptz ELSE planned_departure_at END,
              origin_city = COALESCE($5, origin_city), destination_city = COALESCE($6, destination_city),
              notes = CASE WHEN $7::boolean THEN $8 ELSE notes END

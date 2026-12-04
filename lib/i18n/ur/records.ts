@@ -1,5 +1,22 @@
 /** Urdu for the records screens. Keys are the exact English text shown on screen. */
 export const records: Record<string, string> = {
+  "Workshop operations": "ورکشاپ آپریشنز",
+  "Job cards, MRER approvals and preventive service": "جاب کارڈ، اخراجات کی منظوری اور حفاظتی سروس",
+  "Job cards": "جاب کارڈز",
+  "New job card": "نیا جاب کارڈ",
+  "Edit job card": "جاب کارڈ میں ترمیم",
+  "Search job cards": "جاب کارڈ تلاش کریں",
+  "Back to workshop": "ورکشاپ پر واپس جائیں",
+  "Preventive service": "حفاظتی سروس",
+  "Service due in 30 days": "۳۰ دن کے اندر واجب سروس",
+  "Plan service": "سروس طے کریں",
+  "Pending MRERs": "زیرِ التوا اخراجات کی درخواستیں",
+  "Repair & expense requests (MRER)": "مرمت اور اخراجات کی درخواستیں (MRER)",
+  "Review workshop MRERs": "ورکشاپ اخراجات کی منظوری",
+  "Approved budget": "منظور شدہ بجٹ",
+  "Work scope": "کام کی تفصیل",
+  "Closure notes": "اختتامی نوٹس",
+  "Activity history": "سرگرمی کی تاریخ",
   // ---------- shared on these screens ----------
   "{count} days": "{count} دن",
   "Save failed": "محفوظ نہیں ہو سکا",

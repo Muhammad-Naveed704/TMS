@@ -1,5 +1,14 @@
 /** Urdu for customer statement (khata), part payments and payment receipts. */
 export const money: Record<string, string> = {
+  "Payment received now": "ابھی ادائیگی وصول ہوئی",
+  "Invoice and payment saved": "انوائس اور ادائیگی محفوظ ہو گئیں",
+  "Save invoice & payment": "انوائس اور ادائیگی محفوظ کریں",
+  "Enter an amount up to the invoice total": "انوائس کی کل رقم تک ادائیگی درج کریں",
+  "Enter a valid payment date": "ادائیگی کی درست تاریخ درج کریں",
+  "Invoice and payment save together. A receipt is created automatically.": "انوائس اور ادائیگی ایک ساتھ محفوظ ہوں گی۔ رسید خود بخود بنے گی۔",
+  "Upload a PDF, JPG or PNG receipt up to 5 MB": "۵ ایم بی تک PDF، JPG یا PNG رسید اپ لوڈ کریں",
+  "Activity could not be loaded": "سرگرمی لوڈ نہیں ہو سکی",
+  "Loading activity": "سرگرمی لوڈ ہو رہی ہے",
   // Statement (khata)
   "Statement": "کھاتہ",
   "Statement (khata)": "کھاتہ (اسٹیٹمنٹ)",
@@ -91,6 +100,20 @@ export const money: Record<string, string> = {
   "Next month": "اگلا مہینہ",
   "Selected range": "چنی گئی مدت",
   "Apply range": "مدت لاگو کریں",
+  "Select date": "تاریخ منتخب کریں",
+  "Choose date": "تاریخ چنیں",
+  "Previous year": "پچھلا سال",
+  "Next year": "اگلا سال",
+  "Time": "وقت",
+  "Done": "مکمل",
+  "Clear": "صاف کریں",
+  "Mon": "پیر",
+  "Tue": "منگل",
+  "Wed": "بدھ",
+  "Thu": "جمعرات",
+  "Fri": "جمعہ",
+  "Sat": "ہفتہ",
+  "Sun": "اتوار",
 
   // Archive (deleted records can be restored for 30 days)
   "It moves to the archive. You can restore it for 30 days.": "یہ آرکائیو میں چلا جائے گا۔ 30 دن تک واپس لایا جا سکتا ہے۔",

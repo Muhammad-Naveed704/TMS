@@ -37,6 +37,10 @@ export function TrackingWorkspace() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"all" | TrackedVehicle["status"]>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => {
+    const vehicleId = new URLSearchParams(window.location.search).get("vehicle_id");
+    if (vehicleId) setSelectedId(vehicleId);
+  }, []);
   const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const inFlight = useRef(false);

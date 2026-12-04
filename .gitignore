@@ -35,3 +35,4 @@ Thumbs.db
 # Local database dumps (remove line below if you intentionally want to commit a dump)
 *.dump
 *.bak
+mobile/

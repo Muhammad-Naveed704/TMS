@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
-      <body className={`${geist.variable} ${geistMono.variable} ${urdu.variable}`}>
+      <body suppressHydrationWarning className={`${geist.variable} ${geistMono.variable} ${urdu.variable}`}>
         <LanguageProvider><AuthProvider><AppShell>{children}</AppShell></AuthProvider><LanguageToaster /></LanguageProvider>
       </body>
     </html>

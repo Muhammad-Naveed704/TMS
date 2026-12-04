@@ -36,18 +36,18 @@ export async function assertResourcesFree(client: PoolClient, orgId: string, veh
   return { vehicle: vehicle.rows[0] as { id: string; registration_number: string; capacity_tons: number }, driver: driver.rows[0] as { id: string; name: string } };
 }
 
-/** Throws when the shipments on the load would exceed the vehicle's capacity. */
+/** Honors only the exact load limit explicitly approved at creation. */
 export async function assertCapacity(client: PoolClient, loadId: string) {
   const result = await client.query(
-    `SELECT v.registration_number, v.capacity_tons, COALESCE(SUM(s.cargo_weight_tons), 0) AS weight
+    `SELECT v.registration_number, v.capacity_tons, l.capacity_override_limit_tons, COALESCE(SUM(s.cargo_weight_tons), 0) AS weight
      FROM loads l JOIN vehicles v ON v.id = l.vehicle_id
      LEFT JOIN shipments s ON s.load_id = l.id AND s.status <> 'cancelled'
-     WHERE l.id = $1 GROUP BY v.registration_number, v.capacity_tons`,
+     WHERE l.id = $1 GROUP BY v.registration_number, v.capacity_tons, l.capacity_override_limit_tons`,
     [loadId],
   );
   const row = result.rows[0];
-  if (row && Number(row.weight) > Number(row.capacity_tons)) {
-    throw new HttpError(`Total cargo ${row.weight} t exceeds ${row.registration_number} capacity of ${row.capacity_tons} t`);
+  if (row && Number(row.weight) > Math.max(Number(row.capacity_tons), Number(row.capacity_override_limit_tons || 0)) + 0.000001) {
+    throw new HttpError(`Total cargo ${row.weight} t exceeds ${row.registration_number} approved limit of ${row.capacity_override_limit_tons || row.capacity_tons} t`);
   }
 }
 

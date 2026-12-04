@@ -5,10 +5,11 @@ import { rupeesInWords } from "@/lib/amount-words";
 import { label } from "@/lib/labels";
 import { translate } from "@/lib/i18n";
 import { Letterhead } from "./print-frame";
+import type { CargoQuantity } from "@/lib/cargo-quantities";
 
 export type Bilty = {
   shipment_number: string; consignment_number: string; origin_city: string; origin_address: string | null; destination_city: string; destination_address: string | null;
-  cargo_description: string; cargo_weight_tons: number; freight_amount: number; status: string; pickup_at: string | null; eta: string | null; notes: string | null; created_at: string;
+  cargo_description: string; cargo_weight_tons: number; cargo_quantities?: CargoQuantity[]; cargo_manifest?: { id: string; description: string; station_id: string; weight_tons: number; quantity?: number; unit?: string }[]; route_stops?: { id: string; city: string }[]; group_number?: string | null; freight_amount: number; status: string; pickup_at: string | null; eta: string | null; notes: string | null; created_at: string;
   consignee_name: string | null; consignee_phone: string | null; packages: number | null; payment_mode: "to_pay" | "paid" | "on_account";
   client_name: string; client_code: string; client_contact: string | null; client_phone: string | null;
   registration_number: string | null; vehicle_type: string | null; driver_name: string | null; driver_phone: string | null; driver_license: string | null; load_number: string | null;
@@ -95,12 +96,17 @@ export function BiltySheets({ data, copies, lang = "en" }: { data: Bilty; copies
     </section>
     <table className="mt-4 w-full border-collapse text-xs">
       <thead><tr className="bg-[#0f5448] text-start text-[10px] uppercase tracking-wider text-white"><th className="border border-[#0f5448] px-2 py-1.5 text-start">{L("Description of goods")}</th><th className="border border-[#0f5448] px-2 py-1.5 text-center">{L("Packages (nag)")}</th><th className="border border-[#0f5448] px-2 py-1.5 text-center">{L("Weight")}</th><th className="border border-[#0f5448] px-2 py-1.5 text-end">{L("Transport charges (PKR)")}</th></tr></thead>
-      <tbody><tr><td className="border border-[#cfdcd7] px-2 py-2 font-semibold">{data.cargo_description}</td><td className="border border-[#cfdcd7] px-2 py-2 text-center">{data.packages ?? "—"}</td><td className="border border-[#cfdcd7] px-2 py-2 text-center">{S("{weight} t", { weight: Number(data.cargo_weight_tons) })}</td><td className="border border-[#cfdcd7] px-2 py-2 text-end font-black">{amount(data.freight_amount)}</td></tr></tbody>
+      <tbody>{data.cargo_manifest?.length ? data.cargo_manifest.map((item, itemIndex) => <tr key={`${item.id}-${itemIndex}`}>
+        <td className="border border-[#cfdcd7] px-2 py-2 font-semibold">{item.description}<span className="block text-[10px] font-normal text-[#54736b]">{data.route_stops?.find((stop) => stop.id === item.station_id)?.city ?? data.destination_city}</span></td>
+        <td className="border border-[#cfdcd7] px-2 py-2 text-center">{item.quantity !== undefined ? `${item.quantity}${item.unit ? ` ${item.unit}` : ""}` : data.cargo_manifest?.length === 1 && data.cargo_quantities?.length ? data.cargo_quantities.map((row) => `${row.quantity} ${row.unit}`).join(" · ") : "—"}</td>
+        <td className="border border-[#cfdcd7] px-2 py-2 text-center">{amount(item.weight_tons, 2)} t</td>
+        <td className="border border-[#cfdcd7] px-2 py-2 text-end font-black">{itemIndex === 0 ? amount(data.freight_amount) : ""}</td>
+      </tr>) : <tr><td className="border border-[#cfdcd7] px-2 py-2 font-semibold">{data.cargo_description || "—"}</td><td className="border border-[#cfdcd7] px-2 py-2 text-center">{data.packages ?? data.cargo_quantities?.find((row) => row.unit === "nag")?.quantity ?? "—"}</td><td className="border border-[#cfdcd7] px-2 py-2 text-center">{data.cargo_quantities?.length ? data.cargo_quantities.map((row) => `${row.quantity} ${row.unit}`).join(" · ") : Number(data.cargo_weight_tons) > 0 ? S("{weight} t", { weight: Number(data.cargo_weight_tons) }) : "—"}</td><td className="border border-[#cfdcd7] px-2 py-2 text-end font-black">{amount(data.freight_amount)}</td></tr>}</tbody>
     </table>
     <div className="mt-2 flex items-center justify-between gap-3 text-[11px]"><p className="text-[#46675e]">{L("In words:")} <b className="text-[#153d34]" dir="ltr">{rupeesInWords(data.freight_amount)}</b></p><p className="shrink-0 rounded-md border-2 border-[#ef6c3b] px-2 py-0.5 text-xs font-black uppercase text-[#ef6c3b]">{L(label("payment", data.payment_mode) || label("payment", "on_account"))}</p></div>
     <section className="mt-4 grid grid-cols-4 gap-2 text-[11px]">
       <Field label={L("Vehicle no.")} value={data.registration_number} /><Field label={L("Vehicle type")} value={data.vehicle_type} /><Field label={L("Driver")} value={data.driver_name} /><Field label={L("Driver phone")} value={data.driver_phone} />
-      <Field label={L("Order no.")} value={data.shipment_number} /><Field label={L("Load / trip")} value={data.load_number} /><Field label={L("Pickup")} value={date(data.pickup_at)} /><Field label={L("Expected delivery")} value={date(data.eta)} />
+      <Field label={L("Order no.")} value={data.group_number ?? data.shipment_number} /><Field label={L("Load / trip")} value={data.load_number} /><Field label={L("Pickup")} value={date(data.pickup_at)} /><Field label={L("Expected delivery")} value={date(data.eta)} />
     </section>
     {data.notes && <p className="mt-3 rounded-lg bg-[#f7faf9] p-2.5 text-[11px]"><b>{L("Remarks:")}</b> {data.notes}</p>}
     <section className="mt-7 grid grid-cols-3 gap-4 text-center text-[11px] text-[#46675e]">{["Sender signature", "Driver signature", "Receiver signature & stamp"].map((s) => <div key={s}><div className="h-9 border-b border-[#153d34]" /><p className="mt-1 font-semibold">{L(s)}</p></div>)}</section>

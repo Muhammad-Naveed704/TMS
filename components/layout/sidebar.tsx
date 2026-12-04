@@ -134,7 +134,7 @@ function NavGroup({
         <div className="min-h-0 space-y-1 overflow-hidden">
           {visible.map(({ label: itemLabel, href, icon: Icon, hint, countText }) => {
             const count = counts[href] ?? 0;
-            const active = pathname === href;
+            const active = pathname === href || (href === "/maintenance" && pathname.startsWith("/maintenance/"));
             const countLabel = count > 0 ? t(countText ?? "{count} need attention", { count }) : undefined;
             return (
               <Link

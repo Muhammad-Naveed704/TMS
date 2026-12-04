@@ -74,6 +74,7 @@ const paymentSchema = z.object({
 
 type ShipmentRow = { id: string; shipment_number: string; consignment_number: string; client_id: string; status: string; freight_amount: number; billed_on: string | null };
 export type InvoiceReceiptUpload = { fileName: string; mimeType: string; data: Buffer };
+type PaymentInput = z.infer<typeof paymentSchema>;
 
 /** Locks and checks the chosen bilties: same customer, delivered, not on another invoice. */
 async function checkShipments(client: PoolClient, organizationId: string, clientId: string, ids: string[], invoiceId: string | null) {
@@ -111,11 +112,12 @@ async function writeItems(client: PoolClient, organizationId: string, invoiceId:
 
 const unique = (ids: string[]) => [...new Set(ids)];
 
-export async function createInvoice(organizationId: string, input: unknown) {
+export async function createInvoice(organizationId: string, input: unknown, initialPayment?: unknown, receipt?: InvoiceReceiptUpload) {
   const data = createSchema.parse(input);
+  const paymentData = initialPayment === undefined ? null : paymentSchema.parse(initialPayment);
   const ids = unique(data.shipment_ids ?? (data.shipment_id ? [data.shipment_id] : []));
   const status = data.status ?? "draft";
-  if (status === "paid") throw new HttpError("Save the invoice first, then use \"Receive payment\" to record the money", 422);
+  if (status === "paid" || (paymentData && status === "void")) throw new HttpError("Choose Draft or Sent when receiving a payment", 422);
   return transaction(async (client) => {
     const customer = await client.query("SELECT id, payment_terms_days FROM clients WHERE id = $1 AND organization_id = $2", [data.client_id, organizationId]);
     if (!customer.rowCount) throw new HttpError("Customer not found", 404);
@@ -124,6 +126,7 @@ export async function createInvoice(organizationId: string, input: unknown) {
     const taxAmount = data.tax_rate != null ? money2((subtotal * data.tax_rate) / 100) : data.tax_amount != null ? money2(data.tax_amount) : money2((subtotal * DEFAULT_TAX_RATE) / 100);
     const first = ids[0];
     let invoiceNumber = data.invoice_number || null;
+    let invoice;
     for (let attempt = 0; ; attempt += 1) {
       if (!data.invoice_number) invoiceNumber = await nextCode("invoices.invoice_number", organizationId, `INV-${new Date().getFullYear()}`, 5, client);
       try {
@@ -135,9 +138,8 @@ export async function createInvoice(organizationId: string, input: unknown) {
           [organizationId, invoiceNumber, first, data.client_id, subtotal, taxAmount, status, data.issued_on ?? null, data.due_on ?? null, customer.rows[0].payment_terms_days],
         );
         await client.query("RELEASE SAVEPOINT invoice_insert");
-        const invoice = inserted.rows[0];
-        if (status !== "void") await writeItems(client, organizationId, invoice.id, shipments);
-        return invoice;
+        invoice = inserted.rows[0];
+        break;
       } catch (error) {
         await client.query("ROLLBACK TO SAVEPOINT invoice_insert");
         // Auto number taken by someone saving at the same moment: try the next one.
@@ -146,6 +148,12 @@ export async function createInvoice(organizationId: string, input: unknown) {
         throw error;
       }
     }
+    if (!invoice) throw new Error("Could not create invoice");
+    if (status !== "void") await writeItems(client, organizationId, invoice.id, shipments);
+    if (!paymentData) return invoice;
+    const payment = await recordInvoicePaymentInTransaction(client, organizationId, invoice.id, paymentData, receipt);
+    const updated = (await client.query("SELECT * FROM invoices WHERE id = $1", [invoice.id])).rows[0];
+    return { ...updated, initial_payment: payment.payment };
   });
 }
 
@@ -176,7 +184,10 @@ async function syncPayments(client: PoolClient, invoiceId: string) {
 /** Records money received on an invoice: the full amount still owed, or part of it (instalments). */
 export async function recordInvoicePayment(organizationId: string, id: string, input: unknown, receipt?: InvoiceReceiptUpload) {
   const data = paymentSchema.parse(input);
-  return transaction(async (client) => {
+  return transaction((client) => recordInvoicePaymentInTransaction(client, organizationId, id, data, receipt));
+}
+
+async function recordInvoicePaymentInTransaction(client: PoolClient, organizationId: string, id: string, data: PaymentInput, receipt?: InvoiceReceiptUpload) {
     const found = await client.query("SELECT id, client_id, invoice_number, status::text AS status, total_amount, amount_paid FROM invoices WHERE id = $1 AND organization_id = $2 FOR UPDATE", [id, organizationId]);
     if (!found.rowCount) throw new HttpError("Invoice not found", 404);
     const invoice = found.rows[0];
@@ -216,7 +227,6 @@ export async function recordInvoicePayment(organizationId: string, id: string, i
     );
     const summary = await syncPayments(client, id);
     return { ...summary, payment };
-  });
 }
 
 /** All payments received on one invoice, oldest first. */

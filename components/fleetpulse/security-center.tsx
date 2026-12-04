@@ -7,6 +7,7 @@ import { api, archiveApi } from "@/lib/api-client";
 import { confirmToastEn } from "@/lib/confirm-toast";
 import { cn } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
+import { FloatingInput } from "@/components/ui/floating-input";
 import { Pagination } from "@/components/ui/pagination";
 
 // Settings stays in English, so these screens use plain English text.
@@ -168,8 +169,8 @@ export function AuditLogPanel() {
         <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search action, user, invoice no., amount…" className={cn(input, "w-full ps-9")} />
       </label>
       <div className="w-44"><CustomSelect label="Record type" value={entity} onValueChange={(value) => { setEntity(value); setPage(1); }} options={[{ value: "all", label: "All records" }, ...(data?.entities ?? []).map((value) => ({ value, label: words(value) }))]} /></div>
-      <input type="date" aria-label="From date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1); }} className={input} />
-      <input type="date" aria-label="To date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); }} className={input} />
+      <FloatingInput type="date" label="From date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1); }} containerClassName="w-44" className="h-10" />
+      <FloatingInput type="date" label="To date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); }} containerClassName="w-44" className="h-10" />
     </div>
     <ul className="divide-y divide-[#e8f0ed]">
       {(data?.rows ?? []).map((row) => {
