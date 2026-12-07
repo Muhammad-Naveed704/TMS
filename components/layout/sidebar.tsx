@@ -13,6 +13,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   FileText,
+  Gauge,
   LifeBuoy,
   Map,
   Menu,
@@ -49,6 +50,7 @@ type NavItem = {
 };
 
 const operations: NavItem[] = [
+  { label: "Dashboard", href: "/", icon: Gauge, permission: "nav.control_tower", hint: "Today's work and money at a glance" },
   { label: "Shipments", href: "/shipments", icon: Boxes, permission: "nav.shipments", hint: "Bookings, bilty and delivery status", countText: "{count} bookings in progress" },
   { label: "Live tracking", href: "/tracking", icon: Map, permission: "nav.tracking", hint: "Where every truck is right now" },
   { label: "Trip planning", href: "/routes", icon: ClipboardList, permission: "nav.routes", hint: "Give bookings a truck and driver", countText: "{count} bookings without a truck" },
