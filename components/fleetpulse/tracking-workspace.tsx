@@ -12,11 +12,13 @@ import type { MapStop } from "./leaflet-map";
 import { PageSkeleton } from "@/components/ui/app-loader";
 import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
+import { toast } from "sonner";
 
 type TrackedVehicle = {
   id: string; registration_number: string; make: string; model: string; vehicle_type: string; capacity_tons: number;
   status: "on_route" | "available" | "maintenance" | "offline"; latitude: number | null; longitude: number | null;
   current_location: string | null; fuel_level: number; odometer_km: number; next_service_on: string | null; updated_at: string;
+  gps_device_id: string | null; gps_status: "online" | "offline" | "unknown" | null; gps_fix_time: string | null; gps_speed_kmh: number | null; gps_ignition: boolean | null;
   load_id: string | null; load_number: string | null; load_status: "planned" | "in_transit" | null; origin_city: string | null; destination_city: string | null;
   planned_departure_at: string | null; departed_at: string | null; driver_name: string | null; driver_phone: string | null;
   shipment_count: number; progress: number; load_weight: number; stops: MapStop[];
@@ -44,9 +46,16 @@ export function TrackingWorkspace() {
   const [loading, setLoading] = useState(true); const [ready, setReady] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const inFlight = useRef(false);
+  const historyRequestRef = useRef(0);
   const [now, setNow] = useState(() => Date.now());
   const [detailOpen, setDetailOpen] = useState(true);
   const [fitAll, setFitAll] = useState(0);
+  const [history, setHistory] = useState<{ latitude: number; longitude: number; fix_time: string; speed_kmh: number | null }[]>([]);
+  const [historyCount, setHistoryCount] = useState(0);
+  const [historyTruncated, setHistoryTruncated] = useState(false);
+  const [historyQueried, setHistoryQueried] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const hasGps = data?.vehicles.some((vehicle) => Boolean(vehicle.gps_device_id)) ?? false;
 
   const load = useCallback(async () => {
     if (inFlight.current) return;
@@ -68,9 +77,9 @@ export function TrackingWorkspace() {
   // Auto-refresh only when the organization has live tracking enabled (Settings → Tracking).
   useEffect(() => {
     if (!data?.live_tracking) return;
-    const timer = setInterval(load, 30_000);
+    const timer = setInterval(load, hasGps ? 10_000 : 30_000);
     return () => clearInterval(timer);
-  }, [data?.live_tracking, load]);
+  }, [data?.live_tracking, hasGps, load]);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
 
   const vehicles = useMemo(() => data?.vehicles ?? [], [data]);
@@ -81,7 +90,32 @@ export function TrackingWorkspace() {
   const selected = vehicles.find((v) => v.id === selectedId) ?? null;
   const mapVehicles = selected && !filtered.some((v) => v.id === selected.id) ? [...filtered, selected] : filtered;
   const secondsAgo = data ? Math.max(0, Math.round((now - new Date(data.fetched_at).getTime()) / 1000)) : null;
-  const choose = (id: string) => { setSelectedId(id); setDetailOpen(true); };
+  const choose = (id: string) => { historyRequestRef.current += 1; setSelectedId(id); setDetailOpen(true); setHistory([]); setHistoryCount(0); setHistoryQueried(false); setHistoryTruncated(false); setHistoryLoading(false); };
+  const showHistory = async (days: number) => {
+    if (!selected?.gps_device_id) return;
+    const requestId = ++historyRequestRef.current;
+    setHistoryLoading(true);
+    setHistoryQueried(false);
+    try {
+      const end = new Date(); const start = new Date(end.getTime() - days * 86400000);
+      const params = new URLSearchParams({ vehicle_id: selected.id, from: start.toISOString(), to: end.toISOString() });
+      const points: typeof history = [];
+      let offset: number | null = 0;
+      while (offset !== null && offset < 50000) {
+        params.set("offset", String(offset));
+        const page: { positions: typeof history; next_offset: number | null } = await api.get(`/api/gps/history?${params}`);
+        if (historyRequestRef.current !== requestId) return;
+        points.push(...page.positions.filter((item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude)));
+        offset = page.next_offset;
+      }
+      setHistoryCount(points.length);
+      setHistoryTruncated(offset !== null);
+      setHistoryQueried(true);
+      const stride = Math.max(1, Math.ceil(points.length / 8000));
+      setHistory(points.filter((_, index) => index % stride === 0 || index === points.length - 1));
+    } catch (error) { if (historyRequestRef.current === requestId) { setHistory([]); setHistoryCount(0); toast.error(error instanceof Error ? error.message : "Could not load GPS history"); } }
+    finally { if (historyRequestRef.current === requestId) setHistoryLoading(false); }
+  };
   const fitFleet = () => {
     setSelectedId(null);
     setStatus("all");
@@ -116,13 +150,13 @@ export function TrackingWorkspace() {
     </aside>
 
     <section aria-label={t("Fleet map")} className="relative isolate min-w-0 flex-1 overflow-hidden rounded-2xl border border-[#cbdad5] bg-[#eef5f2] shadow-sm">
-      <LeafletMap vehicles={mapVehicles} selected={selected} onSelect={choose} fitAll={fitAll} />
+      <LeafletMap vehicles={mapVehicles} selected={selected} onSelect={choose} fitAll={fitAll} history={history} />
       <button type="button" onClick={fitFleet} className="absolute bottom-7 start-3 z-[500] inline-flex h-10 items-center gap-2 rounded-xl border border-[#cbdad5] bg-white px-3 text-xs font-bold text-[#25483f] shadow-md hover:bg-[#edf6f2]"><Maximize2 size={15} />{t("Show all trucks")}</button>
 
       <div className="pointer-events-none absolute inset-x-4 top-4 z-[500] flex flex-wrap items-start justify-between gap-2">
         <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[#dce8e3] bg-white/95 px-3 py-2 text-xs font-semibold text-[#54736b] shadow-lg backdrop-blur">
           <Radio size={15} className={refreshFailed ? "text-amber-600" : data?.live_tracking ? "text-emerald-600" : "text-slate-500"} />
-          {t(refreshFailed ? "Refresh failed" : data?.live_tracking ? "Auto-refresh · 30 sec" : "Manual refresh")}
+          {t(refreshFailed ? "Refresh failed" : !data?.live_tracking ? "Manual refresh" : hasGps ? "GPS sync · 10 sec" : "Saved positions · 30 sec")}
           {secondsAgo != null && <span className="hidden text-[#54736b] sm:inline">· {t("synced {seconds}s ago", { seconds: secondsAgo })}</span>}
           <button type="button" disabled={loading} onClick={load} aria-label={t("Refresh positions")} className="ms-1 grid size-7 place-items-center rounded-lg border border-[#dce8e3] hover:bg-[#edf6f2] disabled:opacity-60"><RefreshCw size={13} className={loading ? "motion-safe:animate-spin" : ""} /></button>
         </div>
@@ -139,17 +173,17 @@ export function TrackingWorkspace() {
       {/* Below xl the details are a collapsible bottom sheet so the map stays visible */}
       {selected && <div className="absolute bottom-16 start-4 end-4 z-[500] xl:hidden">
         {detailOpen
-          ? <div className="max-h-[55vh] overflow-y-auto rounded-[20px] border border-[#dce8e3] bg-white shadow-2xl sm:ms-auto sm:w-[380px]"><VehicleDetail vehicle={selected} now={now} onClose={() => setDetailOpen(false)} /></div>
+          ? <div className="max-h-[55vh] overflow-y-auto rounded-[20px] border border-[#dce8e3] bg-white shadow-2xl sm:ms-auto sm:w-[380px]"><VehicleDetail vehicle={selected} now={now} onClose={() => setDetailOpen(false)} onHistory={showHistory} historyCount={historyCount} historyLoading={historyLoading} historyQueried={historyQueried} historyTruncated={historyTruncated} /></div>
           : <button onClick={() => setDetailOpen(true)} className="flex w-full items-center gap-3 rounded-2xl border border-[#dce8e3] bg-white px-4 py-3 text-start shadow-xl sm:ms-auto sm:w-[380px]"><span className="grid size-9 place-items-center rounded-xl text-white" style={{ background: statusColor[selected.status] }}><Truck size={17} /></span><span className="min-w-0 flex-1"><strong className="block text-sm text-[#153d34]">{selected.registration_number}</strong><span className="block truncate text-xs text-[#789088]">{selected.current_location ?? "—"}</span></span><ChevronUp size={18} className="text-[#54736b]" /></button>}
       </div>}
     </section>
 
     {/* xl+: details get their own column instead of covering the map */}
-    {selected && <aside aria-label={t("Vehicle details")} className="hidden w-[300px] shrink-0 overflow-y-auto rounded-2xl border border-[#d4e2dd] bg-white shadow-sm xl:block 2xl:w-[330px]"><VehicleDetail vehicle={selected} now={now} onClose={() => setSelectedId(null)} desktop /></aside>}
+    {selected && <aside aria-label={t("Vehicle details")} className="hidden w-[300px] shrink-0 overflow-y-auto rounded-2xl border border-[#d4e2dd] bg-white shadow-sm xl:block 2xl:w-[330px]"><VehicleDetail vehicle={selected} now={now} onClose={() => setSelectedId(null)} onHistory={showHistory} historyCount={historyCount} historyLoading={historyLoading} historyQueried={historyQueried} historyTruncated={historyTruncated} desktop /></aside>}
   </div>;
 }
 
-function VehicleDetail({ vehicle: selected, now, onClose, desktop }: { vehicle: TrackedVehicle; now: number; onClose?: () => void; desktop?: boolean }) {
+function VehicleDetail({ vehicle: selected, now, onClose, onHistory, historyCount, historyLoading, historyQueried, historyTruncated, desktop }: { vehicle: TrackedVehicle; now: number; onClose?: () => void; onHistory: (days: number) => void; historyCount: number; historyLoading: boolean; historyQueried: boolean; historyTruncated: boolean; desktop?: boolean }) {
   const t = useT();
   const local = selected.origin_city && selected.origin_city === selected.destination_city;
   return <>
@@ -158,6 +192,7 @@ function VehicleDetail({ vehicle: selected, now, onClose, desktop }: { vehicle: 
       <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><strong className="text-[#153d34]">{selected.registration_number}</strong><Badge tone={statusTone(selected.status)}>{t(statusLabel[selected.status])}</Badge></div><p className="mt-1 truncate text-xs text-[#789088]">{selected.make} {selected.model} · {selected.vehicle_type} · {Number(selected.capacity_tons)} t</p></div>
       {onClose && <button type="button" onClick={onClose} aria-label={t(desktop ? "Close vehicle details" : "Minimise details")} className="grid size-8 shrink-0 place-items-center rounded-lg text-[#426259] hover:bg-[#e2efe9]">{desktop ? <X size={17} /> : <ChevronDown size={18} />}</button>}
     </div>
+    <div className="border-b border-[#edf2ef] p-4"><p className="text-[10px] font-bold uppercase tracking-wide text-[#8ba099]">GPS device</p>{selected.gps_device_id ? <><div className="mt-2 flex items-center justify-between gap-2 text-xs"><strong className="capitalize text-[#153d34]">{selected.gps_status ?? "unknown"}</strong><span className="text-[#54736b]">{selected.gps_speed_kmh == null ? "—" : `${Number(selected.gps_speed_kmh).toFixed(1)} km/h`} · ignition {selected.gps_ignition == null ? "—" : selected.gps_ignition ? "on" : "off"}</span></div><p className="mt-1 text-xs text-[#789088]">Last fix: {selected.gps_fix_time ? when(selected.gps_fix_time) : "Awaiting first position"}</p><div className="mt-3 flex gap-2"><button type="button" disabled={historyLoading} onClick={() => onHistory(1)} className="rounded-lg border border-[#dce8e3] px-2.5 py-1.5 text-xs font-semibold text-[#0f5448] hover:bg-[#e9f5f1]">24h route</button><button type="button" disabled={historyLoading} onClick={() => onHistory(7)} className="rounded-lg border border-[#dce8e3] px-2.5 py-1.5 text-xs font-semibold text-[#0f5448] hover:bg-[#e9f5f1]">7d route</button></div>{historyQueried && <p className="mt-2 text-xs text-[#54736b]">{historyCount ? `${historyCount}${historyTruncated ? "+" : ""} recorded fixes on the map` : "No GPS fixes in this period"}</p>}</> : <p className="mt-1 text-xs text-[#789088]">No tracker registered. Add one from Vehicles.</p>}</div>
     {selected.load_number ? <div className="border-b border-[#edf2ef] p-4">
       <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-1.5 font-semibold text-[#153d34]"><Layers size={14} className="text-[#9fb2ac]" />{selected.load_number}</span><span className="text-end font-bold capitalize text-[#54736b]">{t(label("load", selected.load_status))} · {selected.shipment_count === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: selected.shipment_count })} · {Number(selected.load_weight)} t</span></div>
       <p className="mt-2 flex items-center gap-1.5 text-sm font-bold text-[#46675e]"><Navigation size={14} />{local ? t("Within {city} (local delivery)", { city: selected.origin_city }) : `${selected.origin_city} → ${selected.destination_city}`}</p>

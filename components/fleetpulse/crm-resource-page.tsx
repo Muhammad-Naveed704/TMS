@@ -21,6 +21,8 @@ import type { Vars } from "@/lib/i18n";
 import { ClientStatement } from "./client-statement";
 import { InvoicePayments, type PaymentSummary } from "./invoice-payments";
 import { ActivityHistory } from "./activity-history";
+import { GpsDevicePanel } from "./gps-device-panel";
+import type { TrackerCatalog, TrackerModel } from "@/lib/gps/catalog";
 
 type Translate = (text: string, vars?: Vars) => string;
 const receivedAmountHint = (total: number, amount: string, t: Translate) => {
@@ -163,6 +165,8 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
   const [activityVersion, setActivityVersion] = useState(0);
   const [statementFor, setStatementFor] = useState<RecordRow | null>(null);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
+  const [gpsBrand, setGpsBrand] = useState(""); const [gpsModel, setGpsModel] = useState(""); const [gpsImei, setGpsImei] = useState("");
+  const [trackerModels, setTrackerModels] = useState<TrackerModel[]>([]);
 
   const load = useCallback(async () => {
     const requestId = ++requestRef.current;
@@ -210,6 +214,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     setEditing(null);
     setViewing(null);
     setCreating(true);
+    setGpsBrand(""); setGpsModel(""); setGpsImei("");
     const blank: Record<string, string | number> = Object.fromEntries(config.fields.map((field) => [field.key, field.type === "boolean" ? "true" : ""]));
     const stamp = `${Date.now()}`.slice(-5);
     if (isInvoices) setInvoiceDefaults({ invoice_number: `INV-${new Date().getFullYear()}-${stamp}`, issued_on: isoToday() });
@@ -257,7 +262,15 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
     }
     const payload = Object.fromEntries(entries);
     try {
-      if (editing) await crmApi.update(resource, editing.id, payload); else await crmApi.create(resource, payload);
+      if (isVehicles && !editing && (gpsBrand || gpsModel || gpsImei) && (!gpsBrand || !gpsModel || !/^[A-Za-z0-9_-]{8,32}$/.test(gpsImei))) throw new Error("Complete tracker brand, model and device identifier, or leave all three blank");
+      if (editing) await crmApi.update(resource, editing.id, payload);
+      else {
+        const saved = await crmApi.create<RecordRow>(resource, payload);
+        if (isVehicles && gpsBrand && gpsModel && gpsImei) {
+          try { await api.post("/api/gps/devices", { vehicle_id: saved.id, brand: gpsBrand, model: gpsModel, imei: gpsImei }); }
+          catch (gpsError) { setViewing(saved); setCreating(false); toast.error(`Vehicle saved, but GPS registration failed: ${gpsError instanceof Error ? gpsError.message : "unknown error"}. Retry below.`); load(); return; }
+        }
+      }
       toast.success(editing ? t("{item} updated", { item }) : t("{item} created", { item })); closePage(); load();
     } catch (error) { toast.error(error instanceof Error ? error.message : t("Save failed")); }
     finally { setSaving(false); }
@@ -358,6 +371,7 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
               </div>
             ))}
           </div>
+          {isVehicles && <GpsDevicePanel vehicleId={viewing.id} registration={String(viewing.registration_number)} />}
           {isInvoices && String(viewing.status) !== "draft" && <InvoicePayments key={viewing.id} invoiceId={viewing.id} total={Number(viewing.total_amount)} onChanged={(summary) => { setViewing(withPayment(viewing, summary)); setActivityVersion((value) => value + 1); load(); }} />}
           <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-[#edf2ef] pt-5">
             {resource === "clients" && <button type="button" onClick={() => setStatementFor(viewing)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]"><BookOpenText size={15} />{t("Statement (khata)")}</button>}
@@ -382,6 +396,15 @@ function CRMResourceView({ resource, initialQuery, initialStatus }: { resource: 
             : field.auto || field.readOnly ? <FloatingInput readOnly tabIndex={-1} label={t(field.label)} hint={t("Made automatically")} value={form[field.key] ?? ""} className="cursor-default bg-[#f4f8f6] text-[#54736b]" />
             : <FloatingInput required={field.required} type={field.type ?? "text"} label={t(field.label)} placeholder={field.example && t(field.example)} value={form[field.key] ?? ""} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })} />}
           </div>)}
+          {isVehicles && !editing && <details onToggle={(event) => { if (event.currentTarget.open && !trackerModels.length) api.get<TrackerCatalog>("/api/gps/catalog").then((result) => setTrackerModels(result.models)).catch((error) => toast.error(error instanceof Error ? error.message : "Could not load GPS models")); }} className="rounded-2xl border border-[#dce8e3] bg-[#f7fbf9] p-4 sm:col-span-2">
+            <summary className="cursor-pointer text-sm font-bold text-[#153d34]">GPS tracker · connect later if unavailable</summary>
+            <p className="mb-4 mt-2 text-xs text-[#54736b]">No device yet? Leave this section empty. The vehicle and portal work normally, and you can connect a tracker from vehicle details later.</p>
+            <div className="grid gap-3 md:grid-cols-3">
+              <CustomSelect label="Tracker brand" value={gpsBrand} onValueChange={(value) => { setGpsBrand(value); setGpsModel(""); }} options={[...new Set(trackerModels.map((entry) => entry.brand))].map((value) => ({ value, label: value }))} />
+              <CustomSelect label="Tracker model" value={gpsModel} onValueChange={setGpsModel} options={trackerModels.filter((entry) => entry.brand === gpsBrand).map((entry) => ({ value: entry.model, label: entry.model }))} />
+              <FloatingInput label="IMEI / device identifier" value={gpsImei} onChange={(event) => setGpsImei(event.target.value.trim())} />
+            </div>
+          </details>}
           {!editing && config.fields.some((field) => field.auto) && <p className="text-xs text-[#789088] sm:col-span-2">{t("The {field} is made automatically when you save.", { field: t(config.fields.find((field) => field.auto)?.label ?? "").toLowerCase() })}</p>}
           <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-5 sm:col-span-2">
             <button type="button" onClick={closePage} className="inline-flex h-11 items-center rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]">{t("Cancel")}</button>

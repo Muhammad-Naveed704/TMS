@@ -104,12 +104,14 @@ function ZoomTools({ point }: { point: Point | null }) {
   </div>;
 }
 
-export default function LeafletMap({ vehicles, selected, onSelect, fitAll }: {
+export default function LeafletMap({ vehicles, selected, onSelect, fitAll, history = [] }: {
   vehicles: MapVehicle[]; selected: MapVehicle | null; onSelect: (id: string) => void; fitAll: number;
+  history?: { latitude: number; longitude: number }[];
 }) {
   const t = useT();
   const stops = useMemo(() => plannedStops(selected), [selected]);
   const point = vehiclePoint(selected);
+  const historyPoints: Point[] = history.filter((entry) => Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)).map((entry) => [entry.latitude, entry.longitude]);
   const routePoints = stops.map((stop) => stop.point).filter((stop, index, points) =>
     index === 0 || stop.join(",") !== points[index - 1].join(",")
   );
@@ -136,9 +138,10 @@ export default function LeafletMap({ vehicles, selected, onSelect, fitAll }: {
   return <>
     <MapContainer bounds={pakistan} className="fleet-map keep-ltr size-full" zoomControl={false} scrollWheelZoom attributionControl>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19} />
-      <Camera selectedId={selected?.id ?? null} selection={[...(point ? [point] : []), ...routePoints]} fitAll={fitAll} points={points} />
+      <Camera selectedId={selected?.id ?? null} selection={historyPoints.length ? historyPoints : [...(point ? [point] : []), ...routePoints]} fitAll={fitAll} points={points} />
       <ZoomTools point={point} />
-      {result?.status === "ready" && <>
+      {historyPoints.length >= 2 && <Polyline positions={historyPoints} pathOptions={{ color: "#f06430", weight: 5, opacity: 0.95, interactive: false }} />}
+      {!historyPoints.length && result?.status === "ready" && <>
         <Polyline positions={result.points} pathOptions={{ color: "#ffffff", weight: 9, opacity: 0.95, interactive: false }} />
         <Polyline positions={result.points} pathOptions={{ color: "#1465d4", weight: 5, opacity: 0.95, interactive: false }} />
       </>}
@@ -158,7 +161,7 @@ export default function LeafletMap({ vehicles, selected, onSelect, fitAll }: {
         </Marker>;
       })}
     </MapContainer>
-    {selected?.load_id && <div className="absolute inset-x-3 top-[7.25rem] z-[500] w-fit max-w-[calc(100%-1.5rem)] rounded-xl border border-[#cfddd9] bg-white px-3 py-2 text-xs font-semibold text-[#264841] shadow-md lg:top-[4.6rem]" role="status">
+    {selected?.load_id && !historyPoints.length && <div className="absolute inset-x-3 top-[7.25rem] z-[500] w-fit max-w-[calc(100%-1.5rem)] rounded-xl border border-[#cfddd9] bg-white px-3 py-2 text-xs font-semibold text-[#264841] shadow-md lg:top-[4.6rem]" role="status">
       {result?.status === "ready"
         ? <><span className="me-2 inline-block h-1 w-5 rounded bg-[#1465d4] align-middle" />{t("Planned road route")} · {Math.round(result.distanceKm).toLocaleString()} km · {Math.round(result.durationMinutes)} min {t("estimated")}</>
         : t(status)}

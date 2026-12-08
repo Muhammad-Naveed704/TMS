@@ -61,10 +61,13 @@ try {
 
   for (const migration of migrations) {
     const sql = await readFile(migration.path, "utf8");
-    const checksum = createHash("sha256").update(sql).digest("hex");
+    // Git may check out SQL as CRLF on Windows. Hash canonical LF so the same
+    // migration keeps its identity across operating systems; accept old raw hashes.
+    const checksum = createHash("sha256").update(sql.replace(/\r\n/g, "\n")).digest("hex");
+    const legacyChecksum = createHash("sha256").update(sql).digest("hex");
     const previous = applied.get(migration.name);
     if (previous) {
-      if (previous !== checksum) {
+      if (previous !== checksum && previous !== legacyChecksum) {
         throw new Error(`${migration.name} was changed after it was applied. Add a new migration file instead.`);
       }
       console.log(`Already applied: ${migration.name}`);

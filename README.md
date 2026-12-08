@@ -68,7 +68,9 @@ Open `http://localhost:3000` (or the port printed in terminal, e.g. `3002`).
 
 ### Tracking map and road routing
 
-The tracking map displays the coordinates stored for each vehicle. Its refresh interval is a database sync and does not provide a GPS feed by itself.
+For real multi-brand GPS devices, Traccar setup and onboarding are documented in [GPS tracking](docs/gps-tracking.md). Apply `npm run tms:migrate`, configure the three server-only Traccar variables, and run `npm run gps:sync` as a separate process.
+
+The tracking map displays the coordinates stored for each vehicle. Registered trackers update those coordinates through the Traccar WebSocket worker; vehicles without a tracker can still display manually stored coordinates.
 
 For planned road lines and estimated travel distance and duration, point the app at an OSRM instance with Pakistan road data. Add these server-only variables to `.env.local` and restart the dev server:
 

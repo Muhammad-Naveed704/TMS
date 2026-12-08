@@ -8,6 +8,7 @@
     "db:setup": "node scripts/setup-db.mjs",
     "db:workshop": "node scripts/setup-db.mjs --workshop",
     "tms:migrate": "node scripts/tms-migrate.mjs",
+    "gps:sync": "node scripts/gps-sync.mjs",
     "db:demo": "node scripts/seed-demo.mjs",
     "start": "next start",
     "lint": "eslint .",
@@ -35,6 +36,7 @@
     "recharts": "^3.11.2",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
+    "ws": "^8.23.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"

@@ -12,5 +12,45 @@ services:
     volumes:
       - fleetpulse_pgdata:/var/lib/postgresql
 
+  traccar-db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: traccar
+      POSTGRES_PASSWORD: ${TRACCAR_DB_PASSWORD:-traccar-local-only}
+      POSTGRES_DB: traccar
+    volumes:
+      - traccar_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traccar -d traccar"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  traccar:
+    image: traccar/traccar:6.18.1
+    restart: unless-stopped
+    depends_on:
+      traccar-db:
+        condition: service_healthy
+    environment:
+      CONFIG_USE_ENVIRONMENT_VARIABLES: "true"
+      DATABASE_DRIVER: org.postgresql.Driver
+      DATABASE_URL: jdbc:postgresql://traccar-db:5432/traccar
+      DATABASE_USER: traccar
+      DATABASE_PASSWORD: ${TRACCAR_DB_PASSWORD:-traccar-local-only}
+    ports:
+      - "127.0.0.1:8082:8082"
+      - "5004:5004/tcp" # Queclink GL200
+      - "5015:5015/tcp" # Jimi JT808 firmware
+      - "5020:5020/tcp" # Meitrack
+      - "5022:5022/tcp" # Concox GT02
+      - "5023:5023/tcp" # Concox / Jimi GT06
+      - "5027:5027/tcp" # Teltonika
+    volumes:
+      - traccar_logs:/opt/traccar/logs
+
 volumes:
   fleetpulse_pgdata:
+  traccar_pgdata:
+  traccar_logs:

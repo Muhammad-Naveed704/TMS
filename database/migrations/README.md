@@ -1,6 +1,6 @@
 # Future database migrations
 
-Add each new database change as a numbered SQL file. The next available number is `0006_description.sql`.
+Add each new database change as a numbered SQL file. The next available number is `0007_description.sql`.
 Run `npm run tms:migrate` to apply all pending files in filename order. The command
 also applies the existing `database/workshop.sql` as migration `0001_workshop.sql`.
 
@@ -12,4 +12,5 @@ already applied file changes.
 
 For an empty database, run `npm run db:setup` once to create the base schema.
 Then run `npm run tms:migrate` to apply shipment quantities, activity history,
-grouped multi-vehicle shipment support, and approved load capacity overrides.
+grouped multi-vehicle shipment support, approved load capacity overrides,
+and tenant-scoped GPS device mappings and positions.
