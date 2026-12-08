@@ -33,16 +33,27 @@ const loadSelect = `
   JOIN drivers d ON d.id = l.driver_id
 `;
 
-/** Everything the dispatch board needs in one round trip. */
-export async function GET() {
+/**
+ * Everything the dispatch board needs in one round trip.
+ * `?done=all` (or a number of days, default 14) sets how far back completed / cancelled loads go.
+ * Open loads are fetched on their own so old finished loads never push them out of the limit.
+ */
+export async function GET(request: Request) {
   try {
     const orgId = (await requirePermission("nav.routes")).organizationId;
-    const [loads, unassigned, vehicles, drivers, settings] = await Promise.all([
+    const doneParam = new URL(request.url).searchParams.get("done") ?? "14";
+    const doneDays = doneParam === "all" ? null : Math.min(365, Math.max(1, Math.trunc(Number(doneParam)) || 14));
+    const [open, finished, unassigned, vehicles, drivers, settings] = await Promise.all([
       db().query(
-        `${loadSelect} WHERE l.organization_id = $1
-           AND (l.status IN ('planned', 'in_transit') OR l.updated_at >= now() - interval '14 days')
-         ORDER BY l.created_at DESC LIMIT 150`,
+        `${loadSelect} WHERE l.organization_id = $1 AND l.status IN ('planned', 'in_transit')
+         ORDER BY l.created_at DESC LIMIT 300`,
         [orgId],
+      ),
+      db().query(
+        `${loadSelect} WHERE l.organization_id = $1 AND l.status IN ('completed', 'cancelled')
+           AND ($2::int IS NULL OR l.updated_at >= now() - make_interval(days => $2::int))
+         ORDER BY COALESCE(l.completed_at, l.updated_at) DESC LIMIT 300`,
+        [orgId, doneDays],
       ),
       db().query(
         `SELECT s.id, s.shipment_number, s.consignment_number, c.name AS client_name, s.origin_city, s.destination_city,
@@ -56,7 +67,7 @@ export async function GET() {
       freeDrivers(orgId),
       db().query("SELECT COALESCE((settings->>'route_optimization')::boolean, true) AS route_optimization FROM organizations WHERE id = $1", [orgId]),
     ]);
-    return ok({ loads: loads.rows, unassigned: unassigned.rows, vehicles, drivers, route_optimization: settings.rows[0]?.route_optimization ?? true });
+    return ok({ loads: [...open.rows, ...finished.rows], unassigned: unassigned.rows, vehicles, drivers, route_optimization: settings.rows[0]?.route_optimization ?? true });
   } catch (error) { return apiError(error); }
 }
 

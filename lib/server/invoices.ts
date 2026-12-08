@@ -265,7 +265,11 @@ export async function paymentProof(organizationId: string, invoiceId: string, pa
 }
 
 const statementSchema = z.object({ from: z.iso.date(), to: z.iso.date() });
-type StatementEntry = { date: string; kind: "invoice" | "payment"; number: string; detail: string; debit: number; credit: number; balance: number; invoice_id: string };
+type StatementEntry = {
+  date: string; kind: "invoice" | "payment"; number: string; detail: string; debit: number; credit: number; balance: number; invoice_id: string;
+  /** invoice rows: the bilties it bills; payment rows: the payment and whether a proof file was uploaded */
+  bilties?: { id: string; number: string }[]; payment_id?: string; has_proof?: boolean;
+};
 
 /**
  * Customer statement (khata) for a date range:
@@ -298,12 +302,14 @@ export async function clientStatement(organizationId: string, clientId: string, 
     ),
     db().query(
       `SELECT i.id, i.invoice_number, i.issued_on::text AS day, i.due_on::text AS due_on, i.total_amount,
-         (SELECT COUNT(*) FROM invoice_items ii WHERE ii.invoice_id = i.id)::int AS bilty_count
+         (SELECT COUNT(*) FROM invoice_items ii WHERE ii.invoice_id = i.id)::int AS bilty_count,
+         COALESCE((SELECT json_agg(json_build_object('id', s.id, 'number', s.consignment_number) ORDER BY s.consignment_number)
+           FROM invoice_items ii JOIN shipments s ON s.id = ii.shipment_id WHERE ii.invoice_id = i.id), '[]'::json) AS bilties
        FROM invoices i WHERE i.organization_id = $1 AND i.client_id = $2 AND ${counted} AND i.issued_on BETWEEN $3::date AND $4::date`,
       [organizationId, clientId, from, to],
     ),
     db().query(
-      `SELECT p.id, p.invoice_id, p.receipt_number, p.amount, p.method, p.reference, i.invoice_number,
+      `SELECT p.id, p.invoice_id, p.receipt_number, p.amount, p.method, p.reference, i.invoice_number, (p.proof_data IS NOT NULL) AS has_proof,
          ((p.paid_at AT TIME ZONE '${pk}')::date)::text AS day
        FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id
        WHERE p.organization_id = $1 AND p.client_id = $2 AND i.status <> 'void'
@@ -321,8 +327,8 @@ export async function clientStatement(organizationId: string, clientId: string, 
 
   const opening = money2(Number(customer.rows[0].opening_balance) + Number(before.rows[0].billed) - Number(before.rows[0].received));
   const rows = [
-    ...invoices.rows.map((r) => ({ date: r.day, kind: "invoice" as const, number: r.invoice_number, detail: `${r.bilty_count}|${r.due_on}`, debit: Number(r.total_amount), credit: 0, invoice_id: r.id })),
-    ...payments.rows.map((r) => ({ date: r.day, kind: "payment" as const, number: r.receipt_number, detail: `${r.invoice_number}|${r.method ?? ""}|${r.reference ?? ""}`, debit: 0, credit: Number(r.amount), invoice_id: r.invoice_id })),
+    ...invoices.rows.map((r) => ({ date: r.day, kind: "invoice" as const, number: r.invoice_number, detail: `${r.bilty_count}|${r.due_on}`, debit: Number(r.total_amount), credit: 0, invoice_id: r.id, bilties: r.bilties as { id: string; number: string }[] })),
+    ...payments.rows.map((r) => ({ date: r.day, kind: "payment" as const, number: r.receipt_number, detail: `${r.invoice_number}|${r.method ?? ""}|${r.reference ?? ""}`, debit: 0, credit: Number(r.amount), invoice_id: r.invoice_id, payment_id: r.id as string, has_proof: Boolean(r.has_proof) })),
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? a.number.localeCompare(b.number) : a.kind === "invoice" ? -1 : 1));
   let running = opening;
   const entries: StatementEntry[] = rows.map((row) => { running = money2(running + row.debit - row.credit); return { ...row, balance: running }; });

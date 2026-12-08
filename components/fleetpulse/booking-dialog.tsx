@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { CalendarDays, Check, ChevronDown, ClipboardCheck, MapPin, Package, Plus, RefreshCw, Truck, UserRound, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, MapPin, Package, Plus, RefreshCw, Truck, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
-import { Button } from "@/components/ui/primitives";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { SectionLoader } from "@/components/ui/app-loader";
@@ -85,6 +84,8 @@ type ShipmentDetail = SavedShipment & {
   consignee_phone: string | null;
   packages: number | null;
   payment_mode: string | null;
+  registration_number?: string | null;
+  driver_name?: string | null;
 };
 
 type Form = {
@@ -198,7 +199,7 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
   if (presentation === "page") {
     if (!open) return null;
     return (
-      <section className="mx-auto w-full max-w-[1480px]">
+      <section className="w-full">
         <BookingForm shipmentId={shipment?.id} wide onSaved={saved} onCancel={() => setOpen(false)} />
       </section>
     );
@@ -266,9 +267,6 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
   const draftKey = !shipmentId && user ? `fleetpulse:shipment-draft:v1:${user.organizationId}:${user.id}` : null;
   const draftJson = JSON.stringify({ version: 1, form, assignNow, allocations, showMore, activeStep });
   const latestDraftRef = useRef(draftJson);
-  const detailsRef = useRef<HTMLDivElement>(null);
-  const resourcesRef = useRef<HTMLElement>(null);
-  const reviewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { latestDraftRef.current = draftJson; }, [draftJson]);
 
@@ -420,6 +418,11 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
       description: `${overloaded.join(" · ")}. This load is over capacity. Confirm only if you intend to create it anyway; the override will be recorded with your name and time.`,
       confirmLabel: "Create with override", cancelLabel: "Review load",
     }))) return;
+    // Empty charges used to be saved silently as Rs 0, which then shows on bilties, trip summaries and invoices.
+    if (!(Number(form.freight_amount) > 0) && !(await confirmToast(t("Transport charges are empty"), {
+      description: t("The bilty, trip summary and invoice will show Rs 0. You can add the charges later from the load page. Save anyway?"),
+      confirmLabel: t("Save with Rs 0"), cancelLabel: t("Add charges"),
+    }))) return;
     const finalStationId = original?.route_stops?.at(-1)?.id ?? crypto.randomUUID();
     const payload: Record<string, unknown> = {
       client_id: form.client_id,
@@ -471,195 +474,226 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
 
   if (loading) return <div className="p-6"><SectionLoader message={t("Loading booking")} /></div>;
 
+  const allocated = allocations.reduce((sum, row) => sum + Number(row.weight_tons || 0), 0);
+  const unassigned = Math.max(0, mass - allocated);
+  const canEditCargo = !shipmentId || Boolean(original?.shipment_group_id);
+  const clientName = clientOptions.find((c) => c.value === form.client_id)?.label;
+  const charges = Number(form.freight_amount);
+  const payments = labelOptions("payment", ["on_account", "to_pay", "paid"]).map((option) => ({ ...option, label: t(option.label) }));
+  const missing = [!form.client_id && t("customer"), form.origin_city.trim().length < 2 && t("from city"), form.destination_city.trim().length < 2 && t("to city")].filter(Boolean) as string[];
+  const routeCities = [form.origin_city || t("From"), ...form.stations.map((s, i) => s.city || t("Station {n}", { n: i + 1 })), form.destination_city || t("To")];
+
   return (
-    <form onSubmit={submit} className={cn("space-y-4", wide ? "bg-transparent" : "bg-[#f7faf9] p-4 sm:p-6")}>
-      {wide && <nav aria-label={t("Booking sections")} className="relative grid grid-cols-3 gap-2 px-2 py-2 sm:px-8">
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-[16.667%] top-6 h-px bg-[#bed5cc]" />
-        {([
-          { title: t("Shipment details"), target: detailsRef },
-          { title: shipmentId ? t("More details (optional)") : t("Assign resources"), target: resourcesRef },
-          { title: t("Review & save"), target: reviewRef },
-        ] as const).map(({ title, target }, index) => <button key={title} type="button" onClick={() => { setActiveStep(index); target.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }}
-          className={cn("relative z-10 flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 py-0 text-center text-[11px] font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]", activeStep === index ? "text-[#075747]" : "text-[#59756d] hover:text-[#075747]")}
-          aria-current={activeStep === index ? "step" : undefined}>
-          <span className={cn("grid size-8 shrink-0 place-items-center rounded-full border text-xs shadow-sm", activeStep === index ? "border-[#075747] bg-[#075747] text-white" : "border-[#c6ddd4] bg-white text-[#31584f]")}>{index + 1}</span>
-          <span>{title}</span>
-        </button>)}
-      </nav>}
-
-      <div ref={detailsRef} className={cn("grid gap-4", wide && "xl:grid-cols-12")}>
-        <section className={cn("rounded-[20px] border border-[#dbe9e4] bg-white p-5 shadow-[0_5px_18px_rgba(16,61,50,.035)]", wide && "xl:col-span-3")}>
-          <h3 className="mb-6 flex items-center gap-2.5 text-sm font-extrabold text-[#112e28]"><span className="grid size-8 place-items-center rounded-lg bg-[#e7f4ef] text-[#087055]"><UserRound size={17} /></span>{t("Customer information")}</h3>
-          <CustomSelect required label={t("Customer")} placeholder={t("Select the customer who is booking")}
-            value={form.client_id} onValueChange={(value) => set("client_id", value)} options={clientOptions} />
-        </section>
-
-        <section className={cn("rounded-[20px] border border-[#dbe9e4] bg-white p-5 shadow-[0_5px_18px_rgba(16,61,50,.035)]", wide && "xl:col-span-6")}>
-          <h3 className="mb-6 flex items-center gap-2.5 text-sm font-extrabold text-[#112e28]"><span className="grid size-8 place-items-center rounded-lg bg-[#e7f4ef] text-[#087055]"><MapPin size={17} /></span>{t("Route information")}</h3>
-          <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
-            <CityInput label={t("From city")} placeholder={t("Type or pick, e.g. Karachi")} value={form.origin_city} onChange={(value) => set("origin_city", value)} />
-            <button type="button" title={t("Swap cities")} aria-label={t("Swap cities")} onClick={() => setForm((old) => ({ ...old, origin_city: old.destination_city, destination_city: old.origin_city }))}
-              className="hidden size-10 shrink-0 place-items-center rounded-full border border-[#c9e4da] bg-[#eaf7f2] text-[#075747] transition hover:bg-[#d8efe6] sm:mt-1 sm:grid"><RefreshCw size={15} /></button>
-            <CityInput label={t("To city")} placeholder={t("Type or pick, e.g. Lahore")} value={form.destination_city} onChange={(value) => set("destination_city", value)} />
+    <form onSubmit={submit} className={cn(wide ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]" : "space-y-4 bg-slate-50 p-4 sm:p-6")}>
+      <div className="min-w-0 space-y-5">
+        {/* 1. customer & route */}
+        <FormBlock n={1} icon={MapPin} title={t("Customer & route")} hint={t("Who is booking and where the goods go.")}>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+            <CustomSelect required label={t("Customer")} placeholder={t("Select the customer who is booking")} value={form.client_id} onValueChange={(value) => set("client_id", value)} options={clientOptions} />
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
+              <CityInput label={t("From city")} placeholder={t("e.g. Karachi")} value={form.origin_city} onChange={(value) => set("origin_city", value)} />
+              <button type="button" title={t("Swap cities")} aria-label={t("Swap cities")} onClick={() => setForm((old) => ({ ...old, origin_city: old.destination_city, destination_city: old.origin_city }))}
+                className="mt-1 grid size-10 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-900"><ArrowLeftRight size={15} /></button>
+              <CityInput label={t("To city")} placeholder={t("e.g. Lahore")} value={form.destination_city} onChange={(value) => set("destination_city", value)} />
+            </div>
           </div>
-          {(!shipmentId || original?.shipment_group_id) && <div className="mt-5 space-y-3 border-t border-[#edf2ef] pt-4">
-            <div className="flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wide text-[#5c7e74]">Delivery stations · {form.stations.length + 1} stops including final city</p><button type="button" onClick={() => set("stations", [...form.stations, { id: crypto.randomUUID(), city: "", address: "" }])} className="inline-flex items-center gap-1 text-xs font-bold text-[#0f5448]"><Plus size={14} /> Add station</button></div>
-            {form.stations.map((stop, index) => <div key={stop.id} className="grid items-start gap-2 rounded-xl border border-[#dbe9e4] bg-[#f8fbfa] p-3 sm:grid-cols-[auto_1fr_1fr_auto]">
-              <span className="pt-3 text-xs font-bold text-[#0f5448]">{index + 1}</span>
-              <CityInput label="Station city" placeholder="e.g. Hyderabad" value={stop.city} onChange={(value) => set("stations", form.stations.map((row) => row.id === stop.id ? { ...row, city: value } : row))} />
-              <FloatingInput label="Station address (optional)" value={stop.address} onChange={(event) => set("stations", form.stations.map((row) => row.id === stop.id ? { ...row, address: event.target.value } : row))} />
-              <button type="button" aria-label="Remove station" onClick={() => { set("stations", form.stations.filter((row) => row.id !== stop.id)); set("items", form.items.map((item) => item.station_id === stop.id ? { ...item, station_id: "final" } : item)); }} className="grid size-10 place-items-center text-[#9b6a61]"><X size={16} /></button>
-            </div>)}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <FloatingInput label={t("Pickup address")} placeholder={t("e.g. Plot 12, SITE Area")} value={form.origin_address} onChange={(e) => set("origin_address", e.target.value)} />
+            <FloatingInput label={t("Delivery address")} placeholder={t("e.g. Sundar Industrial Estate")} value={form.destination_address} onChange={(e) => set("destination_address", e.target.value)} />
+          </div>
+          {canEditCargo && <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-600">{t("Stops on the way")} <span className="font-normal text-slate-400">· {t("{count} stops including the final city", { count: form.stations.length + 1 })}</span></p>
+              <button type="button" onClick={() => set("stations", [...form.stations, { id: crypto.randomUUID(), city: "", address: "" }])} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={13} />{t("Add stop")}</button>
+            </div>
+            {form.stations.length > 0 && <div className="mt-3 space-y-2">{form.stations.map((stop, index) => <div key={stop.id} className="grid items-start gap-2 sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_36px]">
+              <span className="mt-3 grid size-6 place-items-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">{index + 1}</span>
+              <CityInput label={t("Stop city")} placeholder={t("e.g. Hyderabad")} value={stop.city} onChange={(value) => set("stations", form.stations.map((row) => row.id === stop.id ? { ...row, city: value } : row))} />
+              <FloatingInput label={t("Stop address (optional)")} value={stop.address} onChange={(event) => set("stations", form.stations.map((row) => row.id === stop.id ? { ...row, address: event.target.value } : row))} />
+              <button type="button" aria-label={t("Remove stop")} onClick={() => { set("stations", form.stations.filter((row) => row.id !== stop.id)); set("items", form.items.map((item) => item.station_id === stop.id ? { ...item, station_id: "final" } : item)); }} className="mt-1 grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={16} /></button>
+            </div>)}</div>}
           </div>}
-        </section>
-
-        <section className={cn("rounded-[20px] border border-[#dbe9e4] bg-white p-5 shadow-[0_5px_18px_rgba(16,61,50,.035)]", wide && "xl:col-span-3")}>
-          <h3 className="mb-6 flex items-center gap-2.5 text-sm font-extrabold text-[#112e28]"><span className="grid size-8 place-items-center rounded-lg bg-[#e7f4ef] text-[#087055]"><CalendarDays size={17} /></span>{t("Shipment schedule")}</h3>
-          <div className="space-y-5">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <FloatingInput type="date" label={t("Pickup date")} value={form.pickup_at} onChange={(e) => set("pickup_at", e.target.value)} />
             <FloatingInput type="date" label={t("Expected delivery date")} value={form.eta} onChange={(e) => set("eta", e.target.value)} />
           </div>
-        </section>
-      </div>
+        </FormBlock>
 
-      <section className="rounded-[20px] border border-[#dbe9e4] bg-white p-5 shadow-[0_5px_18px_rgba(16,61,50,.035)]">
-        <h3 className="mb-6 flex items-center gap-2.5 text-sm font-extrabold text-[#112e28]"><span className="grid size-8 place-items-center rounded-lg bg-[#e7f4ef] text-[#087055]"><Package size={17} /></span>{t("Shipment details")}</h3>
-        <div className={cn("grid gap-4 md:grid-cols-2", wide && "xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]")}>
-          <FloatingInput minLength={2} label={t("Goods")} placeholder={t("e.g. Textile rolls, 400 cartons")}
-            value={form.cargo_description} onChange={(e) => set("cargo_description", e.target.value)} />
-          <FloatingInput min="0" type="number" label={t("Transport charges (PKR)")} placeholder={t("e.g. 185000")}
-            value={form.freight_amount} onChange={(e) => set("freight_amount", e.target.value)} />
-          <div className={cn("flex h-12 items-center justify-between rounded-[10px] border border-[#d3e2dc] bg-[#f4faf7] px-3.5 text-sm text-[#55766d] md:col-span-2", wide && "xl:col-span-1")}>
-            <span>Total cargo weight</span><strong className="text-[#0f5448]">{mass ? `${mass.toLocaleString(undefined, { maximumFractionDigits: 6 })} t` : "—"}</strong>
+        {/* 2. cargo & charges */}
+        <FormBlock n={2} icon={Package} title={t("Cargo & charges")} hint={t("What is sent, how much it weighs and what the customer pays.")}
+          aside={<span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{mass ? `${formatTons(mass)} t` : t("No weight yet")}</span>}>
+          <div className="grid gap-4 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,.7fr)]">
+            <FloatingInput minLength={2} label={t("Goods")} placeholder={t("e.g. Textile rolls, 400 cartons")} value={form.cargo_description} onChange={(e) => set("cargo_description", e.target.value)} />
+            <FloatingInput min="0" type="number" label={t("Transport charges (PKR)")} placeholder={t("e.g. 185000")} value={form.freight_amount} onChange={(e) => set("freight_amount", e.target.value)} />
+            <FloatingInput type="number" min="0" label={t("Packages (nag)")} placeholder={t("e.g. 400")} value={form.packages} onChange={(e) => set("packages", e.target.value)} />
           </div>
-        </div>
-        {(!shipmentId || original?.shipment_group_id) && <div className="mt-5 rounded-xl border border-[#cddfd8] bg-[#f7fbf9] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-[#153d34]">Items & station weights</h4><p className="mt-0.5 text-xs text-[#68857c]">Give each item its destination and weight. One truck can carry items for several stations.</p></div><button type="button" onClick={() => set("items", [...form.items, { id: crypto.randomUUID(), description: "", station_id: "final", weight_tons: "", quantity: "", unit: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b8d1c8] bg-white px-3 text-xs font-bold text-[#0f5448]"><Plus size={14} /> Add item</button></div>
-          {form.items.map((item, index) => <div key={item.id} className="mt-3 grid gap-3 rounded-xl border border-[#dce8e3] bg-white p-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,.8fr)_auto]">
-            <FloatingInput label={`Item ${index + 1} description`} value={item.description} onChange={(event) => itemChange(item.id, { description: event.target.value })} />
-            <CustomSelect label="Deliver at" value={item.station_id} onValueChange={(value) => itemChange(item.id, { station_id: value })} options={[...form.stations.map((stop, n) => ({ value: stop.id, label: `${n + 1}. ${stop.city || "New station"}` })), { value: "final", label: `Final · ${form.destination_city || "destination"}` }]} />
-            <FloatingInput type="number" min="0.000001" step="any" label="Weight (ton)" value={item.weight_tons} readOnly={item.unit === "kg" || item.unit === "ton"} onChange={(event) => itemChange(item.id, { weight_tons: event.target.value })} />
-            <FloatingInput type="number" min="0" step="any" label="Quantity" value={item.quantity} onChange={(event) => itemChange(item.id, { quantity: event.target.value })} />
-            <CustomSelect label="Unit" value={item.unit} onValueChange={(value) => itemChange(item.id, { unit: value })} options={cargoUnits.map((unit) => ({ value: unit, label: unitLabels[unit] }))} />
-            <button type="button" aria-label="Remove item" onClick={() => set("items", form.items.filter((row) => row.id !== item.id))} className="grid size-10 place-items-center self-center text-[#9b6a61]"><X size={16} /></button>
-          </div>)}
-          {!!form.items.length && <p className="mt-3 text-right text-xs font-bold text-[#0f5448]">Total: {mass.toLocaleString("en-PK", { maximumFractionDigits: 6 })} t</p>}
-        </div>}
-        {!form.items.length && <div className="mt-5 rounded-xl border border-dashed border-[#bed9cf] bg-[#fbfdfc] p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <button type="button" className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#b8d1c8] bg-[#f4faf7] px-4 text-sm font-semibold text-[#0f5448] transition-colors hover:bg-[#e7f3ee]" aria-label={t("Select quantity units")}>
-                  <Plus size={15} />{t("Quantity units")}<ChevronDown size={15} />
-                </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content align="start" sideOffset={6} className="z-[70] min-w-48 rounded-xl border border-[#dce8e3] bg-white p-1.5 shadow-xl">
-                  {cargoUnits.map((unit) => <DropdownMenu.CheckboxItem key={unit} checked={form.cargo_quantities.some((row) => row.unit === unit)}
-                    onCheckedChange={() => toggleUnit(unit)} onSelect={(event) => event.preventDefault()}
-                    className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-[#153d34] outline-none data-[highlighted]:bg-[#edf7f3]">
-                    {t(unitLabels[unit])}<DropdownMenu.ItemIndicator><Check size={15} /></DropdownMenu.ItemIndicator>
-                  </DropdownMenu.CheckboxItem>)}
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-            <span className="text-xs text-[#68857c]">{t("Select one or more units for the cargo.")}</span>
+          <div className="mt-4">
+            <p className="mb-2 text-xs font-semibold text-slate-600">{t("Who pays the transport charges?")}</p>
+            <div role="radiogroup" aria-label={t("Who pays transport charges?")} className="grid gap-2 sm:grid-cols-3">
+              {payments.map((option) => { const on = (form.payment_mode || "on_account") === option.value; return <button key={option.value} type="button" role="radio" aria-checked={on} onClick={() => set("payment_mode", option.value)}
+                className={cn("flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}>
+                <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border-2", on ? "border-white" : "border-slate-300")}>{on && <span className="size-1.5 rounded-full bg-white" />}</span>{option.label}
+              </button>; })}
+            </div>
           </div>
-          {form.cargo_quantities.length > 0 && !form.items.length && <div className={cn("mt-5 grid gap-4 sm:grid-cols-2", wide && "xl:grid-cols-4")}>
-            {form.cargo_quantities.map((row) => <FloatingInput key={row.unit} type="number" min="0.001" max="1000000" step="any"
-              label={t(unitLabels[row.unit])} placeholder={t("Enter quantity")} value={row.quantity}
-              onChange={(event) => set("cargo_quantities", form.cargo_quantities.map((item) => item.unit === row.unit ? { ...item, quantity: event.target.value } : item))} />)}
+
+          {/* items per station, or simple quantities */}
+          {canEditCargo && <div className="mt-5 rounded-xl border border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+              <div><p className="text-sm font-semibold text-slate-900">{t("Items")}</p><p className="text-xs text-slate-500">{t("Optional. Add items when goods go to different stops or need their own weight.")}</p></div>
+              <button type="button" onClick={() => set("items", [...form.items, { id: crypto.randomUUID(), description: "", station_id: "final", weight_tons: "", quantity: "", unit: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />{t("Add item")}</button>
+            </div>
+            {form.items.length > 0 && <div className="space-y-2 p-3">
+              {form.items.map((item, index) => <div key={item.id} className="grid items-start gap-2 rounded-lg bg-slate-50 p-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,.9fr)_minmax(0,.8fr)_minmax(0,.9fr)_36px]">
+                <FloatingInput labelBgClassName="bg-slate-50" label={t("Item {n}", { n: index + 1 })} placeholder={t("Description")} value={item.description} onChange={(event) => itemChange(item.id, { description: event.target.value })} />
+                <CustomSelect labelBgClassName="bg-slate-50" label={t("Unload at")} value={item.station_id} onValueChange={(value) => itemChange(item.id, { station_id: value })} options={[...form.stations.map((stop, n) => ({ value: stop.id, label: `${n + 1}. ${stop.city || t("New stop")}` })), { value: "final", label: `${t("Final")} · ${form.destination_city || t("destination")}` }]} />
+                <FloatingInput labelBgClassName="bg-slate-50" type="number" min="0.000001" step="any" label={t("Weight (t)")} value={item.weight_tons} readOnly={item.unit === "kg" || item.unit === "ton"} onChange={(event) => itemChange(item.id, { weight_tons: event.target.value })} />
+                <FloatingInput labelBgClassName="bg-slate-50" type="number" min="0" step="any" label={t("Qty")} value={item.quantity} onChange={(event) => itemChange(item.id, { quantity: event.target.value })} />
+                <CustomSelect labelBgClassName="bg-slate-50" label={t("Unit")} value={item.unit} onValueChange={(value) => itemChange(item.id, { unit: value })} options={cargoUnits.map((unit) => ({ value: unit, label: t(unitLabels[unit]) }))} />
+                <button type="button" aria-label={t("Remove item")} onClick={() => set("items", form.items.filter((row) => row.id !== item.id))} className="mt-1 grid size-10 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={16} /></button>
+              </div>)}
+              <p className="px-1 text-end text-xs font-semibold text-slate-600">{t("Total")}: {formatTons(mass)} t</p>
+            </div>}
           </div>}
-        </div>}
-      </section>
-      {!shipmentId && (
-        <section ref={resourcesRef} className="rounded-[20px] border border-[#dbe9e4] bg-white p-5 shadow-[0_5px_18px_rgba(16,61,50,.035)]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="flex items-center gap-2.5 text-sm font-extrabold text-[#112e28]"><span className="grid size-8 place-items-center rounded-lg bg-[#e7f4ef] text-[#087055]"><Truck size={17} /></span>{t("Assign resources")}</h3>
-            <label className="flex cursor-pointer items-center gap-3 text-xs font-semibold text-[#43685d]">
-              <span>{t("Assign truck and driver now")}</span>
-              <input type="checkbox" role="switch" checked={assignNow} onChange={(event) => setAssignNow(event.target.checked)} className="size-5 accent-[#0f5448]" />
-            </label>
+          {!form.items.length && <div className="mt-4 rounded-xl border border-dashed border-slate-300 p-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <button type="button" className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label={t("Select quantity units")}><Plus size={14} />{t("Weight / quantity units")}<ChevronDown size={14} /></button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content align="start" sideOffset={6} className="z-[70] min-w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                    {cargoUnits.map((unit) => <DropdownMenu.CheckboxItem key={unit} checked={form.cargo_quantities.some((row) => row.unit === unit)} onCheckedChange={() => toggleUnit(unit)} onSelect={(event) => event.preventDefault()}
+                      className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-800 outline-none data-[highlighted]:bg-slate-100">{t(unitLabels[unit])}<DropdownMenu.ItemIndicator><Check size={15} /></DropdownMenu.ItemIndicator></DropdownMenu.CheckboxItem>)}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+              <span className="text-xs text-slate-500">{t("Pick ton, kg, bags, cartons… and enter the amount. The weight is worked out for you.")}</span>
+            </div>
+            {form.cargo_quantities.length > 0 && <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {form.cargo_quantities.map((row) => <FloatingInput key={row.unit} type="number" min="0.001" max="1000000" step="any" label={t(unitLabels[row.unit])} placeholder={t("Enter quantity")} value={row.quantity}
+                onChange={(event) => set("cargo_quantities", form.cargo_quantities.map((q) => q.unit === row.unit ? { ...q, quantity: event.target.value } : q))} />)}
+            </div>}
+          </div>}
+        </FormBlock>
+
+        {/* 3. receiver */}
+        <FormBlock n={3} icon={UserRound} title={t("Receiver & notes")} hint={t("Printed on the bilty and the driver trip sheet.")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FloatingInput label={t("Receiver name")} placeholder={t("e.g. Al-Noor Traders")} value={form.consignee_name} onChange={(e) => set("consignee_name", e.target.value)} />
+            <FloatingInput type="tel" label={t("Receiver phone")} placeholder={t("e.g. 0300 1234567")} value={form.consignee_phone} onChange={(e) => set("consignee_phone", e.target.value)} />
+            <FloatingTextarea label={t("Notes")} placeholder={t("Anything the office or driver should know")} containerClassName="sm:col-span-2" rows={3} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
           </div>
-          {assignNow && <div className="mt-5 space-y-3">
-            <p className="text-xs text-[#68857c]">Select a truck to suggest a load within its capacity. Each truck gets a separate bilty; cargo left over stays available.</p>
+        </FormBlock>
+
+        {/* 4. trucks */}
+        {!shipmentId ? <FormBlock n={4} icon={Truck} title={t("Assign truck")} hint={t("Optional. You can also assign a truck later from the booking.")}
+          aside={<label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><span>{t("Assign now")}</span>
+            <button type="button" role="switch" aria-checked={assignNow} onClick={() => setAssignNow((v) => !v)} className={cn("relative h-6 w-11 rounded-full transition", assignNow ? "bg-[#0f5448]" : "bg-slate-300")}><span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", assignNow ? "start-[22px]" : "start-0.5")} /></button></label>}>
+          {!assignNow ? <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">{t("The booking will wait for a truck. Turn on “Assign now” to pick trucks and drivers here.")}</p>
+          : <div className="space-y-3">
+            <p className="text-xs text-slate-500">{t("Each truck gets its own bilty. Weight left over stays waiting for another truck.")}</p>
             {allocations.map((allocation, index) => {
               const truck = assignmentOptions?.trucks.find((candidate) => candidate.id === allocation.vehicle_id);
               const used = Number(allocation.weight_tons || 0);
               const capacity = Number(truck?.capacity_tons || 0);
               const over = Boolean(truck && used > capacity + 0.000001);
+              const pct = capacity ? Math.min(100, Math.round((used / capacity) * 100)) : 0;
               const visibleStations = stationGroups.filter((station) => allStationsByTruck[allocation.id] || (extraStationsByTruck[allocation.id] ?? []).includes(station.id) || station.items.some((item) => Number(allocation.item_weights[item.id] || 0) > 0));
-              const selectedCount = stationGroups.filter((station) => station.items.some((item) => Number(allocation.item_weights[item.id] || 0) > 0)).length;
-              return <div key={allocation.id} className="overflow-hidden rounded-2xl border border-[#d7e7e0] bg-white shadow-[0_5px_16px_rgba(16,61,50,.04)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4eee9] bg-[#f5faf8] px-4 py-3">
-                  <div className="flex items-center gap-2"><span className="grid size-7 place-items-center rounded-lg bg-[#dff1e9] text-[#0f5448]"><Truck size={15} /></span><strong className="text-sm text-[#153d34]">Truck {index + 1}</strong>{truck && <span className="text-xs text-[#68857c]">{truck.registration_number}</span>}</div>
-                  <div className="flex items-center gap-2"><span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", over ? "bg-amber-100 text-amber-800" : "bg-[#e2f4eb] text-[#0f5448]")}>{formatTons(used)}{truck ? ` / ${formatTons(capacity)}` : ""} t</span><button type="button" aria-label="Remove truck" onClick={() => setAllocations((rows) => rows.filter((row) => row.id !== allocation.id))} className="grid size-8 place-items-center rounded-lg text-[#9b6a61] hover:bg-rose-50"><X size={16} /></button></div>
+              return <div key={allocation.id} className="rounded-xl border border-slate-200">
+                <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-2.5">
+                  <span className="grid size-7 place-items-center rounded-lg bg-slate-100 text-slate-600"><Truck size={14} /></span>
+                  <strong className="text-sm text-slate-900">{t("Truck {n}", { n: index + 1 })}</strong>{truck && <span className="font-mono text-xs text-slate-500">{truck.registration_number}</span>}
+                  <span className="ms-auto flex items-center gap-2"><span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 sm:block"><span className={cn("block h-full rounded-full", over ? "bg-amber-500" : "bg-[#0f5448]")} style={{ width: `${pct}%` }} /></span><span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", over ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")}>{formatTons(used)}{truck ? ` / ${formatTons(capacity)}` : ""} t</span>
+                    <button type="button" aria-label={t("Remove truck")} onClick={() => setAllocations((rows) => rows.filter((row) => row.id !== allocation.id))} className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={15} /></button></span>
                 </div>
                 <div className="p-4">
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_180px]">
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_160px]">
                     <CustomSelect required label={t("Free truck")} value={allocation.vehicle_id} onValueChange={(value) => selectTruck(allocation.id, value)} placeholder={t("Select a truck")} options={(assignmentOptions?.trucks ?? []).map((candidate) => ({ value: candidate.id, label: `${candidate.registration_number} · ${Number(candidate.capacity_tons)} t`, disabled: allocations.some((row) => row.id !== allocation.id && row.vehicle_id === candidate.id) }))} />
-                    <CustomSelect required label={t("Free driver")} value={allocation.driver_id} onValueChange={(value) => setAllocations((rows) => rows.map((row) => row.id === allocation.id ? { ...row, driver_id: value } : row))} placeholder={t("Select a driver")} options={(assignmentOptions?.drivers ?? []).map((driver) => ({ value: driver.id, label: `${driver.name} · ${driver.employee_code}`, disabled: allocations.some((row) => row.id !== allocation.id && row.driver_id === driver.id) }))} />
-                    <FloatingInput required type="number" min="0.000001" step="any" label="Load (ton)" value={allocation.weight_tons} readOnly={!!form.items.length} onChange={(event) => setAllocations((rows) => rows.map((row) => row.id === allocation.id ? { ...row, weight_tons: event.target.value } : row))} />
+                    <CustomSelect required label={t("Free driver")} value={allocation.driver_id} onValueChange={(value) => setAllocations((rows) => rows.map((row) => row.id === allocation.id ? { ...row, driver_id: value } : row))} placeholder={t("Select a driver")} options={(assignmentOptions?.drivers ?? []).map((driver) => ({ value: driver.id, label: driver.name, description: driver.employee_code, disabled: allocations.some((row) => row.id !== allocation.id && row.driver_id === driver.id) }))} />
+                    <FloatingInput required type="number" min="0.000001" step="any" label={t("Load (t)")} value={allocation.weight_tons} readOnly={!!form.items.length} onChange={(event) => setAllocations((rows) => rows.map((row) => row.id === allocation.id ? { ...row, weight_tons: event.target.value } : row))} />
                   </div>
-                  {over && <p role="alert" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">This load is {formatTons(used - capacity)} t over capacity. Saving will require your confirmation.</p>}
-                  {!!form.items.length && <div className="mt-4 border-t border-[#e4eee9] pt-3">
+                  {over && <p role="alert" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">{t("{over} t over capacity. Saving will ask you to confirm.", { over: formatTons(used - capacity) })}</p>}
+                  {!!form.items.length && <div className="mt-3 border-t border-slate-100 pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-[#31584f]">Stations on this truck</span><span className="rounded-full bg-[#eaf4f0] px-2 py-0.5 text-[11px] font-bold text-[#0f5448]">{selectedCount} / {stationGroups.length}</span></div>
-                      <div className="flex flex-wrap items-center gap-2">{truck && <button type="button" onClick={() => selectTruck(allocation.id, truck.id)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#0f5448] hover:bg-[#edf7f3]" title="Recalculate from cargo not assigned to other trucks"><RefreshCw size={13} /> Auto-fill</button>}<div className="flex items-center gap-1 rounded-lg bg-[#f0f6f3] p-1 text-xs font-semibold"><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: false }))} className={cn("rounded-md px-2.5 py-1.5", !allStationsByTruck[allocation.id] && "bg-white text-[#0f5448] shadow-sm")}>Selected</button><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: true }))} className={cn("rounded-md px-2.5 py-1.5", allStationsByTruck[allocation.id] && "bg-white text-[#0f5448] shadow-sm")}>All stations</button></div></div>
+                      <span className="text-xs font-semibold text-slate-600">{t("Items on this truck")}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {truck && <button type="button" onClick={() => selectTruck(allocation.id, truck.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100" title={t("Fill from cargo not on other trucks")}><RefreshCw size={12} />{t("Auto-fill")}</button>}
+                        <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold"><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: false }))} className={cn("rounded-md px-2 py-1", !allStationsByTruck[allocation.id] ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}>{t("On truck")}</button><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: true }))} className={cn("rounded-md px-2 py-1", allStationsByTruck[allocation.id] ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}>{t("All stops")}</button></div>
+                        {!allStationsByTruck[allocation.id] && stationGroups.some((station) => !visibleStations.includes(station)) && <DropdownMenu.Root><DropdownMenu.Trigger asChild><button type="button" className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs font-semibold text-slate-600"><Plus size={12} />{t("Stop")}</button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-[70] min-w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">{stationGroups.filter((station) => !visibleStations.includes(station)).map((station) => <DropdownMenu.Item key={station.id} onSelect={() => setExtraStationsByTruck((old) => ({ ...old, [allocation.id]: [...new Set([...(old[allocation.id] ?? []), station.id])] }))} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 outline-none data-[highlighted]:bg-slate-100">{station.city}</DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>}
+                      </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5">{stationGroups.filter((station) => allStationsByTruck[allocation.id] || (extraStationsByTruck[allocation.id] ?? []).includes(station.id) || station.items.some((item) => Number(allocation.item_weights[item.id] || 0) > 0)).map((station) => {
+                    {visibleStations.length ? <div className="mt-2 grid gap-2 lg:grid-cols-2">{visibleStations.map((station) => {
                       const assigned = station.items.reduce((sum, item) => sum + Number(allocation.item_weights[item.id] || 0), 0);
                       const total = station.items.reduce((sum, item) => sum + Number(item.weight_tons || 0), 0);
-                      return <span key={station.id} className={cn("rounded-lg border px-2.5 py-1.5 text-xs font-semibold", assigned ? "border-[#acd4c5] bg-[#e8f5ef] text-[#0f5448]" : "border-[#dce9e3] bg-white text-[#668178]")}>{station.city} <span className="ms-1 font-bold">{formatTons(assigned)} / {formatTons(total)} t</span></span>;
-                    })}{!allStationsByTruck[allocation.id] && stationGroups.some((station) => !visibleStations.includes(station)) && <DropdownMenu.Root><DropdownMenu.Trigger asChild><button type="button" className="inline-flex items-center gap-1 rounded-lg border border-dashed border-[#b8d1c8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0f5448]"><Plus size={13} /> Station</button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={6} className="z-[70] min-w-44 rounded-xl border border-[#dce8e3] bg-white p-1 shadow-xl">{stationGroups.filter((station) => !visibleStations.includes(station)).map((station) => <DropdownMenu.Item key={station.id} onSelect={() => setExtraStationsByTruck((old) => ({ ...old, [allocation.id]: [...new Set([...(old[allocation.id] ?? []), station.id])] }))} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-[#31584f] outline-none data-[highlighted]:bg-[#edf7f3]">{station.city}</DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>}</div>
-                    {visibleStations.length ? <div className="mt-3 grid gap-2 lg:grid-cols-2">{visibleStations.map((station) => {
-                      const assigned = station.items.reduce((sum, item) => sum + Number(allocation.item_weights[item.id] || 0), 0);
-                      const total = station.items.reduce((sum, item) => sum + Number(item.weight_tons || 0), 0);
-                      return <div key={station.id} className="rounded-xl border border-[#dce9e3] bg-[#fbfdfc] p-3"><div className="mb-3 flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-bold text-[#153d34]"><MapPin size={14} />{station.city}</span><span className="text-[11px] font-bold text-[#55766d]">{formatTons(assigned)} / {formatTons(total)} t</span></div><div className="space-y-2">{station.items.map((item) => <div key={item.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(105px,145px)] items-center gap-2"><div className="min-w-0"><p className="truncate text-xs font-semibold text-[#31584f]" title={item.description}>{item.description || "Item"}</p><p className="text-[11px] text-[#8aa198]">{formatTons(Number(item.weight_tons || 0))} t total</p></div><FloatingInput type="number" min="0" max={item.weight_tons} step="any" label="On truck (t)" value={allocation.item_weights[item.id] ?? ""} onChange={(event) => { const value = event.target.value; setExtraStationsByTruck((old) => ({ ...old, [allocation.id]: [...new Set([...(old[allocation.id] ?? []), station.id])] })); setAllocations((rows) => rows.map((row) => { if (row.id !== allocation.id) return row; const item_weights = { ...row.item_weights, [item.id]: value }; return { ...row, item_weights, weight_tons: String(Object.values(item_weights).reduce((sum, part) => sum + Number(part || 0), 0)) }; })); }} /></div>)}</div></div>;
-                    })}</div> : <p className="mt-3 rounded-lg border border-dashed border-[#cddfd8] px-3 py-3 text-xs text-[#68857c]">Choose a truck to suggest stations, or select a station above to assign its cargo manually.</p>}
+                      return <div key={station.id} className="rounded-lg bg-slate-50 p-3"><div className="mb-2 flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-semibold text-slate-900"><MapPin size={13} className="text-orange-500" />{station.city}</span><span className="text-[11px] font-semibold text-slate-500">{formatTons(assigned)} / {formatTons(total)} t</span></div>
+                        <div className="space-y-2">{station.items.map((item) => <div key={item.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_120px] items-center gap-2"><div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-700" title={item.description}>{item.description || t("Item")}</p><p className="text-[11px] text-slate-400">{formatTons(Number(item.weight_tons || 0))} t</p></div>
+                          <FloatingInput labelBgClassName="bg-slate-50" type="number" min="0" max={item.weight_tons} step="any" label={t("On truck (t)")} value={allocation.item_weights[item.id] ?? ""} onChange={(event) => { const value = event.target.value; setExtraStationsByTruck((old) => ({ ...old, [allocation.id]: [...new Set([...(old[allocation.id] ?? []), station.id])] })); setAllocations((rows) => rows.map((row) => { if (row.id !== allocation.id) return row; const item_weights = { ...row.item_weights, [item.id]: value }; return { ...row, item_weights, weight_tons: String(Object.values(item_weights).reduce((sum, part) => sum + Number(part || 0), 0)) }; })); }} /></div>)}</div></div>;
+                    })}</div> : <p className="mt-2 rounded-lg border border-dashed border-slate-300 px-3 py-2.5 text-xs text-slate-500">{t("Pick a truck to fill its items, or add a stop above.")}</p>}
                   </div>}
                 </div>
               </div>;
             })}
-            <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={() => setAllocations((rows) => [...rows, { id: crypto.randomUUID(), vehicle_id: "", driver_id: "", weight_tons: "", item_weights: {} }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#b8d1c8] bg-white px-3 text-xs font-bold text-[#0f5448]"><Plus size={14} /> Add truck</button><p className="text-xs font-bold text-[#31584f]">Unassigned: {Math.max(0, mass - allocations.reduce((sum, row) => sum + Number(row.weight_tons || 0), 0)).toLocaleString("en-PK", { maximumFractionDigits: 6 })} t</p></div>
-            {!assignmentOptions && <p className="text-xs text-[#789088]">{t("Loading free trucks and drivers…")}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onClick={() => setAllocations((rows) => [...rows, { id: crypto.randomUUID(), vehicle_id: "", driver_id: "", weight_tons: "", item_weights: {} }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />{allocations.length ? t("Add another truck") : t("Add truck")}</button>
+              <p className={cn("text-xs font-semibold", unassigned > 0 && allocations.length ? "text-amber-700" : "text-slate-500")}>{t("Waiting for a truck: {weight} t", { weight: formatTons(unassigned) })}</p>
+            </div>
+            {!assignmentOptions && <p className="text-xs text-slate-500">{t("Loading free trucks and drivers…")}</p>}
           </div>}
-        </section>
-      )}
-
-      <section ref={shipmentId ? resourcesRef : undefined} className="overflow-hidden rounded-[20px] border border-[#dbe9e4] bg-white shadow-[0_5px_18px_rgba(16,61,50,.035)]">
-        <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore}
-          className="flex w-full items-center justify-between px-5 py-4 text-start text-sm font-extrabold text-[#112e28] transition hover:bg-[#f5faf8]">
-          <span className="flex items-center gap-2.5"><span className="grid size-8 place-items-center rounded-lg bg-[#e7f4ef] text-[#087055]"><ClipboardCheck size={17} /></span>{t("More details (optional)")}</span>
-          <ChevronDown size={16} className={cn("text-[#6f8a82] transition-transform", showMore && "rotate-180")} />
-        </button>
-        {showMore && <div className={cn("grid gap-4 border-t border-[#e6efeb] p-5 sm:grid-cols-2", wide && "xl:grid-cols-4")}>
-          <p className={cn("text-[11px] font-semibold uppercase tracking-[.12em] text-[#5f7e75] sm:col-span-2", wide && "xl:col-span-4")}>{t("Printed on the bilty")}</p>
-          <FloatingInput label={t("From address")} placeholder={t("e.g. Plot 12, SITE Area")} value={form.origin_address} onChange={(e) => set("origin_address", e.target.value)} />
-          <FloatingInput label={t("To address")} placeholder={t("e.g. Sundar Industrial Estate")} value={form.destination_address} onChange={(e) => set("destination_address", e.target.value)} />
-          <FloatingInput label={t("Receiver name")} placeholder={t("e.g. Al-Noor Traders")} value={form.consignee_name} onChange={(e) => set("consignee_name", e.target.value)} />
-          <FloatingInput label={t("Receiver phone")} placeholder={t("e.g. 0300 1234567")} value={form.consignee_phone} onChange={(e) => set("consignee_phone", e.target.value)} />
-          <FloatingInput type="number" min="0" label={t("Packages (nag)")} placeholder={t("e.g. 400")} value={form.packages} onChange={(e) => set("packages", e.target.value)} />
-          <CustomSelect label={t("Who pays transport charges?")} placeholder={t("Credit (bill later) if empty")} value={form.payment_mode} onValueChange={(value) => set("payment_mode", value)} options={labelOptions("payment", ["to_pay", "paid", "on_account"]).map((option) => ({ ...option, label: t(option.label) }))} />
-          <FloatingTextarea label={t("Notes")} placeholder={t("Anything the office or driver should know")} containerClassName={cn("sm:col-span-2", wide && "xl:col-span-4")} rows={3} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
-        </div>}
-      </section>
-
-      <div ref={reviewRef} className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#cfe6dc] bg-[linear-gradient(110deg,#e7f6f0,#f9fdfb)] p-4 sm:p-5">
-        <div className="flex items-center gap-3 text-[#0f5448]"><span className="grid size-10 place-items-center rounded-xl bg-white/85"><Check size={20} /></span><div><p className="text-sm font-extrabold">{t("Ready to save")}</p><p className="text-xs text-[#63857a]">{t("Only customer and route are required.")}</p>{!shipmentId && <p className={cn("mt-0.5 text-[11px]", draftAvailable ? "text-[#63857a]" : "text-rose-600")}>{!draftAvailable ? "Draft storage unavailable in this browser" : restoredDraftKey === draftKey ? "Draft saved in this tab as you type" : "Preparing draft…"}</p>}</div></div>
-        <div className="flex items-center gap-2">
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          {t(shipmentId ? "Cancel" : "Close")}
-        </Button>
-        <button
-          disabled={saving}
-          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white hover:bg-[#0b4138] disabled:opacity-60"
-        >
-          {saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}
-          {shipmentId ? t("Save changes") : t("Save & make bilty")}
-        </button>
-        </div>
+        </FormBlock>
+        : <FormBlock n={4} icon={Truck} title={t("Truck")} hint={t("Trucks are assigned from the booking page.")}>
+          {original?.registration_number
+            ? <p className="text-sm text-slate-600">{t("On truck")} <b className="font-mono text-slate-900">{original.registration_number}</b>{original.driver_name ? ` · ${original.driver_name}` : ""}. {t("Weight and stops cannot change once a truck is on it.")}</p>
+            : <p className="text-sm text-slate-600">{t("No truck yet. Save, then use “Assign truck” on the booking.")}</p>}
+        </FormBlock>}
       </div>
+
+      {/* summary */}
+      <aside className={cn("min-w-0", wide && "lg:sticky lg:top-24 lg:self-start")}>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <p className="text-[13px] font-semibold uppercase tracking-[.08em] text-slate-500">{shipmentId ? t("Booking") : t("New booking")}</p>
+            <p className="mt-1 truncate text-lg font-bold text-slate-900">{clientName ?? <span className="text-slate-300">{t("Customer")}</span>}</p>
+          </div>
+          <div className="space-y-4 px-5 py-4">
+            <ol className="relative space-y-2.5">
+              {routeCities.map((city, i) => <li key={`${city}-${i}`} className="relative flex items-center gap-3">
+                {i < routeCities.length - 1 && <span className="absolute start-[7px] top-4 h-[calc(100%+2px)] w-px border-s-2 border-dashed border-slate-200" />}
+                <span className={cn("relative z-10 size-4 shrink-0 rounded-full border-[3px] bg-white", i === 0 ? "border-indigo-600" : i === routeCities.length - 1 ? "border-orange-500" : "border-slate-300")} />
+                <span className={cn("truncate text-sm font-semibold", (i === 0 ? form.origin_city : i === routeCities.length - 1 ? form.destination_city : form.stations[i - 1]?.city) ? "text-slate-900" : "text-slate-300")}>{city}</span>
+              </li>)}
+            </ol>
+            <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-3 text-sm">
+              <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">{t("Weight")}</dt><dd className="font-semibold text-slate-900">{mass ? `${formatTons(mass)} t` : "—"}</dd></div>
+              <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">{t("Charges")}</dt><dd className={cn("font-semibold", charges > 0 ? "text-slate-900" : "text-amber-600")}>{charges > 0 ? new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 }).format(charges) : t("Not set")}</dd></div>
+              <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">{t("Payment")}</dt><dd className="font-semibold text-slate-900">{payments.find((p) => p.value === (form.payment_mode || "on_account"))?.label}</dd></div>
+              {(form.pickup_at || form.eta) && <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">{t("Dates")}</dt><dd className="text-end font-semibold text-slate-900">{form.pickup_at || "—"} → {form.eta || "—"}</dd></div>}
+              {!shipmentId && assignNow && <div className="flex justify-between gap-3 py-2"><dt className="text-slate-500">{t("Trucks")}</dt><dd className="font-semibold text-slate-900">{allocations.filter((a) => a.vehicle_id).length} · {formatTons(allocated)} t</dd></div>}
+            </dl>
+            {missing.length > 0 ? <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{t("Still needed: {fields}", { fields: missing.join(", ") })}</p>
+              : <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"><Check size={14} />{t("Ready to save")}</p>}
+          </div>
+          <div className="grid gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-4">
+            <button disabled={saving} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-60">
+              {saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{shipmentId ? t("Save changes") : t("Save & make bilty")}
+            </button>
+            <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t(shipmentId ? "Cancel" : "Close")}</button>
+            {!shipmentId && <p className={cn("text-center text-[11px]", draftAvailable ? "text-slate-400" : "text-rose-600")}>{!draftAvailable ? t("Draft storage unavailable in this browser") : restoredDraftKey === draftKey ? t("Draft saved in this tab as you type") : t("Preparing draft…")}</p>}
+          </div>
+        </div>
+      </aside>
     </form>
   );
+}
+
+/** Numbered section of the booking form. */
+function FormBlock({ n, icon: Icon, title, hint, aside, children }: { n: number; icon: typeof Truck; title: string; hint: string; aside?: ReactNode; children: ReactNode }) {
+  return <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+    <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3.5">
+      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17} /><span className="absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-slate-900 text-[9px] font-bold text-white ring-2 ring-white">{n}</span></span>
+      <div className="min-w-0 flex-1"><h3 className="text-[15px] font-semibold text-slate-900">{title}</h3><p className="text-xs text-slate-500">{hint}</p></div>
+      {aside}
+    </div>
+    <div className="p-5">{children}</div>
+  </section>;
 }

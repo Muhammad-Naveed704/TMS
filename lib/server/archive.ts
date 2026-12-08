@@ -40,7 +40,7 @@ export const ARCHIVE: Record<string, Spec> = {
     links: [{ table: "trip_expenses", column: "shipment_id" }, { table: "compliance_incidents", column: "shipment_id" }],
     label: (r) => `${text(r.shipment_number)}${r.origin_city ? ` · ${text(r.origin_city)} → ${text(r.destination_city)}` : ""}`,
   },
-  expense: { table: "trip_expenses", permission: "nav.expenses", children: [], links: [], label: (r) => `${text(r.expense_number)} · ${text(r.category)} · Rs ${Number(r.amount ?? 0).toLocaleString("en-PK")}` },
+  expense: { table: "trip_expenses", permission: "nav.expenses", children: [{ table: "trip_expense_slips", column: "expense_id" }], links: [], label: (r) => `${text(r.expense_number)} · ${text(r.category)} · Rs ${Number(r.amount ?? 0).toLocaleString("en-PK")}` },
 };
 export type ArchiveEntity = keyof typeof ARCHIVE;
 export const isArchiveEntity = (value: string): value is ArchiveEntity => value in ARCHIVE;

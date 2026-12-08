@@ -67,6 +67,25 @@ const resourceDefinitions = {
       scheduled_on: z.iso.date(), completed_on: z.iso.date().optional().nullable(),
       estimated_cost: z.coerce.number().min(0).default(0), actual_cost: z.coerce.number().min(0).optional().nullable(),
       odometer_km: z.coerce.number().int().min(0).optional().nullable(), notes: optionalText,
+      // 0009_maintenance_details.sql
+      category: z.enum(["oil_service", "tyres", "brakes", "engine", "electrical", "suspension", "body", "inspection", "other"]).optional().nullable(),
+      workshop: z.string().trim().max(160).optional().nullable(), mechanic: z.string().trim().max(120).optional().nullable(),
+      parts_cost: z.coerce.number().min(0).optional().nullable(), labor_cost: z.coerce.number().min(0).optional().nullable(),
+      // 0010_maintenance_tyres.sql: one entry per tyre worked on
+      tyres: z.array(z.object({
+        position: z.string().trim().max(40),
+        action: z.enum(["new", "replaced", "repaired", "rotated", "retreaded"]),
+        serial_no: z.string().trim().max(60).optional().nullable(),
+        old_serial_no: z.string().trim().max(60).optional().nullable(),
+        brand: z.string().trim().max(60).optional().nullable(),
+        size: z.string().trim().max(40).optional().nullable(),
+        warranty_start: z.iso.date().optional().nullable(),
+        warranty_end: z.iso.date().optional().nullable(),
+        warranty_km: z.coerce.number().int().min(0).max(10_000_000).optional().nullable(),
+        tread_mm: z.coerce.number().min(0).max(40).optional().nullable(),
+        price: z.coerce.number().min(0).max(100_000_000).optional().nullable(),
+      }).refine((tyre) => !tyre.warranty_start || !tyre.warranty_end || tyre.warranty_start <= tyre.warranty_end, "Warranty end must be after its start"))
+        .max(30).optional().nullable().transform((value) => (value == null ? value : JSON.stringify(value))),
     }),
   },
 } as const;
@@ -119,6 +138,12 @@ const listColumns: Record<CRMResource, string> = {
     (SELECT COUNT(*) FROM invoice_items bc WHERE bc.invoice_id = t.id)::int AS bilty_count`,
   maintenance: "t.*, v.registration_number",
 };
+
+/** One record with the same columns as the list (labels, balances, shown status), e.g. to reopen it after a page refresh. */
+export async function getListRow(resource: CRMResource, organizationId: string, id: string) {
+  const result = await db().query(`SELECT ${listColumns[resource]} FROM ${listSelect[resource].from} WHERE t.organization_id = $1 AND t.id = $2`, [organizationId, id]);
+  return (result.rows[0] ?? null) as Record<string, unknown> | null;
+}
 
 export async function listResource(resource: CRMResource, organizationId: string, search?: string, status?: string, paging?: { limit: number; offset: number } | null) {
   const definition = resourceDefinitions[resource];

@@ -3,12 +3,13 @@ import { apiError, created, ok } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
 import { audit, auditSnapshot, requirePermission } from "@/lib/server/auth";
 import { readPaging } from "@/lib/server/paging";
+import { linkExpense } from "@/lib/server/expense-links";
 
 const expenseSchema = z.object({
   vehicle_id: z.uuid().optional().nullable(),
   shipment_id: z.uuid().optional().nullable(),
   load_id: z.uuid().optional().nullable(),
-  category: z.enum(["fuel", "maintenance", "toll", "driver", "insurance", "parking", "other"]),
+  category: z.enum(["fuel", "maintenance", "toll", "driver", "insurance", "parking", "challan", "other"]),
   // Optional: an empty vendor is saved as the category name ("fuel" -> "Fuel").
   vendor: z.string().trim().max(160).optional().nullable(),
   amount: z.coerce.number().positive().max(100_000_000),
@@ -51,7 +52,7 @@ export async function GET(request: Request) {
     if (status && status !== "all") { values.push(status); filters.push(`e.status = $${values.length}`); }
     const where = filters.join(" AND ");
     const paging = readPaging(url) ?? { page: 1, pageSize: 250, limit: 250, offset: 0 };
-    const [summary, transactions, trend, breakdown, total] = await Promise.all([
+    const [summary, transactions, trend, breakdown, total, byVehicle, byStatus] = await Promise.all([
       // Spend totals follow the selected period (same window as the list) and leave out rejected expenses.
       // Waiting-for-approval totals cover all dates.
       db().query(`SELECT
@@ -73,11 +74,18 @@ export async function GET(request: Request) {
         FROM trip_expenses e LEFT JOIN vehicles v ON v.id = e.vehicle_id
         WHERE ${where} GROUP BY e.category ORDER BY amount DESC`, values),
       db().query(`SELECT COUNT(*)::int AS n FROM trip_expenses e LEFT JOIN vehicles v ON v.id = e.vehicle_id WHERE ${where}`, values),
+      // Trucks that cost the most in the filtered period (rejected expenses left out).
+      db().query(`SELECT v.id, v.registration_number, SUM(e.amount) AS amount, COUNT(*)::int AS count
+        FROM trip_expenses e JOIN vehicles v ON v.id = e.vehicle_id
+        WHERE ${where} AND e.status <> 'rejected' GROUP BY v.id, v.registration_number ORDER BY amount DESC LIMIT 6`, values),
+      db().query(`SELECT e.status, SUM(e.amount) AS amount, COUNT(*)::int AS count
+        FROM trip_expenses e LEFT JOIN vehicles v ON v.id = e.vehicle_id
+        WHERE ${where} GROUP BY e.status`, values),
     ]);
     const selectedPeriod = dateRange.from
       ? Math.floor((Date.parse(dateRange.to!) - Date.parse(dateRange.from)) / 86_400_000) + 1
       : period;
-    return ok({ summary: summary.rows[0], transactions: transactions.rows, total: total.rows[0].n, page: paging.page, pageSize: paging.pageSize, trend: trend.rows, breakdown: breakdown.rows, period: selectedPeriod });
+    return ok({ summary: summary.rows[0], transactions: transactions.rows, total: total.rows[0].n, page: paging.page, pageSize: paging.pageSize, trend: trend.rows, breakdown: breakdown.rows, by_vehicle: byVehicle.rows, by_status: byStatus.rows, period: selectedPeriod });
   } catch (error) { return apiError(error); }
 }
 
@@ -87,11 +95,15 @@ export async function POST(request: Request) {
     const orgId = actor.organizationId;
     const input = expenseSchema.parse(await request.json());
     const expenseNumber = `EXP-${new Date().getFullYear()}-${`${Date.now()}`.slice(-7)}`;
+    // Truck without a trip → the trip it was on that day; trip without a truck → its truck.
+    const link = await linkExpense(orgId, input);
+    input.vehicle_id = link.vehicle_id; input.load_id = link.load_id;
     const result = await db().query(`INSERT INTO trip_expenses
-      (organization_id, expense_number, vehicle_id, shipment_id, load_id, category, vendor, amount, status, liters, incurred_at, receipt_number, notes)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
-      [orgId, expenseNumber, input.vehicle_id ?? null, input.shipment_id ?? null, input.load_id ?? null, input.category, input.vendor || input.category.charAt(0).toUpperCase() + input.category.slice(1), input.amount, input.status, input.liters ?? null, input.incurred_at, input.receipt_number || null, input.notes || null]);
-    await audit(actor, "expense.created", "expense", result.rows[0].id, { record: auditSnapshot(result.rows[0]) });
-    return created(result.rows[0]);
+      (organization_id, expense_number, vehicle_id, shipment_id, load_id, category, vendor, amount, status, liters, incurred_at, receipt_number, notes, created_by, approved_by, approved_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,
+        CASE WHEN $9 = 'pending' THEN NULL ELSE $14::uuid END, CASE WHEN $9 = 'pending' THEN NULL ELSE now() END) RETURNING *`,
+      [orgId, expenseNumber, input.vehicle_id ?? null, input.shipment_id ?? null, input.load_id ?? null, input.category, input.vendor || input.category.charAt(0).toUpperCase() + input.category.slice(1), input.amount, input.status, input.liters ?? null, input.incurred_at, input.receipt_number || null, input.notes || null, actor.id]);
+    await audit(actor, "expense.created", "expense", result.rows[0].id, { record: auditSnapshot(result.rows[0]), ...(link.auto_load_number ? { auto_linked_trip: link.auto_load_number } : {}) });
+    return created({ ...result.rows[0], auto_load_number: link.auto_load_number });
   } catch (error) { return apiError(error); }
 }

@@ -8,7 +8,7 @@ import {
   Layers, Package, Printer, RefreshCw, RotateCcw, Search, Sparkles, TrendingUp, Truck, Wallet, X,
 } from "lucide-react";
 import {
-  Area, AreaChart, Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart,
+  Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart,
 } from "recharts";
 import { toast } from "sonner";
@@ -29,8 +29,8 @@ type Kpis = {
   revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number;
   loads: number; on_time_rate: number | null; tonnage: number; avg_freight: number; cost_per_load: number;
 };
-type SeriesRow = { bucket: string; revenue: number; expenses: number; profit: number; shipments: number; delivered: number };
-type Corridor = { origin_city: string; destination_city: string; shipments: number; revenue: number; avg_weight: number; on_time_rate: number | null };
+type SeriesRow = { bucket: string; revenue: number; expenses: number; profit: number; shipments: number; delivered: number; partial?: boolean };
+type Corridor = { origin_city: string; destination_city: string; shipments: number; delivered: number; revenue: number; avg_weight: number; on_time_rate: number | null };
 type ClientRow = { id: string; code: string; name: string; outstanding: number; credit_limit: number; shipments: number; revenue: number; tonnage: number };
 type VehicleRow = { id: string; registration_number: string; make: string; model: string; vehicle_type: string; capacity_tons: number; status: string; revenue: number; shipments: number; loads: number; expenses: number; profit: number; active_days: number; utilization: number };
 type DriverRow = { id: string; name: string; employee_code: string; safety_score: number; status: string; loads: number; shipments: number; revenue: number; on_time_rate: number | null; incidents: number };
@@ -60,6 +60,19 @@ const pct = (value: number | null | undefined) => value === null || value === un
 const revenueShare = (revenue: number, total: number) => Number(total) > 0 ? 100 * Number(revenue) / Number(total) : 0;
 const matchesCustomer = (row: ClientRow, query: string) => [row.name, row.code].some((value) => value.toLowerCase().includes(query));
 const pretty = (text: string) => text.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
+/** Same names and colours as the Fuel & expenses page. Colour belongs to the type, not to its rank. */
+const EXPENSE_TYPES: Record<string, { label: string; color: string }> = {
+  fuel: { label: "Diesel / fuel", color: "#0f766e" },
+  toll: { label: "Toll", color: "#ca8a04" },
+  challan: { label: "Route challan", color: "#dc2626" },
+  driver: { label: "Driver (food / allowance)", color: "#4f46e5" },
+  maintenance: { label: "Maintenance / repair", color: "#ea580c" },
+  parking: { label: "Parking", color: "#7c3aed" },
+  insurance: { label: "Insurance", color: "#0284c7" },
+  other: { label: "Other", color: "#64748b" },
+};
+const expenseLabel = (key: string) => EXPENSE_TYPES[key]?.label ?? pretty(key);
+const expenseColor = (key: string) => EXPENSE_TYPES[key]?.color ?? EXPENSE_TYPES.other.color;
 function bucketLabel(iso: string, g: Granularity, t: Translate) {
   const date = new Date(`${iso}T00:00:00Z`);
   if (g === "month") return new Intl.DateTimeFormat("en", { month: "short", year: "2-digit", timeZone: "UTC" }).format(date);
@@ -71,7 +84,6 @@ function change(current: number | null, previous: number | null) {
   if (!previous) return current ? 100 : 0;
   return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
 }
-const palette = ["#0f5448", "#ef6c3b", "#0ea5e9", "#eab308", "#6366f1", "#8b5cf6", "#94a3b8"];
 
 const PRESETS = [
   { key: "7d", label: "7 days", description: "This week", granularity: "day" as Granularity },
@@ -148,6 +160,9 @@ export function AnalyticsWorkspace() {
 
   const k = data?.kpis; const p = data?.previous;
   const series = useMemo(() => (data?.series ?? []).map((row) => ({ ...row, label: bucketLabel(row.bucket, data!.range.granularity, t) })), [data, t]);
+  const partialNote = series.some((r) => r.partial)
+    ? <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#6b8780]"><span className="inline-block size-2.5 rounded-sm bg-[#0f5448]/45" />{t("Lighter bars: that {period} is only partly inside the dates you picked, so it is not complete.", { period: t(data!.range.granularity) })}</p>
+    : null;
   const clientName = data?.options.clients.find((c) => c.id === filters.client_id)?.name;
   const filterSummary = [
     `${filters.from} → ${filters.to}`,
@@ -161,7 +176,7 @@ export function AnalyticsWorkspace() {
     if (!data) return;
     downloadCsv(`fleetpulse-trend-${filters.from}-to-${filters.to}.csv`, toCsv(
       [t("Period"), t("Income (PKR)"), t("Expenses (PKR)"), t("Profit (PKR)"), t("Shipments"), t("Delivered")],
-      data.series.map((row) => [bucketLabel(row.bucket, data.range.granularity, t), row.revenue, row.expenses, row.profit, row.shipments, row.delivered]),
+      data.series.map((row) => [bucketLabel(row.bucket, data.range.granularity, t) + (row.partial ? ` (${t("not complete")})` : ""), row.revenue, row.expenses, row.profit, row.shipments, row.delivered]),
     ));
     toast.success(t("Trend exported"), { description: t("{count} rows downloaded as CSV", { count: data.series.length }) });
   }
@@ -228,15 +243,15 @@ export function AnalyticsWorkspace() {
 
       {/* KPIs */}
       <div className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-4 transition-opacity", loading && data && "opacity-60")}>
-        <Kpi featured label={t("Transport income")} value={k ? pkr(k.revenue) : "—"} delta={k && p ? change(k.revenue, p.revenue) : null} note={k ? t("{shipments} shipments · {tons} t moved", { shipments: num(k.shipments), tons: num(k.tonnage) }) : ""} icon={TrendingUp} />
-        <Kpi label={t("Expenses")} value={k ? pkr(k.expenses) : "—"} delta={k && p ? change(k.expenses, p.expenses) : null} lowerIsBetter note={k ? t("{amount} average cost per load", { amount: pkr(k.cost_per_load) }) : ""} icon={Wallet} />
+        <Kpi featured label={t("Transport income")} value={k ? pkr(k.revenue) : "—"} delta={k && p ? change(k.revenue, p.revenue) : null} note={k ? t("From {delivered} deliveries · {tons} t delivered", { delivered: num(k.delivered), tons: num(k.tonnage) }) : ""} icon={TrendingUp} />
+        <Kpi label={t("Expenses")} value={k ? pkr(k.expenses) : "—"} delta={k && p ? change(k.expenses, p.expenses) : null} lowerIsBetter note={k ? t("{amount} trip cost per load (trip expenses only)", { amount: pkr(k.cost_per_load) }) : ""} icon={Wallet} />
         <Kpi label={t("Profit")} value={k ? pkr(k.profit) : "—"} delta={k && p ? change(k.profit, p.profit) : null} note={k ? t("Profit {margin} of income (before: {before})", { margin: pct(k.margin), before: pct(p?.margin) }) : ""} icon={BarChart3} />
-        <Kpi label={t("On-time delivery")} value={k ? pct(k.on_time_rate) : "—"} delta={k && p ? change(k.on_time_rate, p.on_time_rate) : null} note={k ? t("{delivered} delivered · {loads} loads", { delivered: num(k.delivered), loads: num(k.loads) }) : ""} icon={Clock3} />
+        <Kpi label={t("On-time delivery")} value={k ? pct(k.on_time_rate) : "—"} delta={k && p ? change(k.on_time_rate, p.on_time_rate) : null} note={k ? t("{delivered} delivered in this period", { delivered: num(k.delivered) }) : ""} icon={Clock3} />
       </div>
 
       {/* charts */}
       <div className="grid gap-5 xl:grid-cols-[1.55fr_.85fr]">
-        <Panel title={t("Income, expenses & profit")} subtitle={t("Per {period} · {summary}", { period: t(filters.granularity), summary: filterSummary })}>
+        <Panel title={t("Income, expenses & profit")} subtitle={t("Per {period} · income by delivery date, expenses by expense date · {summary}", { period: t(filters.granularity), summary: filterSummary })}>
           <ChartBox empty={!series.some((r) => r.revenue || r.expenses)} loading={loading && !data}>
             <ResponsiveContainer>
               <ComposedChart data={series}>
@@ -245,31 +260,36 @@ export function AnalyticsWorkspace() {
                 <YAxis axisLine={false} tickLine={false} width={56} tick={{ fill: "#87a098", fontSize: 10 }} tickFormatter={(v) => pkr(v).replace("PKR", "").trim()} />
                 <Tooltip content={<MoneyTooltip />} cursor={{ fill: "#f4f8f6" }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="revenue" name={t("Income")} fill="#0f5448" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Bar dataKey="expenses" name={t("Expenses")} fill="#ef6c3b" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                <Line dataKey="profit" name={t("Profit")} stroke="#0ea5e9" strokeWidth={2.5} dot={false} type="monotone" />
+                <Bar dataKey="revenue" name={t("Income")} fill="#0f5448" radius={[4, 4, 0, 0]} maxBarSize={28}>
+                  {series.map((r) => <Cell key={r.bucket} fillOpacity={r.partial ? 0.45 : 1} />)}
+                </Bar>
+                <Bar dataKey="expenses" name={t("Expenses")} fill="#ef6c3b" radius={[4, 4, 0, 0]} maxBarSize={28}>
+                  {series.map((r) => <Cell key={r.bucket} fillOpacity={r.partial ? 0.45 : 1} />)}
+                </Bar>
+                <Line dataKey="profit" name={t("Profit")} stroke="#0ea5e9" strokeWidth={2} dot={{ r: 3 }} type="linear" />
               </ComposedChart>
             </ResponsiveContainer>
           </ChartBox>
+          {partialNote}
         </Panel>
         <Panel title={t("Expenses by type")} subtitle={t("Share of each expense type")}>
           <ChartBox empty={!data?.expense_breakdown.length} loading={loading && !data} height="h-[220px]">
             <ResponsiveContainer>
               <PieChart>
                 <Pie data={(data?.expense_breakdown ?? []).map((e) => ({ ...e, amount: Number(e.amount) }))} dataKey="amount" nameKey="category" innerRadius="58%" outerRadius="88%" paddingAngle={2}>
-                  {(data?.expense_breakdown ?? []).map((e, i) => <Cell key={e.category} fill={palette[i % palette.length]} />)}
+                  {(data?.expense_breakdown ?? []).map((e) => <Cell key={e.category} fill={expenseColor(e.category)} />)}
                 </Pie>
-                <Tooltip formatter={(value, name) => [pkr(Number(value), false), t(pretty(String(name)))]} />
+                <Tooltip formatter={(value, name) => [pkr(Number(value), false), t(expenseLabel(String(name)))]} />
               </PieChart>
             </ResponsiveContainer>
           </ChartBox>
           <ul className="mt-3 space-y-2">
-            {(data?.expense_breakdown ?? []).map((e, i) => {
+            {(data?.expense_breakdown ?? []).map((e) => {
               const total = data!.expense_breakdown.reduce((sum, x) => sum + Number(x.amount), 0);
               const share = total ? (Number(e.amount) / total) * 100 : 0;
               return <li key={e.category} className="text-xs">
-                <div className="flex justify-between font-bold text-[#46675e]"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: palette[i % palette.length] }} />{t(pretty(e.category))} <span className="font-medium text-[#8ba099]">· {e.count}</span></span><span>{pkr(Number(e.amount))} · {num(share, 1)}%</span></div>
-                <div className="mt-1 h-1.5 rounded-full bg-[#edf3f1]"><div className="h-full rounded-full" style={{ width: `${share}%`, background: palette[i % palette.length] }} /></div>
+                <div className="flex justify-between font-bold text-[#46675e]"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: expenseColor(e.category) }} />{t(expenseLabel(e.category))} <span className="font-medium text-[#8ba099]">· {e.count}</span></span><span>{pkr(Number(e.amount))} · {num(share, 1)}%</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-[#edf3f1]"><div className="h-full rounded-full" style={{ width: `${share}%`, background: expenseColor(e.category) }} /></div>
               </li>;
             })}
           </ul>
@@ -277,23 +297,27 @@ export function AnalyticsWorkspace() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Panel title={t("Number of shipments")} subtitle={t("Booked vs delivered per {period}", { period: t(filters.granularity) })}>
-          <ChartBox empty={!series.some((r) => r.shipments)} loading={loading && !data} height="h-[260px]">
+        <Panel title={t("Number of shipments")} subtitle={t("Booked (by booking date) vs delivered (by delivery date) per {period}", { period: t(filters.granularity) })}>
+          <ChartBox empty={!series.some((r) => r.shipments || r.delivered)} loading={loading && !data} height="h-[260px]">
             <ResponsiveContainer>
-              <AreaChart data={series}>
-                <defs><linearGradient id="shipFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0f5448" stopOpacity={0.35} /><stop offset="100%" stopColor="#0f5448" stopOpacity={0} /></linearGradient></defs>
+              <BarChart data={series} barGap={2}>
                 <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="#e9efec" />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} minTickGap={16} tick={{ fill: "#87a098", fontSize: 10 }} />
                 <YAxis axisLine={false} tickLine={false} width={36} allowDecimals={false} tick={{ fill: "#87a098", fontSize: 10 }} />
-                <Tooltip />
+                <Tooltip cursor={{ fill: "#f4f8f6" }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Area dataKey="shipments" name={t("Booked")} stroke="#0f5448" strokeWidth={2} fill="url(#shipFill)" type="monotone" />
-                <Line dataKey="delivered" name={t("Delivered")} stroke="#ef6c3b" strokeWidth={2} dot={false} type="monotone" />
-              </AreaChart>
+                <Bar dataKey="shipments" name={t("Booked")} fill="#0f5448" radius={[4, 4, 0, 0]} maxBarSize={22}>
+                  {series.map((r) => <Cell key={r.bucket} fillOpacity={r.partial ? 0.45 : 1} />)}
+                </Bar>
+                <Bar dataKey="delivered" name={t("Delivered")} fill="#ef6c3b" radius={[4, 4, 0, 0]} maxBarSize={22}>
+                  {series.map((r) => <Cell key={r.bucket} fillOpacity={r.partial ? 0.45 : 1} />)}
+                </Bar>
+              </BarChart>
             </ResponsiveContainer>
           </ChartBox>
+          {partialNote}
         </Panel>
-        <Panel title={t("Top routes")} subtitle={t("Income by route (from → to)")}>
+        <Panel title={t("Top routes")} subtitle={t("Income from deliveries, by route (from → to)")}>
           <ChartBox empty={!data?.corridors.length} loading={loading && !data} height="h-[260px]">
             <ResponsiveContainer>
               <BarChart layout="vertical" data={(data?.corridors ?? []).slice(0, 8).map((c) => ({ ...c, revenue: Number(c.revenue), lane: `${c.origin_city} → ${c.destination_city}` }))} margin={{ left: 8 }}>
@@ -316,11 +340,11 @@ export function AnalyticsWorkspace() {
         onViewRow={(row, trigger) => openReport({ kind: "customer", row }, trigger)}
         columns={[
           { label: t("Client"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.code}</span></> },
-          { label: t("Shipments"), render: (r) => num(r.shipments) },
-          { label: t("Weight (tons)"), render: (r) => `${num(r.tonnage)} t` },
+          { label: t("Booked"), render: (r) => num(r.shipments) },
+          { label: t("Delivered (tons)"), render: (r) => `${num(r.tonnage)} t` },
           { label: t("Income"), render: (r) => <b className="text-[#153d34]">{pkr(r.revenue)}</b> },
           { label: t("Share"), render: (r) => <Meter value={revenueShare(r.revenue, data?.kpis.revenue ?? 0)} /> },
-          { label: t("Balance due"), render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
+          { label: t("Balance due (today)"), render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
         ]}
       />
       <PagedTable<VehicleRow>
@@ -372,7 +396,7 @@ function reportDetails(view: ReportView, t: Translate) {
         ],
         detailsTitle: "Account balance",
         details: [
-          { label: "Balance due", value: pkr(row.outstanding, false) },
+          { label: "Balance due (today)", value: pkr(row.outstanding, false) },
           { label: "Credit limit", value: pkr(row.credit_limit, false) },
         ],
       };
@@ -675,20 +699,20 @@ function buildReport(key: ReportKey, data: Analytics, t: Translate): { headers: 
         rows: [
           line(t("Income (PKR)"), k.revenue, p.revenue, true), line(t("Expenses (PKR)"), k.expenses, p.expenses, true), line(t("Profit (PKR)"), k.profit, p.profit, true),
           line(t("Profit %"), k.margin, p.margin), line(t("Shipments"), k.shipments, p.shipments), line(t("Delivered"), k.delivered, p.delivered), line(t("Loads"), k.loads, p.loads),
-          line(t("On-time delivery %"), k.on_time_rate, p.on_time_rate), line(t("Weight (tons)"), k.tonnage, p.tonnage), line(t("Average transport charges per shipment (PKR)"), k.avg_freight, p.avg_freight, true),
+          line(t("On-time delivery %"), k.on_time_rate, p.on_time_rate), line(t("Weight delivered (tons)"), k.tonnage, p.tonnage), line(t("Average income per delivery (PKR)"), k.avg_freight, p.avg_freight, true),
           line(t("Cost per load (PKR)"), k.cost_per_load, p.cost_per_load, true),
           ["", "", "", ""], [t("Period"), t("Income (PKR)"), t("Expenses (PKR)"), t("Shipments")],
           ...data.series.map((r) => [bucketLabel(r.bucket, data.range.granularity, t), Math.round(r.revenue), Math.round(r.expenses), r.shipments]),
         ],
       };
     }
-    case "clients": return { headers: [t("Code"), t("Client"), t("Shipments"), t("Weight (tons)"), t("Income (PKR)"), t("Balance due (PKR)"), t("Credit limit (PKR)")], rows: data.clients.map((r) => [r.code, r.name, r.shipments, num(r.tonnage, 1), Math.round(r.revenue), Math.round(r.outstanding), Math.round(r.credit_limit)]) };
-    case "corridors": return { headers: [t("From"), t("To"), t("Shipments"), t("Income (PKR)"), t("Average weight (tons)"), t("On-time %")], rows: data.corridors.map((r) => [r.origin_city, r.destination_city, r.shipments, Math.round(r.revenue), r.avg_weight, r.on_time_rate]) };
+    case "clients": return { headers: [t("Code"), t("Client"), t("Booked"), t("Delivered (tons)"), t("Income (PKR)"), t("Balance due today (PKR)"), t("Credit limit (PKR)")], rows: data.clients.map((r) => [r.code, r.name, r.shipments, num(r.tonnage, 1), Math.round(r.revenue), Math.round(r.outstanding), Math.round(r.credit_limit)]) };
+    case "corridors": return { headers: [t("From"), t("To"), t("Booked"), t("Delivered"), t("Income (PKR)"), t("Average weight (tons)"), t("On-time %")], rows: data.corridors.map((r) => [r.origin_city, r.destination_city, r.shipments, r.delivered, Math.round(r.revenue), r.avg_weight, r.on_time_rate]) };
     case "vehicles": return { headers: [t("Vehicle no."), t("Brand / model"), t("Type"), t("Capacity (t)"), t("Loads"), t("Income (PKR)"), t("Expenses (PKR)"), t("Profit (PKR)"), t("Active days"), t("Busy days %")], rows: data.vehicles.map((r) => [r.registration_number, `${r.make} ${r.model}`, r.vehicle_type, r.capacity_tons, r.loads, Math.round(r.revenue), Math.round(r.expenses), Math.round(r.profit), r.active_days, r.utilization]) };
     case "drivers": return { headers: [t("Code"), t("Driver"), t("Status"), t("Loads"), t("Shipments"), t("Income (PKR)"), t("On-time %"), t("Safety score"), t("Accidents")], rows: data.drivers.map((r) => [r.employee_code, r.name, t(codeLabel("driver", r.status)), r.loads, r.shipments, Math.round(r.revenue), r.on_time_rate, r.safety_score, r.incidents]) };
     case "expenses": {
       const total = data.expense_breakdown.reduce((sum, e) => sum + Number(e.amount), 0);
-      return { headers: [t("Category"), t("Entries"), t("Amount (PKR)"), t("Share %")], rows: [...data.expense_breakdown.map((e) => [t(pretty(e.category)), e.count, Math.round(Number(e.amount)), total ? num((Number(e.amount) / total) * 100, 1) : 0]), [t("Total"), data.expense_breakdown.reduce((s, e) => s + e.count, 0), Math.round(total), 100]] };
+      return { headers: [t("Category"), t("Entries"), t("Amount (PKR)"), t("Share %")], rows: [...data.expense_breakdown.map((e) => [t(expenseLabel(e.category)), e.count, Math.round(Number(e.amount)), total ? num((Number(e.amount) / total) * 100, 1) : 0]), [t("Total"), data.expense_breakdown.reduce((s, e) => s + e.count, 0), Math.round(total), 100]] };
     }
   }
 }

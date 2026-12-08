@@ -71,7 +71,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
       <div className={cn("transition-[padding] duration-300", collapsed ? "lg:ps-[72px]" : "lg:ps-[260px]")}>
         <Topbar onMenu={() => setMobileOpen(true)} user={user} />
-        <main className={cn("p-4 sm:p-6 lg:p-7", pathname === "/shipments" ? "w-full max-w-none lg:px-5" : "mx-auto max-w-[1760px]")}>
+        {/* Every page uses the full width (no centred max width), like Shipments. */}
+        <main className="w-full max-w-none p-4 sm:p-6 lg:px-5 lg:py-7">
           {authorized ? (
             children
           ) : (

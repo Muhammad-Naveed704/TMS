@@ -21,9 +21,22 @@ const actionLabels: Record<string, string> = {
   "shipment.added_to_load": "Added to trip",
   "shipment.in_transit": "Trip started",
   "shipment.delivered": "Delivery completed",
+  "shipment.charges_updated": "Transport charges updated",
+  "expense.created": "Expense added",
+  "expense.updated": "Expense edited",
+  "expense.paid": "Marked as paid",
+  "expense.pending": "Sent back for approval",
+  "expense.rejected": "Expense rejected",
+  "expense.slip_uploaded": "Slip uploaded",
+  "expense.slip_removed": "Slip removed",
+  "incident.created": "Problem reported",
+  "incident.updated": "Problem updated",
+  "incident.open": "Marked as open",
+  "incident.investigating": "Marked as checking",
+  "incident.resolved": "Marked as closed",
 };
 
-export function ActivityHistory({ entity, id }: { entity: "invoice" | "shipment"; id: string }) {
+export function ActivityHistory({ entity, id }: { entity: "invoice" | "shipment" | "expense" | "incident"; id: string }) {
   const t = useT();
   const [rows, setRows] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);

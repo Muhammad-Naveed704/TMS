@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { subMonths } from "date-fns";
 import {
@@ -12,10 +13,15 @@ import {
   Download,
   Fuel,
   MapPin,
+  CheckCircle2,
+  FilePlus2,
+  FileText,
   PackageCheck,
+  Pencil,
   Plus,
   RefreshCw,
   Route,
+  ScrollText,
   Search,
   Truck,
   UserRound,
@@ -45,6 +51,8 @@ import { useT } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ShipmentDetailPage, type ShipmentDetail } from "./shipments-workspace";
+import { AssignTruckDialog } from "./assign-truck-dialog";
+import { advanceShipment, cancelShipment, CopyButton } from "./shipment-actions";
 
 type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number; on_time_measured: number };
 type DashboardData = {
@@ -98,6 +106,13 @@ type LiveShipment = {
   driver_name: string | null;
   registration_number: string | null;
   created_at?: string;
+  client_id?: string;
+  vehicle_id?: string | null;
+  load_id?: string | null;
+  load_number?: string | null;
+  shipment_group_id?: string | null;
+  invoice_id?: string | null;
+  payment_mode?: string | null;
 };
 
 const emptyKpis: Kpis = { revenue: 0, expenses: 0, profit: 0, margin: 0, shipments: 0, delivered: 0, cancelled: 0, tonnage: 0, on_time_rate: 0, on_time_measured: 0 };
@@ -285,6 +300,10 @@ export function ExecutiveDashboard() {
   const [filters, setFilters] = useState<Filters>({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" });
   const [search, setSearch] = useState("");
   const [viewingOrder, setViewingOrder] = useState<LiveShipment | null>(null);
+  const [assigningOrder, setAssigningOrder] = useState<LiveShipment | null>(null);
+  const [busyOrder, setBusyOrder] = useState<string | null>(null);
+  const router = useRouter();
+  const closeAssign = useCallback(() => setAssigningOrder(null), []);
   const dashboardScroll = useRef(0);
   const ordersScroll = useRef({ top: 0, left: 0 });
   const ordersViewport = useRef<HTMLDivElement>(null);
@@ -451,6 +470,35 @@ export function ExecutiveDashboard() {
       </div>
     );
   }
+  /** Same next-step buttons as the Shipments page. Edit / invoice open there (the URL reopens the right page). */
+  function orderActions(shipment: LiveShipment) {
+    // One fixed-width slot for the next step, then two icon slots, so the buttons line up row after row.
+    const base = "inline-flex h-8 w-[136px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50";
+    const styles = {
+      primary: "bg-[#0f5448] text-white shadow-sm hover:bg-[#0b4239]",
+      success: "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+      warning: "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
+      neutral: "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+    };
+    const icon = "grid size-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800";
+    const canShip = can("nav.shipments");
+    const canEdit = canShip && ["pending", "assigned"].includes(shipment.status) && (!shipment.shipment_group_id || shipment.status === "pending");
+    const busy = busyOrder === shipment.id;
+    const advance = async () => { if (await advanceShipment(shipment, t, { setBusy: (value) => setBusyOrder(value ? shipment.id : null), onInvoice: can("nav.invoices") ? () => router.push(`/shipments?bill=${shipment.id}`) : undefined })) void load(); };
+    const main = shipment.status === "pending" && canShip ? <button type="button" onClick={() => setAssigningOrder(shipment)} className={cn(base, styles.primary)}><Truck size={14} />{t("Assign truck")}</button>
+      : shipment.status === "assigned" && canShip ? <button type="button" disabled={busy} onClick={advance} className={cn(base, styles.primary)}>{busy ? <RefreshCw size={14} className="animate-spin" /> : <Route size={14} />}{t("Start trip")}</button>
+      : ["in_transit", "delayed"].includes(shipment.status) && canShip ? <button type="button" disabled={busy} onClick={advance} className={cn(base, styles.success)}>{busy ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}{t("Mark delivered")}</button>
+      : shipment.status === "delivered" && can("nav.invoices") ? (shipment.invoice_id
+        ? <button type="button" onClick={() => router.push(`/shipments?invoice=${shipment.invoice_id}`)} className={cn(base, styles.neutral)}><FileText size={14} />{t("View invoice")}</button>
+        : <button type="button" onClick={() => router.push(`/shipments?bill=${shipment.id}`)} className={cn(base, styles.warning)}><FilePlus2 size={14} />{t("Create invoice")}</button>)
+      : <span className="inline-block w-[136px]" />;
+    return <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()} className="flex w-max items-center gap-1.5">
+      {main}
+      <button type="button" onClick={() => router.push(`/shipments?bilty=${shipment.id}`)} title={t("View / print bilty")} aria-label={t("View / print bilty")} className={icon}><ScrollText size={14} /></button>
+      {canEdit ? <button type="button" onClick={() => router.push(`/shipments?edit=${shipment.id}`)} title={t("Edit booking")} aria-label={t("Edit booking")} className={icon}><Pencil size={13} /></button>
+        : <span aria-hidden="true" className="size-8 shrink-0" />}
+    </div>;
+  }
   function openOrder(order: LiveShipment, trigger: HTMLButtonElement | null) {
     dashboardScroll.current = window.scrollY;
     ordersScroll.current = {
@@ -473,8 +521,9 @@ export function ExecutiveDashboard() {
   return (
     <>
     {viewingOrder && (
-      <DashboardOrderView key={viewingOrder.id} order={viewingOrder} onClose={closeOrder} />
+      <DashboardOrderView key={viewingOrder.id} order={viewingOrder} onClose={closeOrder} onChanged={() => void load()} />
     )}
+    {assigningOrder && <AssignTruckDialog shipment={assigningOrder} onClose={closeAssign} onAssigned={() => { setAssigningOrder(null); void load(); }} />}
     <div hidden={Boolean(viewingOrder)} className={cn("space-y-5", viewingOrder && "hidden")}>
       <motion.section
         initial={{ opacity: 0, y: -12 }}
@@ -889,7 +938,8 @@ export function ExecutiveDashboard() {
                 <th className="px-4 py-3.5 text-start">{t("Truck & driver")}</th>
                 <th className="px-4 py-3.5 text-start">{t("Progress")}</th>
                 <th className="px-4 py-3.5 text-start">{t("Charges")}</th>
-                <th className="px-5 py-3.5 text-start">{t("Status")}</th>
+                <th className="px-4 py-3.5 text-start">{t("Status")}</th>
+                <th className="px-5 py-3.5 text-start">{t("Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#edf2ef]">
@@ -912,10 +962,11 @@ export function ExecutiveDashboard() {
                         {shipment.shipment_number}
                       </button>
                     ) : (
-                      <p className="text-sm font-semibold text-[#163e35]">{shipment.shipment_number}</p>
+                      <span className="text-sm font-semibold text-[#163e35]">{shipment.shipment_number}</span>
                     )}
-                    <p className="mt-1 text-xs font-medium text-[#8ca19b]">
-                      {shipment.consignment_number}
+                    <CopyButton value={shipment.shipment_number} label={t("Order no. copied")} className="ms-1 align-middle" />
+                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[#8ca19b]">
+                      <span>{shipment.consignment_number}</span><CopyButton value={shipment.consignment_number} label={t("Bilty no. copied")} />
                     </p>
                   </td>
                   <td className="px-4 py-4">
@@ -951,7 +1002,7 @@ export function ExecutiveDashboard() {
                   <td className="px-4 py-4 text-sm font-semibold text-[#153d34]">
                     {currency(shipment.freight_amount)}
                   </td>
-                  <td className="px-5 py-4">
+                  <td className="px-4 py-4">
                     <span
                       className={cn(
                         "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize",
@@ -967,13 +1018,14 @@ export function ExecutiveDashboard() {
                       {t(label("shipment", shipment.status))}
                     </span>
                   </td>
+                  <td className="px-5 py-4">{orderActions(shipment)}</td>
                 </tr>
               ))}
               {!visibleShipments.length && (
-                <tr><td colSpan={6} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? t("Loading…") : t("No orders match these filters.")}</td></tr>
+                <tr><td colSpan={7} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? t("Loading…") : t("No orders match these filters.")}</td></tr>
               )}
               {loadingMore && (
-                <tr><td colSpan={6} className="py-4 text-center text-xs font-semibold text-[#789088]">{t("Loading…")}</td></tr>
+                <tr><td colSpan={7} className="py-4 text-center text-xs font-semibold text-[#789088]">{t("Loading…")}</td></tr>
               )}
             </tbody>
           </table>
@@ -985,27 +1037,34 @@ export function ExecutiveDashboard() {
   );
 }
 
-function DashboardOrderView({ order, onClose }: { order: LiveShipment; onClose: () => void }) {
+function DashboardOrderView({ order, onClose, onChanged }: { order: LiveShipment; onClose: () => void; onChanged: () => void }) {
   const t = useT();
+  const router = useRouter();
+  const { can } = useAuth();
   const [detail, setDetail] = useState<ShipmentDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  const fetchDetail = useCallback(async () => {
+    try { setDetail(await api.get<ShipmentDetail>(`/api/shipments/${order.id}`)); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : tr("Could not load shipment details")); }
+  }, [order.id]);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
-    let active = true;
-    api.get<ShipmentDetail>(`/api/shipments/${order.id}`).then(
-      (shipment) => { if (active) setDetail(shipment); },
-      (failure) => { if (active) setError(failure instanceof Error ? failure.message : tr("Could not load shipment details")); },
-    );
-    return () => { active = false; };
-  }, [order.id]);
+    const timer = setTimeout(fetchDetail, 0);
+    return () => clearTimeout(timer);
+  }, [fetchDetail]);
+  const changed = () => { onChanged(); void fetchDetail(); };
 
   if (printing) {
     return <DocumentDialog kind="bilty" id={order.id} presentation="page" onClose={() => setPrinting(false)} />;
   }
+  const status = detail?.status ?? order.status;
+  const canShip = can("nav.shipments");
 
   return (
     <div className="space-y-4">
@@ -1016,7 +1075,19 @@ function DashboardOrderView({ order, onClose }: { order: LiveShipment; onClose: 
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-[#153d34]">{order.shipment_number}</h2>
       </header>
       {detail ? (
-        <ShipmentDetailPage shipment={detail} onPrint={() => setPrinting(true)} />
+        <ShipmentDetailPage
+          shipment={detail}
+          onPrint={() => setPrinting(true)}
+          onAssign={canShip && status === "pending" ? () => setAssigning(true) : undefined}
+          onAdvance={canShip && ["assigned", "in_transit", "delayed"].includes(status) ? async () => { if (await advanceShipment(detail, t, { setBusy, onInvoice: can("nav.invoices") ? () => router.push(`/shipments?bill=${detail.id}`) : undefined })) changed(); } : undefined}
+          advancing={busy}
+          onInvoice={can("nav.invoices") && status === "delivered" ? () => router.push(detail.invoice_id ? `/shipments?invoice=${detail.invoice_id}` : `/shipments?bill=${detail.id}`) : undefined}
+          invoiceExists={Boolean(detail.invoice_id)}
+          onTrack={can("nav.tracking") && detail.vehicle_id && ["assigned", "in_transit", "delayed"].includes(status) ? () => router.push(`/tracking?vehicle_id=${encodeURIComponent(detail.vehicle_id!)}`) : undefined}
+          onEdit={canShip && !(detail.shipment_group_id && ((detail.sibling_bilties?.length ?? 0) > 1 || status !== "pending")) ? () => router.push(`/shipments?edit=${detail.id}`) : undefined}
+          onCancel={canShip ? async () => { if (await cancelShipment(detail, t)) changed(); } : undefined}
+          onViewBilty={(id) => router.push(`/shipments?view=${id}`)}
+        />
       ) : error ? (
         <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>
       ) : (
@@ -1024,6 +1095,7 @@ function DashboardOrderView({ order, onClose }: { order: LiveShipment; onClose: 
           <RefreshCw size={16} className="motion-safe:animate-spin" />{t("Loading shipment details…")}
         </p>
       )}
+      {assigning && detail && <AssignTruckDialog shipment={detail} onClose={() => setAssigning(false)} onAssigned={() => { setAssigning(false); changed(); }} />}
     </div>
   );
 }

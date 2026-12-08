@@ -9,12 +9,15 @@ import { printNode } from "@/lib/print-node";
 import { SectionLoader } from "@/components/ui/app-loader";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { tr } from "@/lib/i18n";
+import { readUrlParam, setUrlParams } from "@/lib/url-state";
 import { BILTY_COPIES, BiltySheets, InvoiceSheet, PaidReceiptSheet, PrintLangPicker, type Bilty, type Invoice, type PrintLang } from "./documents";
 
-type Props = { kind: "bilty" | "invoice"; id: string; onClose: () => void; presentation?: "modal" | "page" };
+type Props = { kind: "bilty" | "invoice"; id: string; onClose: () => void; presentation?: "modal" | "page"; /** open an invoice on its payment receipt (e.g. from a payment row) */ initialView?: "invoice" | "receipt" };
 
 /** Shows a bilty or invoice on the current page, with "Print / Save as PDF" that prints only the document. */
-export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Props) {
+export function DocumentDialog({ kind, id, onClose, presentation = "modal", initialView }: Props) {
+  // Read once when the viewer opens (before any effect can change the URL).
+  const [remembered] = useState(() => readUrlParam("receipt"));
   const [data, setData] = useState<Bilty | Invoice | null>(null);
   const [error, setError] = useState("");
   const [copies, setCopies] = useState<string[]>(BILTY_COPIES.map((c) => c.key));
@@ -30,12 +33,19 @@ export function DocumentDialog({ kind, id, onClose, presentation = "modal" }: Pr
       try {
         const document = await api.get<Bilty | Invoice>(`/api/print/${kind}/${id}`);
         setData(document);
-        setInvoiceView(kind === "invoice" && (document as Invoice).status === "paid" ? "receipt" : "invoice");
+        // After a refresh keep the view the user had open (?receipt=1 / ?receipt=0); otherwise paid invoices open on the receipt.
+        setInvoiceView(kind === "invoice" && (remembered === "1" || (remembered === null && (initialView ? initialView === "receipt" : (document as Invoice).status === "paid"))) ? "receipt" : "invoice");
       }
       catch (e) { setError(e instanceof Error ? e.message : tr(kind === "bilty" ? "Could not load the bilty" : "Could not load the invoice")); }
     }, 0);
     return () => clearTimeout(t);
-  }, [kind, id]);
+  }, [kind, id, remembered, initialView]);
+  // Remember Invoice / Payment receipt in the URL while open, so a refresh shows the same one.
+  useEffect(() => {
+    if (kind !== "invoice" || !data) return;
+    setUrlParams({ receipt: invoiceView === "receipt" ? "1" : "0" });
+    return () => setUrlParams({ receipt: null });
+  }, [kind, data, invoiceView]);
 
   const number = data ? (kind === "bilty" ? (data as Bilty).consignment_number : (data as Invoice).invoice_number) : "";
   // A receipt exists as soon as any money is received (full or part payment).

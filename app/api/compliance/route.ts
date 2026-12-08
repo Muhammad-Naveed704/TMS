@@ -8,6 +8,9 @@ export async function GET(request: Request) {
     const orgId = (await requirePermission("nav.compliance")).organizationId;
     const url = new URL(request.url);
     const windowDays = Math.min(Math.max(Number(url.searchParams.get("window") ?? 30) || 30, 1), 365);
+    // "Today" is the Pakistan date, not the database server's (UTC) date.
+    const TODAY = "(now() AT TIME ZONE 'Asia/Karachi')::date";
+    const LOCAL = (column: string) => `(${column} AT TIME ZONE 'Asia/Karachi')`;
 
     const [documents, incidents, byType, byMonth] = await Promise.all([
       db().query(
@@ -24,29 +27,32 @@ export async function GET(request: Request) {
            SELECT 'vehicle', id, registration_number, make || ' ' || model, 'Scheduled service', next_service_on
              FROM vehicles WHERE organization_id = $1 AND next_service_on IS NOT NULL
          )
-         SELECT *, (expires_on - CURRENT_DATE)::int AS days_left,
-           CASE WHEN expires_on < CURRENT_DATE THEN 'expired' WHEN expires_on <= CURRENT_DATE + $2::int THEN 'expiring' ELSE 'valid' END AS state
-         FROM docs ORDER BY expires_on`,
+         SELECT *, (expires_on - ${TODAY})::int AS days_left,
+           CASE WHEN expires_on < ${TODAY} THEN 'expired' WHEN expires_on <= ${TODAY} + $2::int THEN 'expiring' ELSE 'valid' END AS state
+         FROM docs ORDER BY expires_on, entity_name`,
         [orgId, windowDays],
       ),
       db().query(
         `SELECT COUNT(*) FILTER (WHERE status <> 'resolved')::int AS open_incidents,
-           COUNT(*) FILTER (WHERE occurred_at >= date_trunc('month', CURRENT_DATE))::int AS incidents_this_month,
-           COALESCE(SUM(cost) FILTER (WHERE occurred_at >= date_trunc('year', CURRENT_DATE)), 0) AS incident_cost_ytd,
+           COUNT(*) FILTER (WHERE status = 'investigating')::int AS investigating_incidents,
+           COUNT(*) FILTER (WHERE date_trunc('month', ${LOCAL("occurred_at")}) = date_trunc('month', ${TODAY}))::int AS incidents_this_month,
+           COALESCE(SUM(cost) FILTER (WHERE date_trunc('year', ${LOCAL("occurred_at")}) = date_trunc('year', ${TODAY})), 0) AS incident_cost_ytd,
+           COUNT(*) FILTER (WHERE date_trunc('year', ${LOCAL("occurred_at")}) = date_trunc('year', ${TODAY}))::int AS incidents_ytd,
            COUNT(*) FILTER (WHERE severity IN ('high', 'critical') AND status <> 'resolved')::int AS open_high_severity
          FROM compliance_incidents WHERE organization_id = $1`,
         [orgId],
       ),
       db().query(
         `SELECT incident_type, COUNT(*)::int AS count, COALESCE(SUM(cost), 0) AS cost
-         FROM compliance_incidents WHERE organization_id = $1 AND occurred_at >= CURRENT_DATE - interval '12 months'
+         FROM compliance_incidents WHERE organization_id = $1 AND ${LOCAL("occurred_at")} >= date_trunc('month', ${TODAY}) - interval '11 months'
          GROUP BY incident_type ORDER BY count DESC`,
         [orgId],
       ),
       db().query(
-        `SELECT to_char(m.month, 'Mon YY') AS label, m.month::date AS month, COUNT(i.id)::int AS count
-         FROM generate_series(date_trunc('month', CURRENT_DATE) - interval '11 months', date_trunc('month', CURRENT_DATE), interval '1 month') AS m(month)
-         LEFT JOIN compliance_incidents i ON i.organization_id = $1 AND date_trunc('month', i.occurred_at) = m.month
+        `SELECT to_char(m.month, 'Mon YY') AS label, m.month::date AS month, COUNT(i.id)::int AS count, COALESCE(SUM(i.cost), 0) AS cost,
+                (m.month = date_trunc('month', ${TODAY})) AS partial
+         FROM generate_series(date_trunc('month', ${TODAY}) - interval '11 months', date_trunc('month', ${TODAY}), interval '1 month') AS m(month)
+         LEFT JOIN compliance_incidents i ON i.organization_id = $1 AND date_trunc('month', ${LOCAL("i.occurred_at")}) = m.month
          GROUP BY m.month ORDER BY m.month`,
         [orgId],
       ),

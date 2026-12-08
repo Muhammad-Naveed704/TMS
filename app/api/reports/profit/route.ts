@@ -12,6 +12,12 @@ const querySchema = z.object({
 const DAY = 86_400_000;
 const ROW_LIMIT = 500;
 const toIso = (date: Date) => date.toISOString().slice(0, 10);
+/** Business days are Pakistan days, same as Reports and the statement. */
+const TZ = "Asia/Karachi";
+const dayStart = (param: string) => `(${param}::date::timestamp AT TIME ZONE '${TZ}')`;
+const karachiToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+/** "lahore " and "Lahore" are the same city. */
+const city = (column: string) => `INITCAP(TRIM(${column}))`;
 const parse = (value: string) => new Date(`${value}T00:00:00Z`);
 
 /*
@@ -26,12 +32,12 @@ const parse = (value: string) => new Date(`${value}T00:00:00Z`);
 // Kiraya = freight of the load's shipments. An expense belongs to exactly one trip — its own load_id,
 // otherwise the trip of its shipment — so an expense carrying both links is never counted twice.
 const tripSql = `WITH lo AS (
-  SELECT l.id, l.load_number, l.status, l.origin_city, l.destination_city, l.vehicle_id, l.driver_id,
+  SELECT l.id, l.load_number, l.status, ${city("l.origin_city")} AS origin_city, ${city("l.destination_city")} AS destination_city, l.vehicle_id, l.driver_id,
          COALESCE(l.completed_at, l.departed_at, l.created_at) AS trip_date
   FROM loads l
   WHERE l.organization_id = $1 AND l.status <> 'cancelled'
-    AND COALESCE(l.completed_at, l.departed_at, l.created_at) >= $2::date
-    AND COALESCE(l.completed_at, l.departed_at, l.created_at) < $3::date
+    AND COALESCE(l.completed_at, l.departed_at, l.created_at) >= ${dayStart("$2")}
+    AND COALESCE(l.completed_at, l.departed_at, l.created_at) < ${dayStart("$3")}
 ),
 r AS (
   SELECT s.load_id, SUM(s.freight_amount) AS kiraya, COUNT(*)::int AS shipments
@@ -57,16 +63,15 @@ LEFT JOIN x ON x.load_id = lo.id
 LEFT JOIN vehicles v ON v.id = lo.vehicle_id
 LEFT JOIN drivers d ON d.id = lo.driver_id`;
 
-// By customer / route: shipments dated COALESCE(delivered_at, created_at) in range.
+// By customer / route: shipments delivered in range (by delivery date), the same income as Reports.
 // Each shipment carries its own expenses (shipment_id) plus a share of its trip's trip-level expenses
 // (load_id set, shipment_id empty), split by the shipment's share of the trip's freight
 // (equal split when the trip has no freight). The shares of one trip add back up to its trip-level total.
 const perShipmentCte = `sh AS (
-  SELECT s.id, s.client_id, s.load_id, s.origin_city, s.destination_city, s.freight_amount
+  SELECT s.id, s.client_id, s.load_id, ${city("s.origin_city")} AS origin_city, ${city("s.destination_city")} AS destination_city, s.freight_amount
   FROM shipments s
-  WHERE s.organization_id = $1 AND s.status <> 'cancelled'
-    AND COALESCE(s.delivered_at, s.created_at) >= $2::date
-    AND COALESCE(s.delivered_at, s.created_at) < $3::date
+  WHERE s.organization_id = $1 AND s.status = 'delivered' AND s.delivered_at IS NOT NULL
+    AND s.delivered_at >= ${dayStart("$2")} AND s.delivered_at < ${dayStart("$3")}
 ),
 own AS (
   SELECT e.shipment_id, SUM(e.amount) AS amount
@@ -114,16 +119,15 @@ SELECT per.origin_city || ' → ' || per.destination_city AS id, per.origin_city
 FROM per
 GROUP BY per.origin_city, per.destination_city`;
 
-// By truck: kiraya of shipments dated in range (as above) by vehicle; expenses = ALL of the truck's expenses
+// By truck: kiraya of shipments delivered in range (as above) by vehicle; expenses = ALL of the truck's expenses
 // with incurred_at in range (diesel, toll, maintenance / job cards…). An expense without vehicle_id
 // falls back to the truck of its trip, then of its shipment.
 const expenseVehicle = "COALESCE(e.vehicle_id, l.vehicle_id, s.vehicle_id)";
 const vehicleSql = `WITH sh AS (
   SELECT s.vehicle_id, s.load_id, s.freight_amount
   FROM shipments s
-  WHERE s.organization_id = $1 AND s.status <> 'cancelled' AND s.vehicle_id IS NOT NULL
-    AND COALESCE(s.delivered_at, s.created_at) >= $2::date
-    AND COALESCE(s.delivered_at, s.created_at) < $3::date
+  WHERE s.organization_id = $1 AND s.status = 'delivered' AND s.vehicle_id IS NOT NULL AND s.delivered_at IS NOT NULL
+    AND s.delivered_at >= ${dayStart("$2")} AND s.delivered_at < ${dayStart("$3")}
 ),
 r AS (
   SELECT vehicle_id, SUM(freight_amount) AS kiraya, COUNT(*)::int AS shipments, COUNT(DISTINCT load_id)::int AS trips
@@ -135,7 +139,7 @@ x AS (
   LEFT JOIN loads l ON l.id = e.load_id
   LEFT JOIN shipments s ON s.id = e.shipment_id
   WHERE e.organization_id = $1 AND e.status <> 'rejected'
-    AND e.incurred_at >= $2::date AND e.incurred_at < $3::date
+    AND e.incurred_at >= ${dayStart("$2")} AND e.incurred_at < ${dayStart("$3")}
     AND ${expenseVehicle} IS NOT NULL
   GROUP BY 1
 )
@@ -151,12 +155,22 @@ WHERE v.organization_id = $1 AND (r.vehicle_id IS NOT NULL OR x.vehicle_id IS NO
 
 const groupSql = { trip: tripSql, vehicle: vehicleSql, route: routeSql, client: clientSql } as const;
 
-// Wrap any group query: profit per row, totals over ALL rows (window sums run before LIMIT), best profit first.
-const wrap = (inner: string) => `SELECT g.*, g.kiraya - g.expenses AS profit,
-  COUNT(*) OVER ()::int AS total_rows, SUM(g.kiraya) OVER () AS total_kiraya, SUM(g.expenses) OVER () AS total_expenses
+// Wrap any group query: profit per row and totals over ALL rows (window sums run before LIMIT).
+// A trip that is still planned / on the road is listed but kept out of the totals: its costs are not all in yet.
+const FINAL = "(g.status IS NULL OR g.status = 'completed')";
+const OPEN = "(g.status IN ('planned', 'in_transit'))";
+const wrap = (inner: string, order: string) => `SELECT g.*, g.kiraya - g.expenses AS profit,
+  COUNT(*) OVER ()::int AS total_rows,
+  COALESCE(SUM(g.kiraya) FILTER (WHERE ${FINAL}) OVER (), 0) AS total_kiraya,
+  COALESCE(SUM(g.expenses) FILTER (WHERE ${FINAL}) OVER (), 0) AS total_expenses,
+  COUNT(*) FILTER (WHERE ${OPEN}) OVER ()::int AS open_rows,
+  COALESCE(SUM(g.kiraya) FILTER (WHERE ${OPEN}) OVER (), 0) AS open_kiraya,
+  COUNT(*) FILTER (WHERE ${FINAL} AND g.kiraya > 0 AND g.expenses = 0) OVER ()::int AS no_expense_rows
 FROM (${inner}) g
-ORDER BY profit DESC, g.name
+ORDER BY ${order}
 LIMIT ${ROW_LIMIT}`;
+// Trips: newest first (like the trip list). Other views: best profit first.
+const ORDER = { trip: "g.date DESC NULLS LAST, g.name", vehicle: "profit DESC, g.name", route: "profit DESC, g.name", client: "profit DESC, g.name" } as const;
 
 // Expenses in range (by incurred_at) that the chosen view cannot place, so totals reconcile with Fuel & expenses.
 // Trip / route / customer: no trip and no shipment. Truck: no truck found at all.
@@ -165,14 +179,14 @@ FROM trip_expenses e
 LEFT JOIN loads l ON l.id = e.load_id
 LEFT JOIN shipments s ON s.id = e.shipment_id
 WHERE e.organization_id = $1 AND e.status <> 'rejected'
-  AND e.incurred_at >= $2::date AND e.incurred_at < $3::date
+  AND e.incurred_at >= ${dayStart("$2")} AND e.incurred_at < ${dayStart("$3")}
   AND ${group === "vehicle" ? `${expenseVehicle} IS NULL` : "e.load_id IS NULL AND e.shipment_id IS NULL"}`;
 
 type Row = {
   id: string; name: string; detail: string | null; truck: string | null; driver: string | null;
   origin_city: string | null; destination_city: string | null; status: string | null; date: string | null;
   trips: number | null; shipments: number; kiraya: string; expenses: string; profit: string;
-  total_rows: number; total_kiraya: string; total_expenses: string;
+  total_rows: number; total_kiraya: string; total_expenses: string; open_rows: number; open_kiraya: string; no_expense_rows: number;
 };
 
 const margin = (profit: number, kiraya: number) => (kiraya ? Math.round((profit / kiraya) * 1000) / 10 : 0);
@@ -184,8 +198,7 @@ export async function GET(request: Request) {
     const input = querySchema.parse(Object.fromEntries([...url.searchParams].filter(([, value]) => value !== "")));
 
     // Default range: the current month up to today.
-    const today = new Date();
-    const to = input.to ?? toIso(today);
+    const to = input.to ?? karachiToday();
     const from = input.from ?? `${to.slice(0, 7)}-01`;
     const days = Math.round((parse(to).getTime() - parse(from).getTime()) / DAY) + 1;
     if (days < 1) throw new HttpError("'from' must be on or before 'to'", 422);
@@ -194,7 +207,7 @@ export async function GET(request: Request) {
     const params = [orgId, from, endExclusive];
 
     const [result, other] = await Promise.all([
-      db().query<Row>(wrap(groupSql[input.group]), params),
+      db().query<Row>(wrap(groupSql[input.group], ORDER[input.group]), params),
       db().query<{ amount: string; count: number }>(otherSql(input.group), params),
     ]);
 
@@ -217,6 +230,8 @@ export async function GET(request: Request) {
         kiraya, expenses, profit: kiraya - expenses, margin: margin(kiraya - expenses, kiraya),
         other_expenses: Number(other.rows[0].amount), other_count: other.rows[0].count,
         rows: first?.total_rows ?? 0,
+        open_trips: first?.open_rows ?? 0, open_kiraya: Number(first?.open_kiraya ?? 0),
+        no_expense_rows: first?.no_expense_rows ?? 0,
       },
       rows,
       truncated: (first?.total_rows ?? 0) > rows.length,

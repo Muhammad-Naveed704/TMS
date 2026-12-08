@@ -3,6 +3,7 @@ import { apiError, created, ok } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
 import { audit, requirePermission } from "@/lib/server/auth";
 import { readPaging } from "@/lib/server/paging";
+import { incidentSelect as listSelect } from "@/lib/server/incidents";
 
 const INCIDENT_TYPES = ["accident", "breakdown", "traffic_violation", "cargo_damage", "theft", "other"] as const;
 const SEVERITIES = ["low", "medium", "high", "critical"] as const;
@@ -19,13 +20,6 @@ const createSchema = z.object({
   occurred_at: z.iso.datetime().optional(),
 });
 
-const listSelect = `
-  SELECT i.*, v.registration_number, d.name AS driver_name, s.shipment_number
-  FROM compliance_incidents i
-  LEFT JOIN vehicles v ON v.id = i.vehicle_id
-  LEFT JOIN drivers d ON d.id = i.driver_id
-  LEFT JOIN shipments s ON s.id = i.shipment_id
-`;
 
 export async function GET(request: Request) {
   try {
@@ -44,9 +38,9 @@ export async function GET(request: Request) {
       if (value && value !== "all") { values.push(value); where.push(`i.${key} = $${values.length}`); }
     }
     const from = url.searchParams.get("from");
-    if (from) { values.push(from); where.push(`i.occurred_at >= $${values.length}::date`); }
+    if (from) { values.push(from); where.push(`i.occurred_at >= ($${values.length}::date::timestamp AT TIME ZONE 'Asia/Karachi')`); }
     const to = url.searchParams.get("to");
-    if (to) { values.push(to); where.push(`i.occurred_at < $${values.length}::date + 1`); }
+    if (to) { values.push(to); where.push(`i.occurred_at < (($${values.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Karachi')`); }
 
     const filter = `WHERE ${where.join(" AND ")}`;
     const paging = readPaging(url);

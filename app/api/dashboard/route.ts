@@ -139,8 +139,10 @@ export async function GET(request: Request) {
       ),
       db().query(
         `SELECT s.id, s.shipment_number, s.consignment_number, s.origin_city, s.destination_city, s.status, s.progress, s.eta, s.freight_amount, s.created_at,
+           s.client_id, s.vehicle_id, s.load_id, s.shipment_group_id, s.payment_mode, l.load_number,
+           (SELECT ii.invoice_id FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id WHERE ii.shipment_id = s.id AND i.status <> 'void' LIMIT 1) AS invoice_id,
            c.name AS client_name, d.name AS driver_name, v.registration_number, COUNT(*) OVER()::int AS total_count
-         FROM shipments s JOIN clients c ON c.id = s.client_id LEFT JOIN drivers d ON d.id = s.driver_id LEFT JOIN vehicles v ON v.id = s.vehicle_id
+         FROM shipments s JOIN clients c ON c.id = s.client_id LEFT JOIN drivers d ON d.id = s.driver_id LEFT JOIN vehicles v ON v.id = s.vehicle_id LEFT JOIN loads l ON l.id = s.load_id
          WHERE ${listWhere} ORDER BY s.created_at DESC LIMIT ${paging.limit} OFFSET ${paging.offset}`,
         listValues,
       ),

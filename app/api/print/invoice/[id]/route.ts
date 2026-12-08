@@ -28,7 +28,7 @@ export async function GET(_request: Request, { params }: Context) {
     if (!result.rowCount) return Response.json({ error: "Invoice not found" }, { status: 404 });
     // One line per bilty. A cancelled (or very old) invoice has no item rows any more: fall back to its first bilty.
     const items = await db().query(
-      `SELECT s.shipment_number, s.consignment_number, s.origin_city, s.destination_city, s.cargo_description, s.cargo_weight_tons, s.packages,
+      `SELECT s.id AS shipment_id, s.shipment_number, s.consignment_number, s.origin_city, s.destination_city, s.cargo_description, s.cargo_weight_tons, s.packages,
          s.delivered_at, s.pickup_at, s.created_at, v.registration_number, x.amount
        FROM (
          SELECT ii.shipment_id, ii.amount FROM invoice_items ii WHERE ii.invoice_id = $1
