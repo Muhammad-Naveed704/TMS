@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
 import { AlertTriangle, ArrowLeft, Banknote, Clock3, Copy, Eye, FileText, IdCard, Mail, Phone, Fuel, MapPin, Route, BadgeCheck, CalendarClock, Gauge, Info, Satellite, ScanLine, ScrollText, ShieldCheck, Smartphone, Ban, BookOpenText, Building2, Check, CircleCheck, Database, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UploadCloud, UserRound, WalletCards, Wrench, X } from "lucide-react";
@@ -154,21 +154,23 @@ const configs: Record<CRMResource, ResourceConfig> = {
   },
 };
 
-/** Reads ?q= / ?status= so links from search and notifications open pre-filtered. */
-export function CRMResourcePage({ resource }: { resource: CRMResource }) {
-  return <Suspense fallback={null}><FromUrl resource={resource} /></Suspense>;
+/** Reads ?q= / ?status= so links from search and notifications open pre-filtered.
+ *  `listHeader`: optional title / description override, extra buttons, and hiding "Add …" on the list page. */
+export function CRMResourcePage({ resource, listHeader }: { resource: CRMResource; listHeader?: ListHeader }) {
+  return <Suspense fallback={null}><FromUrl resource={resource} listHeader={listHeader} /></Suspense>;
 }
-function FromUrl({ resource }: { resource: CRMResource }) {
+type ListHeader = { title?: string; description?: string; actions?: ReactNode; hideCreate?: boolean };
+function FromUrl({ resource, listHeader }: { resource: CRMResource; listHeader?: ListHeader }) {
   const params = useSearchParams();
   // Keyed on the filters only: view / edit params change while the page is open and must not remount it.
-  return <CRMResourceView key={`${params.get("q") ?? ""}|${params.get("status") ?? ""}`} resource={resource} initialQuery={params.get("q") ?? ""} initialStatus={params.get("status") ?? ""}
+  return <CRMResourceView key={`${params.get("q") ?? ""}|${params.get("status") ?? ""}`} resource={resource} listHeader={listHeader} initialQuery={params.get("q") ?? ""} initialStatus={params.get("status") ?? ""}
     restore={{ view: params.get("view"), edit: params.get("edit"), create: params.get("new") === "1", print: params.get("print"), statement: params.get("statement"), pay: params.get("pay") }} />;
 }
 
 /** Sub-page params kept in the URL so a refresh reopens the same view. */
 type CRMRestore = { view: string | null; edit: string | null; create: boolean; print: string | null; statement: string | null; pay: string | null };
 
-function CRMResourceView({ resource, initialQuery, initialStatus, restore }: { resource: CRMResource; initialQuery: string; initialStatus: string; restore: CRMRestore }) {
+function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, restore }: { resource: CRMResource; listHeader?: ListHeader; initialQuery: string; initialStatus: string; restore: CRMRestore }) {
   const t = useT();
   const config = configs[resource]; const Icon = config.icon;
   const isInvoices = resource === "invoices";
@@ -476,8 +478,11 @@ function CRMResourceView({ resource, initialQuery, initialStatus, restore }: { r
 
   return <div>
     <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div className="flex items-center gap-3"><span className="grid size-11 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><Icon size={21} /></span><div><h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t(config.title)}</h2><p className="mt-1 text-sm text-[#789088]">{t(config.description)}</p></div></div>
-      <button onClick={showCreate} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white hover:bg-[#0b4239]"><Plus size={17} />{t("Add {item}", { item })}</button>
+      <div className="flex min-w-0 items-center gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#e8f5f1] text-[#0f5448]"><Icon size={21} /></span><div className="min-w-0"><h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t(listHeader?.title ?? config.title)}</h2><p className="mt-1 text-sm text-[#789088]">{t(listHeader?.description ?? config.description)}</p></div></div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+        {listHeader?.actions}
+        {!listHeader?.hideCreate && <button onClick={showCreate} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white hover:bg-[#0b4239]"><Plus size={17} />{t("Add {item}", { item })}</button>}
+      </div>
     </div>
     <Card className="overflow-hidden border-[#dce8e3]">
       <div className="flex flex-col gap-2 border-b border-[#edf2ef] p-3 sm:gap-3 sm:p-4 lg:flex-row lg:items-center">

@@ -24,14 +24,14 @@ const titles: Record<string, { title: string; subtitle: string }> = {
   "/fleet": { title: "Vehicles", subtitle: "Trucks, capacity and service dates" },
   "/drivers": { title: "Drivers", subtitle: "Driving hours, safety and who is free" },
   "/clients": { title: "Customer CRM", subtitle: "Contacts, credit and balances" },
-  "/maintenance": { title: "Maintenance", subtitle: "Service dates and job cards" },
-  "/maintenance/workshop": { title: "Workshop operations", subtitle: "Job cards, MRER approvals and preventive service" },
+  "/maintenance": { title: "Old maintenance records", subtitle: "Work orders entered before job cards" },
+  "/maintenance/workshop": { title: "Maintenance", subtitle: "Job cards, MRER bills and preventive service" },
   "/expenses": { title: "Fuel & expenses", subtitle: "Fuel, tolls and other costs" },
   "/invoices": { title: "Invoices & payments", subtitle: "Invoices and money to receive" },
   "/analytics": { title: "Reports", subtitle: "Business reports" },
   "/profit": { title: "Trip profit", subtitle: "Kiraya minus trip expenses, by trip, truck, route or customer." },
   "/compliance": { title: "Safety & documents", subtitle: "Accidents and expiring papers" },
-  "/import": { title: "Excel upload", subtitle: "Add many records from Excel" },
+  "/import": { title: "Excel import & export", subtitle: "Add, export and update many records with Excel" },
   "/settings": { title: "Settings", subtitle: "Company settings and users" },
 };
 const pagePermissions: Record<string, string> = { "/": "nav.control_tower", "/shipments": "nav.shipments", "/tracking": "nav.tracking", "/routes": "nav.routes", "/fleet": "nav.fleet", "/drivers": "nav.drivers", "/clients": "nav.clients", "/maintenance": "nav.maintenance", "/maintenance/workshop": "nav.maintenance", "/expenses": "nav.expenses", "/invoices": "nav.invoices", "/analytics": "nav.analytics", "/profit": "nav.profit", "/compliance": "nav.compliance", "/import": "data.import" };

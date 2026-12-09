@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { animate, motion, useReducedMotion } from "motion/react";
 import { subMonths } from "date-fns";
 import {
   ArrowLeft,
@@ -32,6 +32,8 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -54,13 +56,13 @@ import { ShipmentDetailPage, type ShipmentDetail } from "./shipments-workspace";
 import { AssignTruckDialog } from "./assign-truck-dialog";
 import { advanceShipment, cancelShipment, CopyButton } from "./shipment-actions";
 
-type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number; on_time_measured: number };
+type Kpis = { revenue: number; expenses: number; profit: number; margin: number; shipments: number; booked_value: number; delivered: number; cancelled: number; tonnage: number; on_time_rate: number; on_time_measured: number };
 type DashboardData = {
   period: { from: string; to: string; compareFrom: string; compareTo: string; compare: CompareMode };
   options: { hubs: string[]; corridors: string[]; vehicle_types: string[]; clients: { id: string; name: string }[]; drivers: { id: string; name: string }[] };
   current: Kpis;
   previous: Kpis;
-  change: { revenue: number; shipments: number; on_time_rate: number; expenses: number; profit: number; margin: number };
+  change: { revenue: number; shipments: number; delivered: number; on_time_rate: number; expenses: number; profit: number; margin: number };
   shipments: {
     active_shipments: number;
     in_transit: number;
@@ -74,6 +76,7 @@ type DashboardData = {
     on_route: number;
     available: number;
     maintenance: number;
+    offline: number;
     utilization: number;
   };
   finance: { revenue: number; expenses: number; receivables: number; overdue: number };
@@ -83,13 +86,15 @@ type DashboardData = {
     average_score: number;
     hours_alerts: number;
   };
-  trend: { date?: string; day: string; revenue: number; loads: number }[];
+  trend: TrendRow[];
   recentShipments: LiveShipment[];
   recentTotal: number;
   alerts: { type: string; title: string; due: string }[];
 };
 
 type CompareMode = "previous" | "last_year" | "last_month";
+/** One chart bar: income + deliveries by delivery date, bookings by booking date. */
+type TrendRow = { date?: string; day: string; revenue: number; delivered: number; loads: number; partial?: boolean; days?: number };
 type Filters = { origin: string; corridor: string; vehicle_type: string; client_id: string; driver_id: string };
 
 type LiveShipment = {
@@ -115,15 +120,15 @@ type LiveShipment = {
   payment_mode?: string | null;
 };
 
-const emptyKpis: Kpis = { revenue: 0, expenses: 0, profit: 0, margin: 0, shipments: 0, delivered: 0, cancelled: 0, tonnage: 0, on_time_rate: 0, on_time_measured: 0 };
+const emptyKpis: Kpis = { revenue: 0, expenses: 0, profit: 0, margin: 0, shipments: 0, booked_value: 0, delivered: 0, cancelled: 0, tonnage: 0, on_time_rate: 0, on_time_measured: 0 };
 const fallback: DashboardData = {
   period: { from: "", to: "", compareFrom: "", compareTo: "", compare: "previous" },
   options: { hubs: [], corridors: [], vehicle_types: [], clients: [], drivers: [] },
   current: emptyKpis,
   previous: emptyKpis,
-  change: { revenue: 0, shipments: 0, on_time_rate: 0, expenses: 0, profit: 0, margin: 0 },
+  change: { revenue: 0, shipments: 0, delivered: 0, on_time_rate: 0, expenses: 0, profit: 0, margin: 0 },
   shipments: { active_shipments: 0, in_transit: 0, pending: 0, delivered_today: 0, exceptions: 0, on_time_rate: 0 },
-  fleet: { total: 0, on_route: 0, available: 0, maintenance: 0, utilization: 0 },
+  fleet: { total: 0, on_route: 0, available: 0, maintenance: 0, offline: 0, utilization: 0 },
   finance: { revenue: 0, expenses: 0, receivables: 0, overdue: 0 },
   drivers: { total: 0, available: 0, average_score: 0, hours_alerts: 0 },
   trend: [],
@@ -157,13 +162,46 @@ const prettyDate = (value: string) => value ? new Intl.DateTimeFormat("en-PK", {
 
 const fadeUp = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0 } };
 
+/** Full rupee amount with thousands separators, e.g. Rs 39,412,350 (never "39.4M"). */
+const rupees = new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 });
 function currency(value: number) {
-  return new Intl.NumberFormat("en-PK", {
-    style: "currency",
-    currency: "PKR",
-    notation: value >= 1_000_000 ? "compact" : "standard",
-    maximumFractionDigits: 1,
-  }).format(value);
+  const amount = Math.round(Number(value ?? 0));
+  return `${amount < 0 ? "-" : ""}Rs ${rupees.format(Math.abs(amount))}`;
+}
+const plain = (value: number) => rupees.format(Math.round(Number(value ?? 0)));
+
+/** Counts up to the value when it changes (skipped for reduced motion). */
+function CountUp({ value, format }: { value: number; format: (value: number) => string }) {
+  const reduce = useReducedMotion();
+  const [shown, setShown] = useState(value);
+  const last = useRef(value);
+  useEffect(() => {
+    if (reduce) { last.current = value; const id = requestAnimationFrame(() => setShown(value)); return () => cancelAnimationFrame(id); }
+    const controls = animate(last.current, value, { duration: 0.7, ease: "easeOut", onUpdate: (latest) => setShown(latest) });
+    last.current = value;
+    return () => controls.stop();
+  }, [value, reduce]);
+  return <>{format(shown)}</>;
+}
+
+/** Segmented buttons with a sliding highlight. */
+function Segmented<T extends string>({ id, value, options, onChange, size = "md", label: groupLabel }: {
+  id: string; value: T; options: readonly { value: T; label: string; title?: string }[]; onChange: (value: T) => void; size?: "sm" | "md"; label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={groupLabel} className="relative inline-flex rounded-xl bg-slate-100 p-1">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button key={option.value} type="button" role="radio" aria-checked={on} title={option.title} onClick={() => onChange(option.value)}
+            className={cn("relative z-0 whitespace-nowrap rounded-lg font-semibold transition-colors", size === "sm" ? "h-7 px-3 text-xs" : "h-8 px-3 text-[13px]", on ? "text-white" : "text-slate-600 hover:text-slate-900")}>
+            {on && <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 -z-10 rounded-lg bg-[#0f5448] shadow-sm" />}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 function Metric({
@@ -179,7 +217,7 @@ function Metric({
   delay = 0,
 }: {
   label: string;
-  value: string;
+  value: string | { number: number; format: (value: number) => string };
   /** trend vs comparison period, e.g. "+12%" (coloured up/down badge) */
   change?: string;
   /** neutral badge when there is no trend, e.g. "84 on route" */
@@ -204,7 +242,7 @@ function Metric({
         "group relative overflow-hidden rounded-[22px] border p-5 transition-transform",
         featured
           ? "border-[#0f5448] bg-[#0f5448] text-white"
-          : "border-[#dfe8e4] bg-white text-[#10211d]",
+          : "border-slate-200 bg-white text-slate-900 hover:-translate-y-0.5 hover:shadow-md",
       )}
     >
       <div className="flex items-start justify-between">
@@ -231,22 +269,22 @@ function Metric({
             {change}
           </span>
         ) : tag ? (
-          <span className="inline-flex items-center rounded-full bg-[#f2f7f5] px-2 py-1 text-xs font-semibold text-[#45665d]">{tag}</span>
+          <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">{tag}</span>
         ) : null}
       </div>
       <p
         className={cn(
           "mt-5 text-[13px] font-bold",
-          featured ? "text-orange-50" : "text-[#698078]",
+          featured ? "text-emerald-50" : "text-slate-500",
         )}
       >
         {label}
       </p>
-      <p className="mt-1 text-[28px] font-semibold tracking-[-.045em]">{value}</p>
+      <p className="mt-1 truncate text-[26px] font-semibold tabular-nums tracking-[-.04em]" title={typeof value === "string" ? value : value.format(value.number)}>{typeof value === "string" ? value : <CountUp value={value.number} format={value.format} />}</p>
       <p
         className={cn(
           "mt-2 text-xs",
-          featured ? "text-orange-50/85" : "text-[#91a29d]",
+          featured ? "text-emerald-50/85" : "text-slate-500",
         )}
       >
         {note}
@@ -254,37 +292,23 @@ function Metric({
       <span
         className={cn(
           "absolute -bottom-10 -end-8 size-28 rounded-full blur-2xl transition-transform group-hover:scale-125",
-          featured ? "bg-white/20" : "bg-emerald-100/50",
+          featured ? "bg-white/20" : "bg-slate-100/80",
         )}
       />
     </motion.article>
   );
 }
 
-function DashboardTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ value: number; name: string; color: string }>;
-  label?: string;
-}) {
+function DashboardTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: TrendRow }> }) {
   const t = useT();
-  if (!active || !payload?.length) return null;
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
   return (
-    <div className="rounded-xl border border-[#dfe8e4] bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
-      <p className="mb-2 font-semibold text-[#123f36]">{label}</p>
-      {payload.map((item) => (
-        <p
-          key={item.name}
-          className="mt-1 font-semibold"
-          style={{ color: item.color }}
-        >
-          {item.name === "revenue" ? t("Income") : item.name === "loads" ? t("Shipments") : item.name}:{" "}
-          {item.name === "revenue" ? currency(item.value) : item.value}
-        </p>
-      ))}
+    <div className="min-w-[190px] rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
+      <p className="mb-2 font-semibold text-slate-900">{row.day}{row.partial ? ` · ${t("not complete")}` : ""}</p>
+      <p className="flex justify-between gap-4"><span className="text-slate-500">{t("Income (delivered)")}</span><b className="tabular-nums text-slate-900">{currency(row.revenue)}</b></p>
+      <p className="mt-1 flex justify-between gap-4"><span className="text-slate-500">{t("Deliveries")}</span><b className="tabular-nums text-slate-900">{row.delivered}</b></p>
+      <p className="mt-1 flex justify-between gap-4"><span className="text-slate-500">{t("Bookings")}</span><b className="tabular-nums text-slate-900">{row.loads}</b></p>
     </div>
   );
 }
@@ -389,51 +413,39 @@ export function ExecutiveDashboard() {
   }
   const grossMargin = data.current.margin;
   const onTimeKnown = Number(data.current.on_time_measured) > 0;
-  const chartData = useMemo(() => {
-    if (chartGranularity === "day") return data.trend;
-    if (chartGranularity === "week") {
-      const weeks: DashboardData["trend"] = [];
-      for (let index = 0; index < data.trend.length; index += 7) {
-        const slice = data.trend.slice(index, index + 7);
-        if (!slice.length) continue;
-        weeks.push({
-          date: slice[0].date,
-          day: `${slice[0].day} – ${slice.at(-1)?.day}`,
-          revenue: slice.reduce((sum, item) => sum + Number(item.revenue), 0),
-          loads: slice.reduce((sum, item) => sum + Number(item.loads), 0),
-        });
+  const chartData = useMemo<TrendRow[]>(() => {
+    const rows = data.trend.map((item) => ({ ...item, revenue: Number(item.revenue), delivered: Number(item.delivered ?? 0), loads: Number(item.loads) }));
+    if (chartGranularity === "day") return rows;
+    // Group by calendar week (Mon–Sun) or month; a bucket cut by the date range is marked "not complete".
+    const groups = new Map<string, TrendRow>();
+    for (const item of rows) {
+      const isoDate = String(item.date ?? "").slice(0, 10);
+      const date = new Date(`${isoDate}T00:00:00Z`);
+      if (Number.isNaN(date.getTime())) continue;
+      let key: string, labelText: string, size: number;
+      if (chartGranularity === "week") {
+        const monday = new Date(date.getTime() - ((date.getUTCDay() + 6) % 7) * 86_400_000);
+        key = monday.toISOString().slice(0, 10);
+        labelText = new Intl.DateTimeFormat("en", { day: "2-digit", month: "short", timeZone: "UTC" }).format(monday);
+        size = 7;
+      } else {
+        key = isoDate.slice(0, 7);
+        labelText = new Intl.DateTimeFormat("en", { month: "short", year: "2-digit", timeZone: "UTC" }).format(date);
+        size = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
       }
-      return weeks;
+      const bucket = groups.get(key) ?? { date: key, day: labelText, revenue: 0, delivered: 0, loads: 0, days: 0, partial: false };
+      bucket.revenue += item.revenue; bucket.delivered += item.delivered; bucket.loads += item.loads; bucket.days = (bucket.days ?? 0) + 1;
+      bucket.partial = (bucket.days ?? 0) < size;
+      groups.set(key, bucket);
     }
-    const months = new Map<string, DashboardData["trend"][number]>();
-    data.trend.forEach((item) => {
-      const isoDay = item.date ? String(item.date).slice(0, 10) : undefined;
-      const parsed = isoDay ? new Date(`${isoDay}T00:00:00Z`) : undefined;
-      const valid = parsed && !Number.isNaN(parsed.getTime());
-      const key = valid ? isoDay!.slice(0, 7) : item.day.slice(0, 3);
-      const label = valid
-        ? new Intl.DateTimeFormat("en", {
-            month: "short",
-            year: "2-digit",
-            timeZone: "UTC",
-          }).format(parsed)
-        : item.day;
-      const current = months.get(key) ?? {
-        date: item.date,
-        day: label,
-        revenue: 0,
-        loads: 0,
-      };
-      current.revenue += Number(item.revenue);
-      current.loads += Number(item.loads);
-      months.set(key, current);
-    });
-    return [...months.values()];
+    return [...groups.values()];
   }, [chartGranularity, data.trend]);
-  const chartPeak = useMemo(
-    () => Math.max(0, ...chartData.map((item) => Number(item[chartMode]))),
-    [chartData, chartMode],
-  );
+  const chartStats = useMemo(() => {
+    const values = chartData.map((item) => Number(item[chartMode]));
+    const total = values.reduce((sum, value) => sum + value, 0);
+    const best = chartData.reduce<TrendRow | null>((top, item) => (!top || Number(item[chartMode]) > Number(top[chartMode]) ? item : top), null);
+    return { total, average: values.length ? total / values.length : 0, best: best && Number(best[chartMode]) > 0 ? best : null };
+  }, [chartData, chartMode]);
 
   if (mode === "loading") return <PageSkeleton kind="dashboard" message={t("Loading dashboard")} />;
   if (createdBiltyId) {
@@ -538,26 +550,12 @@ export function ExecutiveDashboard() {
               presets={DASHBOARD_DATE_PRESETS}
               onApply={(nextRange) => setRange(nextRange)}
             />
-            <div role="group" aria-label={t("Compare with")} className="flex flex-wrap gap-0.5 rounded-xl bg-[#f2f7f5] p-0.5">
-              {([["last_year", "Last year"], ["previous", "Period before"], ["last_month", "Last month"]] as const).map(
-                ([value, item]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setCompare(value)}
-                    aria-pressed={compare === value}
-                    title={compare === value && data.period.compareFrom ? `${prettyDate(data.period.compareFrom)} – ${prettyDate(data.period.compareTo)}` : undefined}
-                    className={cn(
-                      "min-h-8 rounded-[10px] px-2.5 text-sm font-semibold transition-colors",
-                      compare === value
-                        ? "bg-[#0f5448] text-white"
-                        : "text-[#45665d] hover:bg-[#e5efeb]",
-                    )}
-                  >
-                    {t(item)}
-                  </button>
-                ),
-              )}
+            <div className="flex items-center gap-2">
+              <span className="hidden text-xs font-semibold text-slate-500 md:inline">{t("Compare with")}</span>
+              <Segmented id="compare" label={t("Compare with")} value={compare} onChange={setCompare}
+                options={([["previous", "Period before"], ["last_month", "Last month"], ["last_year", "Last year"]] as const).map(([value, text]) => ({
+                  value, label: t(text), title: compare === value && data.period.compareFrom ? `${prettyDate(data.period.compareFrom)} – ${prettyDate(data.period.compareTo)}` : undefined,
+                }))} />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -583,7 +581,7 @@ export function ExecutiveDashboard() {
               onClick={load}
               aria-label={t("Refresh")}
               title={t("Refresh")}
-              className="grid size-9 place-items-center rounded-xl border border-[#dce8e3] text-[#31584f] hover:bg-[#f4f8f6]"
+              className="grid size-9 place-items-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50 active:scale-95"
             >
               <RefreshCw
                 size={17}
@@ -593,7 +591,7 @@ export function ExecutiveDashboard() {
             <button
               type="button"
               onClick={() => setCreatingBooking(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ce4c20] px-3 text-sm font-semibold text-white transition-colors hover:bg-[#b7411b]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0f5448] px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] active:scale-[.98]"
             >
               <Plus size={16} />
               {t("New booking")}
@@ -616,72 +614,75 @@ export function ExecutiveDashboard() {
               onValueChange={(value) => setFilter(key, value)}
               options={[{ value: "", label: t(placeholder) }, ...options]}
               containerClassName="w-auto"
-              className={cn("h-9 max-w-[200px]", filters[key] && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")}
+              className={cn("h-9 max-w-[220px] rounded-xl transition", filters[key] ? "border-[#0f5448] bg-[#edf7f4] font-semibold text-[#0f5448] ring-2 ring-[#0f5448]/10 [&_svg]:text-[#0f5448]" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}
             />
           ))}
           {activeFilters > 0 && (
-            <button onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-[#0f5448] hover:bg-[#f2f7f5]">
+            <motion.button initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} type="button" onClick={() => { setFilters({ origin: "", corridor: "", vehicle_type: "", client_id: "", driver_id: "" }); }} className="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50">
               <X size={13} /> {t("Clear {count}", { count: activeFilters })}
-            </button>
+            </motion.button>
           )}
+          {refreshing && <span className="ms-auto inline-flex items-center gap-1.5 text-xs font-medium text-slate-500"><RefreshCw size={12} className="animate-spin" />{t("Updating…")}</span>}
         </div>
       </motion.section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className={cn("grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 transition-opacity", refreshing && "opacity-70")}>
         <Metric
           featured
-          label={t("Total transport income")}
-          value={currency(data.current.revenue)}
+          label={t("Transport income")}
+          value={{ number: data.current.revenue, format: currency }}
           change={signed(data.change.revenue)}
-          note={t("Profit {amount} ({margin}%)", { amount: currency(data.current.profit), margin: grossMargin })}
+          note={t("From {count} deliveries · profit {amount} ({margin}%)", { count: plain(data.current.delivered), amount: currency(data.current.profit), margin: grossMargin })}
           icon={Truck}
           accent=""
           delay={0.02}
         />
         <Metric
           label={t("Shipments booked")}
-          value={data.current.shipments.toLocaleString()}
+          value={{ number: data.current.shipments, format: plain }}
           change={signed(data.change.shipments)}
-          note={t("{active} active now · {transit} in transit", { active: data.shipments.active_shipments, transit: data.shipments.in_transit })}
+          note={t("Booked kiraya {amount} · {active} active now", { amount: currency(data.current.booked_value), active: data.shipments.active_shipments })}
           icon={PackageCheck}
-          accent="bg-[#f2f6f4] text-[#5f7e75]"
+          accent="bg-slate-100 text-slate-600"
           delay={0.08}
         />
         <Metric
           invert
           label={t("Expenses")}
-          value={currency(data.current.expenses)}
+          value={{ number: data.current.expenses, format: currency }}
           change={signed(data.change.expenses)}
-          note={t("Trucks busy {percent}% · {onTrip}/{total} on trip", { percent: data.fleet.utilization, onTrip: data.fleet.on_route, total: data.fleet.total })}
+          note={data.current.revenue > 0
+            ? t("{pct}% of income · profit {amount}", { pct: Math.round((data.current.expenses / data.current.revenue) * 1000) / 10, amount: currency(data.current.profit) })
+            : t("Diesel, toll, challan, repairs…")}
           icon={Route}
-          accent="bg-[#f2f6f4] text-[#5f7e75]"
+          accent="bg-slate-100 text-slate-600"
           delay={0.14}
         />
         <Metric
           label={t("On-time delivery")}
           value={onTimeKnown ? `${data.current.on_time_rate}%` : "—"}
           change={onTimeKnown && data.previous.on_time_measured > 0 ? t("{value} points", { value: signed(data.change.on_time_rate, "") }) : undefined}
-          note={onTimeKnown ? t("{count} shipments need attention", { count: data.shipments.exceptions }) : t("Add expected delivery date on bookings")}
+          note={onTimeKnown ? t("{measured} deliveries checked · {count} late right now", { measured: data.current.on_time_measured, count: data.shipments.exceptions }) : t("Add expected delivery date on bookings")}
           icon={Clock3}
-          accent="bg-[#f2f6f4] text-[#5f7e75]"
+          accent="bg-slate-100 text-slate-600"
           delay={0.2}
         />
         <Metric
           label={t("Total vehicles")}
-          value={data.fleet.total.toLocaleString()}
-          tag={t("{count} on trip", { count: data.fleet.on_route })}
-          note={t("{available} available · {workshop} in workshop", { available: data.fleet.available, workshop: data.fleet.maintenance })}
+          value={{ number: data.fleet.total, format: plain }}
+          tag={t("{count} on trip · {pct}% busy", { count: data.fleet.on_route, pct: data.fleet.utilization })}
+          note={t("{available} available · {workshop} in workshop · {offline} out of service", { available: data.fleet.available, workshop: data.fleet.maintenance, offline: data.fleet.offline })}
           icon={Truck}
-          accent="bg-[#f2f6f4] text-[#5f7e75]"
+          accent="bg-slate-100 text-slate-600"
           delay={0.26}
         />
         <Metric
           label={t("Total drivers")}
-          value={data.drivers.total.toLocaleString()}
+          value={{ number: data.drivers.total, format: plain }}
           tag={t("{count} available", { count: data.drivers.available })}
           note={t("Safety average {score} · {count} close to daily driving-hours limit", { score: data.drivers.average_score, count: data.drivers.hours_alerts })}
           icon={UserRound}
-          accent="bg-[#f2f6f4] text-[#5f7e75]"
+          accent="bg-slate-100 text-slate-600"
           delay={0.32}
         />
       </div>
@@ -694,100 +695,102 @@ export function ExecutiveDashboard() {
           transition={{ delay: 0.24 }}
           className="overflow-hidden rounded-[18px] border border-[#dfe8e4] bg-white"
         >
-          <div className="flex flex-col gap-3 border-b border-[#edf2ef] px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h3 className="text-base font-semibold tracking-tight text-[#153d34]">
-                {t("Transport income")}
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold tracking-tight text-slate-900">
+                {chartMode === "revenue" ? t("Transport income") : t("Bookings")}
               </h3>
-              <p className="mt-1 text-xs text-[#789088]">
-                {t("Daily income and number of shipments · best day highlighted")}
+              <p className="mt-1 text-xs text-slate-500">
+                {chartMode === "revenue"
+                  ? t("Income from deliveries, by delivery date · best {period} highlighted", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") })
+                  : t("Bookings by booking date · best {period} highlighted", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") })}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg bg-[#f1f6f4] p-1">
-                {(["revenue", "loads"] as const).map((item) => (
-                  <button
-                    key={item}
-                    onClick={() => setChartMode(item)}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-semibold capitalize",
-                      chartMode === item
-                        ? "bg-[#0f5448] text-white shadow"
-                        : "text-[#698078]",
-                    )}
-                  >
-                    {item === "revenue" ? t("Income") : t("Shipments")}
-                  </button>
-                ))}
-              </div>
-              <div className="flex rounded-lg border border-[#dfe8e4] bg-white p-1">
-                {(["day", "week", "month"] as const).map((item) => (
-                  <button
-                    key={item}
-                    onClick={() => setChartGranularity(item)}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 text-xs font-semibold capitalize",
-                      chartGranularity === item
-                        ? "bg-[#0f5448] text-white"
-                        : "text-[#698078]",
-                    )}
-                  >
-                    {item === "day" ? t("Day") : item === "week" ? t("Week") : t("Month")}
-                  </button>
-                ))}
-              </div>
+              <Segmented id="chart-mode" size="sm" label={t("Show")} value={chartMode} onChange={setChartMode}
+                options={[{ value: "revenue", label: t("Income") }, { value: "loads", label: t("Bookings") }] as const} />
+              <Segmented id="chart-period" size="sm" label={t("Period")} value={chartGranularity} onChange={setChartGranularity}
+                options={[{ value: "day", label: t("Day") }, { value: "week", label: t("Week") }, { value: "month", label: t("Month") }] as const} />
             </div>
           </div>
-          <div dir="ltr" className="keep-ltr h-[340px] p-4">
+          <dl className="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100 text-center rtl:divide-x-reverse">
+            {[
+              { label: chartMode === "revenue" ? t("Total income") : t("Total bookings"), value: chartMode === "revenue" ? currency(chartStats.total) : plain(chartStats.total) },
+              { label: t("Average per {period}", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") }), value: chartMode === "revenue" ? currency(chartStats.average) : plain(Math.round(chartStats.average * 10) / 10) },
+              { label: chartStats.best ? t("Best {period}: {day}", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month"), day: chartStats.best.day }) : t("Best {period}", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") }), value: chartStats.best ? (chartMode === "revenue" ? currency(chartStats.best.revenue) : plain(chartStats.best.loads)) : "—" },
+            ].map((item) => (
+              <div key={item.label} className="min-w-0 px-3 py-2.5">
+                <dt className="truncate text-[11px] font-medium text-slate-500" title={item.label}>{item.label}</dt>
+                <dd className="mt-0.5 truncate text-sm font-bold tabular-nums text-slate-900 sm:text-base">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div dir="ltr" className="keep-ltr h-[320px] p-4">
+            {chartStats.total > 0 ? (
             <ResponsiveContainer>
-              <BarChart
-                data={chartData}
-                barCategoryGap={chartGranularity === "day" ? "28%" : "38%"}
-              >
-                <CartesianGrid
-                  strokeDasharray="4 5"
-                  vertical={false}
-                  stroke="#e9efec"
-                />
-                <XAxis
-                  dataKey="day"
-                  axisLine={false}
-                  tickLine={false}
-                  minTickGap={chartGranularity === "day" ? 30 : 12}
-                  tick={{ fill: "#87a098", fontSize: 10 }}
-                />
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#87a098", fontSize: 11 }}
-                  tickFormatter={(value) =>
-                    chartMode === "revenue"
-                      ? `${Math.round(value / 1000)}K`
-                      : String(value)
-                  }
-                />
-                <Tooltip
-                  cursor={{ fill: "#f4f8f6" }}
-                  content={<DashboardTooltip />}
-                />
-                <Bar
-                  dataKey={chartMode}
-                  radius={[5, 5, 0, 0]}
-                  maxBarSize={chartGranularity === "day" ? 18 : 48}
-                >
-                  {chartData.map((item, index) => (
-                    <Cell
-                      key={`${item.day}-${index}`}
-                      fill={
-                        Number(item[chartMode]) === chartPeak && chartPeak > 0
-                          ? "#0f5448"
-                          : "#ef6c3b"
-                      }
-                    />
-                  ))}
+              <BarChart key={`${chartMode}-${chartGranularity}`} data={chartData} barCategoryGap={chartGranularity === "day" ? "18%" : "28%"} margin={{ top: 26, left: 4, right: 8 }}>
+                <defs>
+                  {/* soft vertical gradients: lighter at the top, full colour at the base */}
+                  <linearGradient id="dash-bar" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fb923c" />
+                    <stop offset="100%" stopColor="#ea580c" />
+                  </linearGradient>
+                  <linearGradient id="dash-bar-best" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#14806c" />
+                    <stop offset="100%" stopColor="#0b4239" />
+                  </linearGradient>
+                  <linearGradient id="dash-bar-partial" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fed7aa" />
+                    <stop offset="100%" stopColor="#fdba74" />
+                  </linearGradient>
+                  <filter id="dash-bar-shadow" x="-30%" y="-10%" width="160%" height="130%">
+                    <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#0f172a" floodOpacity="0.12" />
+                  </filter>
+                </defs>
+                <CartesianGrid vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="day" axisLine={false} tickLine={false} dy={6} minTickGap={chartGranularity === "day" ? 30 : 12} tick={{ fill: "#94a3b8", fontSize: 11 }} />
+                <YAxis axisLine={false} tickLine={false} width={chartMode === "revenue" ? 86 : 36} allowDecimals={false} tick={{ fill: "#94a3b8", fontSize: 11 }}
+                  tickFormatter={(value) => (chartMode === "revenue" ? plain(Number(value)) : String(value))} />
+                <Tooltip cursor={{ fill: "#f8fafc", radius: 10 }} content={<DashboardTooltip />} />
+                <ReferenceLine y={chartStats.average} stroke="#64748b" strokeOpacity={0.6} strokeDasharray="5 5" ifOverflow="extendDomain"
+                  label={{ value: t("avg"), position: "insideTopRight", fill: "#64748b", fontSize: 10, fontWeight: 600 }} />
+                <Bar dataKey={chartMode}
+                  radius={chartGranularity === "day" ? [6, 6, 2, 2] : [12, 12, 4, 4]}
+                  maxBarSize={chartGranularity === "day" ? 14 : 42}
+                  background={chartGranularity === "day" ? undefined : { fill: "#f8fafc", radius: 12 }}
+                  animationDuration={700} animationEasing="ease-out">
+                  {chartData.map((item, index) => {
+                    const best = Boolean(chartStats.best && item.date === chartStats.best.date);
+                    return <Cell key={`${item.day}-${index}`}
+                      fill={best ? "url(#dash-bar-best)" : item.partial ? "url(#dash-bar-partial)" : "url(#dash-bar)"}
+                      filter={best ? "url(#dash-bar-shadow)" : undefined} />;
+                  })}
+                  {/* value pill above the best bar only, so the chart stays clean */}
+                  <LabelList dataKey={chartMode} content={(props) => {
+                    const { x, y, width, index } = props as { x?: number | string; y?: number | string; width?: number | string; index?: number };
+                    const row = index === undefined ? undefined : chartData[index];
+                    if (!row || !chartStats.best || row.date !== chartStats.best.date) return null;
+                    const text = chartMode === "revenue" ? currency(row.revenue) : plain(row.loads);
+                    const w = Math.max(54, text.length * 6.4 + 16);
+                    const cx = Number(x) + Number(width) / 2;
+                    const top = Number(y) - 24;
+                    return <g pointerEvents="none">
+                      <rect x={cx - w / 2} y={top} width={w} height={18} rx={9} fill="#0f5448" />
+                      <text x={cx} y={top + 12.5} textAnchor="middle" fill="#fff" fontSize={10.5} fontWeight={700}>{text}</text>
+                    </g>;
+                  }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
+            ) : (
+              <div className="grid h-full place-items-center text-sm text-slate-400">{chartMode === "revenue" ? t("No deliveries in this period") : t("No bookings in this period")}</div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-gradient-to-b from-orange-400 to-orange-600" />{chartMode === "revenue" ? t("Income") : t("Bookings")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-gradient-to-b from-[#14806c] to-[#0b4239]" />{t("Best {period}", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") })}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t border-dashed border-slate-400" />{t("Average")}</span>
+            {chartData.some((item) => item.partial) && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-orange-200" />{t("Not complete (cut by the date range)")}</span>}
           </div>
         </motion.section>
         <motion.section
@@ -815,7 +818,8 @@ export function ExecutiveDashboard() {
               {
                 label: "Trucks on trip",
                 value: data.fleet.on_route,
-                total: data.fleet.total,
+                // out-of-service trucks cannot go on a trip
+                total: Math.max(data.fleet.total - data.fleet.offline, 1),
                 color: "bg-[#0f5448]",
               },
               {
@@ -827,12 +831,9 @@ export function ExecutiveDashboard() {
               {
                 label: "Delivered today",
                 value: data.shipments.delivered_today,
-                total: Math.max(
-                  data.shipments.delivered_today +
-                    data.shipments.active_shipments,
-                  1,
-                ),
-                color: "bg-cyan-500",
+                // delivered today out of (delivered today + still on the road)
+                total: Math.max(data.shipments.delivered_today + data.shipments.in_transit, 1),
+                color: "bg-sky-500",
               },
             ].map((item) => (
               <div key={item.label}>
@@ -866,7 +867,9 @@ export function ExecutiveDashboard() {
               <strong className="text-3xl font-bold tracking-tight text-[#0f5448]">
                 {data.drivers.average_score}
               </strong>
-              <Badge tone="success">{t("Excellent")}</Badge>
+              <Badge tone={Number(data.drivers.average_score) >= 85 ? "success" : Number(data.drivers.average_score) >= 70 ? "warning" : "danger"}>
+                {t(Number(data.drivers.average_score) >= 85 ? "Excellent" : Number(data.drivers.average_score) >= 70 ? "Good" : "Needs attention")}
+              </Badge>
             </div>
             <p className="mt-3 text-xs text-[#789088]">
               {t("{count} drivers close to daily driving-hours limit.", { count: data.drivers.hours_alerts })}

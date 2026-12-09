@@ -51,7 +51,7 @@ export async function GET() {
       if (pending.rows[0].n) items.push({ id: `pending-${pending.rows[0].n}`, type: "dispatch", severity: "warning", title: `${pending.rows[0].n} shipment(s) waiting for a truck`, detail: "Put them on a truck in Trip planning", href: "/routes", at: pending.rows[0].oldest });
     }
     if (on("maintenance_alerts") && (can("nav.maintenance") || can("nav.fleet"))) {
-      for (const v of service.rows) items.push({ id: `service-${v.id}`, type: "maintenance", severity: v.next_service_on < new Date().toISOString().slice(0, 10) ? "danger" : "warning", title: `${v.registration_number} service ${v.next_service_on < new Date().toISOString().slice(0, 10) ? "overdue" : "due"}`, detail: `Service date ${v.next_service_on}`, href: `/maintenance?q=${encodeURIComponent(v.registration_number)}`, at: v.next_service_on });
+      for (const v of service.rows) items.push({ id: `service-${v.id}`, type: "maintenance", severity: v.next_service_on < new Date().toISOString().slice(0, 10) ? "danger" : "warning", title: `${v.registration_number} service ${v.next_service_on < new Date().toISOString().slice(0, 10) ? "overdue" : "due"}`, detail: `Service date ${v.next_service_on}`, href: "/maintenance/workshop?tab=service", at: v.next_service_on });
     }
     if (on("maintenance_alerts") && (can("nav.compliance") || can("nav.fleet") || can("nav.drivers"))) {
       for (const d of documents.rows) {
@@ -76,7 +76,7 @@ export async function GET() {
         "/shipments": can("nav.shipments") ? c.active_shipments : 0,
         "/routes": can("nav.routes") ? c.unassigned : 0,
         "/invoices": can("nav.invoices") ? c.overdue_invoices : 0,
-        "/maintenance": can("nav.maintenance") ? c.maintenance_due : 0,
+        "/maintenance/workshop": can("nav.maintenance") ? c.maintenance_due : 0,
         "/compliance": can("nav.compliance") ? c.open_incidents : 0,
       },
     });

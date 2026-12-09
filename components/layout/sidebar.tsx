@@ -59,7 +59,7 @@ const management: NavItem[] = [
   { label: "Vehicles", href: "/fleet", icon: Truck, permission: "nav.fleet", hint: "Trucks, papers and status" },
   { label: "Drivers", href: "/drivers", icon: Users, permission: "nav.drivers", hint: "Drivers, licences and duty" },
   { label: "Customer CRM", href: "/clients", icon: Building2, permission: "nav.clients", hint: "Customers, contacts and balances" },
-  { label: "Maintenance", href: "/maintenance", icon: Wrench, permission: "nav.maintenance", hint: "Truck service and repairs", countText: "{count} services due" },
+  { label: "Maintenance", href: "/maintenance/workshop", icon: Wrench, permission: "nav.maintenance", hint: "Truck service and repairs", countText: "{count} services due" },
   { label: "Fuel & expenses", href: "/expenses", icon: CircleDollarSign, permission: "nav.expenses", hint: "Diesel, tolls and trip costs" },
   { label: "Invoices & payments", href: "/invoices", icon: FileText, permission: "nav.invoices", hint: "Bills, payments and receipts", countText: "{count} invoices overdue" },
 ];
@@ -134,7 +134,7 @@ function NavGroup({
         <div className="min-h-0 space-y-1 overflow-hidden">
           {visible.map(({ label: itemLabel, href, icon: Icon, hint, countText }) => {
             const count = counts[href] ?? 0;
-            const active = pathname === href || (href === "/maintenance" && pathname.startsWith("/maintenance/"));
+            const active = pathname === href || (href.startsWith("/maintenance") && pathname.startsWith("/maintenance"));
             const countLabel = count > 0 ? t(countText ?? "{count} need attention", { count }) : undefined;
             return (
               <Link

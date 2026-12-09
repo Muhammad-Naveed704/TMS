@@ -10,6 +10,7 @@ import type { FloatingInputProps } from "./floating-input";
 
 const isoDay = (date: Date) => format(date, "yyyy-MM-dd");
 const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseISO(value).getTime());
+const noop = () => {};
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** One shared calendar for form dates, including date-and-time fields. The hidden native field keeps FormData and form validation working. */
@@ -77,7 +78,9 @@ export const SingleDatePicker = forwardRef<HTMLInputElement, FloatingInputProps>
 
   return <div className={cn("w-full", containerClassName)}>
     <div className="relative">
-      <input {...rest} ref={ref} id={inputId} type={type} name={name} value={selected} onChange={onChange}
+      {/* Always controlled by `selected`; changes come only through commit(). A no-op handler (not readOnly,
+          which would skip `required` validation) keeps React quiet when the field is used uncontrolled. */}
+      <input {...rest} ref={ref} id={inputId} type={type} name={name} value={selected} onChange={noop}
         min={min} max={max} required={required} disabled={disabled}
         onInvalid={(event) => { event.preventDefault(); show(); onInvalid?.(event); }}
         tabIndex={-1} aria-hidden="true" className="pointer-events-none absolute h-px w-px opacity-0" />

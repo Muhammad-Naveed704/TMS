@@ -18,6 +18,12 @@ const querySchema = z.object({
 });
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
+/** Business days are Pakistan days (same as Reports, Trip profit and the statement). */
+const TZ = "Asia/Karachi";
+const dayStart = (param: string) => `(${param}::date::timestamp AT TIME ZONE '${TZ}')`;
+const dayEnd = (param: string) => `((${param}::date + 1)::timestamp AT TIME ZONE '${TZ}')`;
+const TODAY = `(now() AT TIME ZONE '${TZ}')::date`;
+const karachiToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const shiftDays = (date: Date, days: number) => new Date(date.getTime() + days * 86_400_000);
 
 /** Builds the shared shipment filter (alias s, vehicle alias v) starting at parameter index `start`. */
@@ -36,38 +42,56 @@ function shipmentFilter(input: z.infer<typeof querySchema>, values: unknown[]) {
   return where;
 }
 
+/*
+ * Same definitions as the Reports page:
+ *  - Shipments booked: bookings made in the period (booking date).
+ *  - Income: kiraya of bookings DELIVERED in the period (delivery date) — money is earned on delivery.
+ *  - Delivered / on-time: deliveries made in the period.
+ *  - Expenses: expenses spent in the period (not rejected), narrowed by the same filters.
+ */
 async function kpis(orgId: string, input: z.infer<typeof querySchema>, from: string, to: string) {
   const values: unknown[] = [orgId, from, to];
   const filters = shipmentFilter(input, values);
   const filterSql = filters.map((f) => ` AND ${f}`).join("");
-  const shipmentWhere = `s.organization_id = $1 AND s.created_at >= $2::date AND s.created_at < $3::date + 1${filterSql}`;
+  const base = `FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id WHERE s.organization_id = $1${filterSql}`;
   const hasShipmentFilter = Boolean(input.origin || input.corridor || input.client_id || input.driver_id);
-  // Expenses follow the same filters: shipment filters through the load/shipment they belong to, truck type via the vehicle.
-  let expenseScope = "";
-  if (hasShipmentFilter) {
-    const matching = `SELECT s.id, s.load_id FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id WHERE s.organization_id = $1${filterSql}`;
-    expenseScope = `AND (e.load_id IN (SELECT load_id FROM (${matching}) m WHERE load_id IS NOT NULL) OR e.shipment_id IN (SELECT id FROM (${matching}) m))`;
-  } else if (input.vehicle_type) {
+  const expenseFilters: string[] = [];
+  if (input.vehicle_type) {
     values.push(input.vehicle_type);
-    expenseScope = `AND ev.vehicle_type = $${values.length}`;
+    expenseFilters.push(`ev.vehicle_type = $${values.length}`);
   }
+  if (hasShipmentFilter) {
+    // Client / route / driver: the expense must belong to a matching booking or to that booking's trip.
+    const shipmentOnly = filters.filter((f) => !f.startsWith("v.vehicle_type"));
+    const matching = `SELECT s.id, s.load_id FROM shipments s WHERE s.organization_id = $1${shipmentOnly.map((f) => ` AND ${f}`).join("")}`;
+    expenseFilters.push(`(e.shipment_id IN (SELECT id FROM (${matching}) m) OR e.load_id IN (SELECT load_id FROM (${matching}) m WHERE load_id IS NOT NULL))`);
+  }
+  const expenseScope = expenseFilters.map((f) => ` AND ${f}`).join("");
   const result = await db().query(
-    `SELECT
-       COALESCE(SUM(s.freight_amount) FILTER (WHERE s.status <> 'cancelled'), 0) AS revenue,
-       COUNT(*) FILTER (WHERE s.status <> 'cancelled')::int AS shipments,
-       COUNT(*) FILTER (WHERE s.status = 'delivered')::int AS delivered,
-       COUNT(*) FILTER (WHERE s.status = 'cancelled')::int AS cancelled,
-       COALESCE(SUM(s.cargo_weight_tons) FILTER (WHERE s.status <> 'cancelled'), 0) AS tonnage,
-       COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.delivered_at <= s.eta) / NULLIF(COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.eta IS NOT NULL), 0), 1), 0) AS on_time_rate,
-       COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.eta IS NOT NULL)::int AS on_time_measured,
+    `WITH booked AS (
+       SELECT s.* ${base} AND s.status <> 'cancelled' AND s.created_at >= ${dayStart("$2")} AND s.created_at < ${dayEnd("$3")}
+     ), delivered AS (
+       SELECT s.* ${base} AND s.status = 'delivered' AND s.delivered_at >= ${dayStart("$2")} AND s.delivered_at < ${dayEnd("$3")}
+     )
+     SELECT
+       (SELECT COALESCE(SUM(freight_amount), 0) FROM delivered) AS revenue,
+       (SELECT COUNT(*)::int FROM booked) AS shipments,
+       (SELECT COALESCE(SUM(freight_amount), 0) FROM booked) AS booked_value,
+       (SELECT COUNT(*)::int FROM delivered) AS delivered,
+       (SELECT COUNT(*)::int ${base} AND s.status = 'cancelled' AND s.created_at >= ${dayStart("$2")} AND s.created_at < ${dayEnd("$3")}) AS cancelled,
+       (SELECT COALESCE(SUM(cargo_weight_tons), 0) FROM delivered) AS tonnage,
+       (SELECT COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE delivered_at <= eta) / NULLIF(COUNT(*) FILTER (WHERE eta IS NOT NULL), 0), 1), 0) FROM delivered) AS on_time_rate,
+       (SELECT COUNT(*) FILTER (WHERE eta IS NOT NULL)::int FROM delivered) AS on_time_measured,
        (SELECT COALESCE(SUM(e.amount), 0) FROM trip_expenses e LEFT JOIN vehicles ev ON ev.id = e.vehicle_id
-          WHERE e.organization_id = $1 AND e.status <> 'rejected' AND e.incurred_at >= $2::date AND e.incurred_at < $3::date + 1 ${expenseScope}) AS expenses
-     FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id
-     WHERE ${shipmentWhere}`,
+          WHERE e.organization_id = $1 AND e.status <> 'rejected' AND e.incurred_at >= ${dayStart("$2")} AND e.incurred_at < ${dayEnd("$3")}${expenseScope}) AS expenses`,
     values,
   );
   const row = result.rows[0];
-  return { ...row, profit: Number(row.revenue) - Number(row.expenses), margin: Number(row.revenue) ? Math.round(((Number(row.revenue) - Number(row.expenses)) / Number(row.revenue)) * 1000) / 10 : 0 };
+  const revenue = Number(row.revenue), expenses = Number(row.expenses);
+  return {
+    ...row, revenue, expenses, booked_value: Number(row.booked_value), tonnage: Number(row.tonnage), on_time_rate: Number(row.on_time_rate),
+    profit: revenue - expenses, margin: revenue ? Math.round(((revenue - expenses) / revenue) * 1000) / 10 : 0,
+  };
 }
 
 export async function GET(request: Request) {
@@ -77,7 +101,7 @@ export async function GET(request: Request) {
     const input = querySchema.parse(Object.fromEntries([...url.searchParams].filter(([key, value]) => value !== "" && key !== "page" && key !== "pageSize")));
     const paging = readPaging(url, 10) ?? { page: 1, pageSize: 10, limit: 10, offset: 0 };
 
-    const toDate = input.to ? new Date(`${input.to}T00:00:00Z`) : new Date(`${iso(new Date())}T00:00:00Z`);
+    const toDate = new Date(`${input.to ?? karachiToday()}T00:00:00Z`);
     const fromDate = input.from ? new Date(`${input.from}T00:00:00Z`) : shiftDays(toDate, -89);
     const spanDays = Math.max(1, Math.round((toDate.getTime() - fromDate.getTime()) / 86_400_000) + 1);
     let compareFrom: Date, compareTo: Date;
@@ -98,7 +122,7 @@ export async function GET(request: Request) {
     const listFilters = shipmentFilter(input, listValues);
     if (input.q) { listValues.push(`%${input.q}%`); listFilters.push(`(s.shipment_number ILIKE $${listValues.length} OR s.consignment_number ILIKE $${listValues.length} OR c.name ILIKE $${listValues.length} OR s.origin_city ILIKE $${listValues.length} OR s.destination_city ILIKE $${listValues.length} OR v.registration_number ILIKE $${listValues.length} OR d.name ILIKE $${listValues.length})`); }
     if (input.status) { listValues.push(input.status); listFilters.push(`s.status = $${listValues.length}`); }
-    const listWhere = ["s.organization_id = $1", "s.created_at >= $2::date", "s.created_at < $3::date + 1", ...listFilters].join(" AND ");
+    const listWhere = ["s.organization_id = $1", `s.created_at >= ${dayStart("$2")}`, `s.created_at < ${dayEnd("$3")}`, ...listFilters].join(" AND ");
 
     const [current, previous, snapshot, fleet, drivers, receivables, trend, list, alerts, options] = await Promise.all([
       kpis(orgId, input, from, to),
@@ -108,13 +132,15 @@ export async function GET(request: Request) {
            COUNT(*) FILTER (WHERE s.status = 'in_transit')::int AS in_transit,
            COUNT(*) FILTER (WHERE s.status = 'pending')::int AS pending,
            COUNT(*) FILTER (WHERE s.status = 'delayed' OR (s.status = 'in_transit' AND s.eta < now()))::int AS exceptions,
-           COUNT(*) FILTER (WHERE s.status = 'delivered' AND s.delivered_at::date = CURRENT_DATE)::int AS delivered_today
+           COUNT(*) FILTER (WHERE s.status = 'delivered' AND (s.delivered_at AT TIME ZONE '${TZ}')::date = ${TODAY})::int AS delivered_today
          FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id WHERE ${snapWhere}`,
         snapValues,
       ),
       db().query(
         `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'on_route')::int AS on_route, COUNT(*) FILTER (WHERE status = 'available')::int AS available,
-           COUNT(*) FILTER (WHERE status = 'maintenance')::int AS maintenance, COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE status = 'on_route') / NULLIF(COUNT(*) FILTER (WHERE status <> 'offline'), 0), 1), 0) AS utilization
+           COUNT(*) FILTER (WHERE status = 'maintenance')::int AS maintenance, COUNT(*) FILTER (WHERE status = 'offline')::int AS offline,
+           -- busy % = on trip out of trucks that can work (out-of-service trucks are not counted)
+           COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE status = 'on_route') / NULLIF(COUNT(*) FILTER (WHERE status <> 'offline'), 0), 1), 0) AS utilization
          FROM vehicles WHERE organization_id = $1 AND ($2::text IS NULL OR vehicle_type = $2)`,
         [orgId, input.vehicle_type ?? null],
       ),
@@ -124,17 +150,24 @@ export async function GET(request: Request) {
         [orgId],
       ),
       db().query(
-        `SELECT COALESCE(SUM(total_amount - amount_paid) FILTER (WHERE status IN ('sent','overdue')), 0) AS receivables, COALESCE(SUM(total_amount - amount_paid) FILTER (WHERE status = 'overdue' OR (status = 'sent' AND due_on < CURRENT_DATE)), 0) AS overdue
+        // A part-paid invoice stays "sent" with amount_paid > 0 (invoice_status has no 'partial' value).
+        `SELECT COALESCE(SUM(total_amount - amount_paid) FILTER (WHERE status IN ('sent','overdue')), 0) AS receivables,
+           COALESCE(SUM(total_amount - amount_paid) FILTER (WHERE status = 'overdue' OR (status = 'sent' AND due_on < ${TODAY})), 0) AS overdue
          FROM invoices WHERE organization_id = $1 AND ($2::uuid IS NULL OR client_id = $2)`,
         [orgId, input.client_id ?? null],
       ),
       db().query(
-        `SELECT calendar.day::date AS date, to_char(calendar.day, 'Mon DD') AS day,
-           COALESCE(SUM(s.freight_amount) FILTER (WHERE s.status <> 'cancelled'), 0) AS revenue, COUNT(s.id) FILTER (WHERE s.status <> 'cancelled')::int AS loads
+        `WITH f AS (
+           SELECT s.status, s.freight_amount, (s.created_at AT TIME ZONE '${TZ}')::date AS booked_day, (s.delivered_at AT TIME ZONE '${TZ}')::date AS delivered_day
+           FROM shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id
+           WHERE s.organization_id = $1 ${trendFilters.length ? `AND ${trendFilters.join(" AND ")}` : ""}
+         )
+         SELECT calendar.day::date AS date, to_char(calendar.day, 'Mon DD') AS day,
+           COALESCE(i.revenue, 0) AS revenue, COALESCE(i.delivered, 0)::int AS delivered, COALESCE(b.loads, 0)::int AS loads
          FROM generate_series($2::date, $3::date, interval '1 day') AS calendar(day)
-         LEFT JOIN (shipments s LEFT JOIN vehicles v ON v.id = s.vehicle_id)
-           ON s.organization_id = $1 AND s.created_at >= calendar.day AND s.created_at < calendar.day + interval '1 day' ${trendFilters.length ? `AND ${trendFilters.join(" AND ")}` : ""}
-         GROUP BY calendar.day ORDER BY calendar.day`,
+         LEFT JOIN (SELECT booked_day, COUNT(*) AS loads FROM f WHERE status <> 'cancelled' GROUP BY 1) b ON b.booked_day = calendar.day::date
+         LEFT JOIN (SELECT delivered_day, SUM(freight_amount) AS revenue, COUNT(*) AS delivered FROM f WHERE status = 'delivered' AND delivered_day IS NOT NULL GROUP BY 1) i ON i.delivered_day = calendar.day::date
+         ORDER BY calendar.day`,
         trendValues,
       ),
       db().query(
@@ -148,9 +181,9 @@ export async function GET(request: Request) {
       ),
       db().query(
         `SELECT * FROM (
-           SELECT 'license' AS type, name || ' licence ' || CASE WHEN license_expires_on < CURRENT_DATE THEN 'expired' ELSE 'expires soon' END AS title, license_expires_on::text AS due FROM drivers WHERE organization_id = $1 AND license_expires_on <= CURRENT_DATE + 30
-           UNION ALL SELECT 'service', registration_number || ' service ' || CASE WHEN next_service_on < CURRENT_DATE THEN 'overdue' ELSE 'due' END, next_service_on::text FROM vehicles WHERE organization_id = $1 AND next_service_on <= CURRENT_DATE + 14
-           UNION ALL SELECT 'insurance', registration_number || ' insurance ' || CASE WHEN insurance_expires_on < CURRENT_DATE THEN 'expired' ELSE 'expiring' END, insurance_expires_on::text FROM vehicles WHERE organization_id = $1 AND insurance_expires_on <= CURRENT_DATE + 30
+           SELECT 'license' AS type, name || ' licence ' || CASE WHEN license_expires_on < ${TODAY} THEN 'expired' ELSE 'expires soon' END AS title, license_expires_on::text AS due FROM drivers WHERE organization_id = $1 AND license_expires_on <= ${TODAY} + 30
+           UNION ALL SELECT 'service', registration_number || ' service ' || CASE WHEN next_service_on < ${TODAY} THEN 'overdue' ELSE 'due' END, next_service_on::text FROM vehicles WHERE organization_id = $1 AND next_service_on <= ${TODAY} + 14
+           UNION ALL SELECT 'insurance', registration_number || ' insurance ' || CASE WHEN insurance_expires_on < ${TODAY} THEN 'expired' ELSE 'expiring' END, insurance_expires_on::text FROM vehicles WHERE organization_id = $1 AND insurance_expires_on <= ${TODAY} + 30
          ) a ORDER BY due LIMIT 8`,
         [orgId],
       ),
@@ -167,10 +200,11 @@ export async function GET(request: Request) {
 
     const pct = (a: number, b: number) => (b ? Math.round(((a - b) / Math.abs(b)) * 1000) / 10 : a ? 100 : 0);
     const change = {
-      revenue: pct(Number(current.revenue), Number(previous.revenue)),
+      revenue: pct(current.revenue, previous.revenue),
       shipments: pct(current.shipments, previous.shipments),
-      on_time_rate: Math.round((Number(current.on_time_rate) - Number(previous.on_time_rate)) * 10) / 10,
-      expenses: pct(Number(current.expenses), Number(previous.expenses)),
+      delivered: pct(current.delivered, previous.delivered),
+      on_time_rate: Math.round((current.on_time_rate - previous.on_time_rate) * 10) / 10,
+      expenses: pct(current.expenses, previous.expenses),
       profit: pct(current.profit, previous.profit),
       margin: Math.round((current.margin - previous.margin) * 10) / 10,
     };

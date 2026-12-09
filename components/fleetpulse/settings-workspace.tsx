@@ -781,8 +781,8 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
       {tab === "home" || !openSection ? (
         <>
           <header className="mb-5">
-            <h2 className="text-2xl font-bold tracking-[-.03em] text-[#102d27]">{t("Settings")}</h2>
-            <p className="mt-1 text-sm text-[#789088]">{t("Company details, team access, sessions and logs.")}</p>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t("Settings")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("Your account security, company details, team access and data tools.")}</p>
           </header>
           <SettingsHome sections={accessibleSections} onOpen={(id) => changeTab(id)} canLogs={canLogs} canManageUsers={Boolean(canUsers)} mustChangePassword={Boolean(sessionUser?.forcePasswordChange)} />
         </>

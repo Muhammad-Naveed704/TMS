@@ -16,21 +16,34 @@ const tables: Record<ImportResource, string> = { clients: "clients", vehicles: "
 type RowResult = { row: number; key: string; status: "new" | "update" | "skip" | "error"; errors: string[] };
 type Context = { params: Promise<{ resource: string }> };
 
-/** Import history (from the audit log) and current record count. */
-export async function GET(_request: Request, { params }: Context) {
+/**
+ * Import history (from the audit log) and saved-record counts for every import type.
+ * `?export=1` returns the saved records in the template's columns, so they can be edited in Excel and imported back with "Update".
+ */
+export async function GET(request: Request, { params }: Context) {
   try {
     const { resource } = await params;
     if (!isImportResource(resource)) return Response.json({ error: "Unknown import type" }, { status: 404 });
     const user = await requirePermission("data.import");
-    const [history, count] = await Promise.all([
+    const spec = IMPORT_SPECS[resource];
+    if (new URL(request.url).searchParams.get("export") === "1") {
+      // Dates as YYYY-MM-DD text, numbers as plain numbers: the same shape the template expects.
+      const select = spec.columns.map((c) => c.type === "date" ? `${c.key}::text AS ${c.key}` : c.type === "number" ? `${c.key}::float8 AS ${c.key}` : c.key).join(", ");
+      const rows = await db().query(`SELECT ${select} FROM ${tables[resource]} WHERE organization_id = $1 ORDER BY ${spec.uniqueKey}`, [user.organizationId]);
+      return ok({ rows: rows.rows });
+    }
+    const [history, counts] = await Promise.all([
       db().query(
         `SELECT a.id, a.action, a.metadata, a.created_at, u.name AS actor_name FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id
          WHERE a.organization_id = $1 AND a.action = $2 ORDER BY a.created_at DESC LIMIT 10`,
         [user.organizationId, `import.${resource}`],
       ),
-      db().query(`SELECT COUNT(*)::int AS n FROM ${tables[resource]} WHERE organization_id = $1`, [user.organizationId]),
+      db().query(`SELECT (SELECT COUNT(*) FROM clients WHERE organization_id = $1)::int AS clients,
+          (SELECT COUNT(*) FROM vehicles WHERE organization_id = $1)::int AS vehicles,
+          (SELECT COUNT(*) FROM drivers WHERE organization_id = $1)::int AS drivers`, [user.organizationId]),
     ]);
-    return ok({ history: history.rows, count: count.rows[0].n });
+    const all = counts.rows[0] as Record<ImportResource, number>;
+    return ok({ history: history.rows, count: all[resource], counts: all });
   } catch (error) { return apiError(error); }
 }
 
