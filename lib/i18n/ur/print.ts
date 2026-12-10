@@ -72,4 +72,5 @@ export const print: Record<string, string> = {
   "Authorised signature & stamp": "مجاز دستخط اور مہر",
   "Computer-made invoice by {company}. Check provincial sales tax with your tax advisor.":
     "{company} کی کمپیوٹر سے بنی انوائس۔ صوبائی سیلز ٹیکس کے بارے میں اپنے ٹیکس مشیر سے معلوم کریں۔",
+  "Scan to view online": "آن لائن دیکھنے کے لیے اسکین کریں",
 };

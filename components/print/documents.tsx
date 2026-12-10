@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useSyncExternalStore } from "react";
 import QRCode from "qrcode";
 import { rupeesInWords } from "@/lib/amount-words";
 import { label } from "@/lib/labels";
@@ -15,6 +15,10 @@ export type Bilty = {
   client_name: string; client_code: string; client_contact: string | null; client_phone: string | null;
   registration_number: string | null; vehicle_type: string | null; driver_name: string | null; driver_phone: string | null; driver_license: string | null; load_number: string | null;
   company_name: string; company_address: string | null; company_phone: string | null; company_email: string | null; company_ntn: string | null; company_strn: string | null;
+  /** Set when the company has public QR links on: the QR then opens this document online. */
+  public_token?: string | null;
+  /** Document types the company shares online ("bilty" | "invoice" | "receipt"). */
+  public_kinds?: string[];
 };
 /** One bilty billed on an invoice. */
 export type InvoiceLine = {
@@ -28,7 +32,11 @@ export type Invoice = {
   items: InvoiceLine[];
   client_name: string; client_code: string; client_contact: string | null; client_phone: string | null; client_email: string | null; payment_terms_days: number;
   company_name: string; company_address: string | null; company_phone: string | null; company_email: string | null; company_ntn: string | null; company_strn: string | null;
+  public_token?: string | null;
+  public_kinds?: string[];
 };
+/** Link for the QR only when this document type is shared online. */
+const shared = (data: { public_token?: string | null; public_kinds?: string[] }, kind: "bilty" | "invoice" | "receipt") => (data.public_kinds?.includes(kind) ? data.public_token : null);
 
 export const BILTY_COPIES = [{ key: "consignor", label: "Sender copy" }, { key: "consignee", label: "Receiver copy" }, { key: "office", label: "Office / driver copy" }] as const;
 const date = (v: string | null) => (v ? new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(String(v).length === 10 ? `${v}T00:00:00` : v)) : "—");
@@ -97,6 +105,22 @@ function BiltyQr({ text, size = 64 }: { text: string; size?: number }) {
   return <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} width={size} height={size} shapeRendering="crispEdges" role="img" aria-label="QR"><rect x="-2" y="-2" width={n + 4} height={n + 4} fill="#fff" /><path d={d} fill="#0b2a24" /></svg>;
 }
 
+const noSubscribe = () => () => {};
+/** Site address, known only in the browser (the first server render has none). */
+function useOrigin() { return useSyncExternalStore(noSubscribe, () => window.location.origin, () => ""); }
+/**
+ * QR on a document. With public links on it holds the web address of the document
+ * (scan → bilty, invoice and receipts online); otherwise the plain-text summary.
+ */
+function DocumentQr({ token, text, size = 70, caption, view }: { token?: string | null; text: string; size?: number; caption: React.ReactNode; view?: "receipt" }) {
+  const origin = useOrigin();
+  const link = token && origin ? `${origin}/d/${token}${view ? `?v=${view}` : ""}` : null;
+  return <div className="flex flex-col items-center">
+    <BiltyQr text={link ?? text} size={size} />
+    {link && <p className="mt-0.5 max-w-[78px] text-center text-[7px] font-bold uppercase leading-tight tracking-wider text-[#789088]">{caption}</p>}
+  </div>;
+}
+
 /** One A4 page per selected copy. */
 export function BiltySheets({ data, copies, lang = "en" }: { data: Bilty; copies: string[]; lang?: PrintLang }) {
   const { L, S } = printText(lang);
@@ -132,7 +156,7 @@ export function BiltySheets({ data, copies, lang = "en" }: { data: Bilty; copies
             </div>
             <p className="mt-1.5 text-[11px] text-[#46675e]">{L("Date:")} <b className="text-[#153d34]">{date(data.created_at)}</b></p>
           </div>
-          <BiltyQr text={qr} size={70} />
+          <DocumentQr token={shared(data, "bilty")} text={qr} caption={L("Scan to view online")} />
         </div>
       </header>
 
@@ -250,7 +274,7 @@ export function InvoiceSheet({ data, lang = "en" }: { data: Invoice; lang?: Prin
   const taxRate = Number(data.subtotal) ? Math.round((Number(data.tax_amount) / Number(data.subtotal)) * 1000) / 10 : 0;
   return <article {...sheetProps(lang)} className={sheet}>
     <Letterhead company={{ name: data.company_name, address: data.company_address, phone: data.company_phone, email: data.company_email, ntn: data.company_ntn, strn: data.company_strn }} docTitle={L(Number(data.tax_amount) > 0 ? "Sales Tax Invoice" : "Invoice")} docNumber={data.invoice_number}
-      right={<div className="mt-1 space-y-0.5 text-xs text-[#46675e]"><p>{L("Invoice date:")} <b>{date(data.issued_on)}</b></p><p>{L("Due date:")} <b>{date(data.due_on)}</b></p>{data.status === "paid" && <p className="mt-1 inline-block rounded border-2 border-emerald-600 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700">{L("Paid")} {data.paid_at ? date(data.paid_at) : ""}</p>}{data.status === "overdue" && <p className="mt-1 inline-block rounded border-2 border-[#ef6c3b] px-2 py-0.5 text-[11px] font-black uppercase text-[#ef6c3b]">{L("Overdue")}</p>}{data.status === "void" && <p className="mt-1 inline-block rounded border-2 border-rose-600 px-2 py-0.5 text-[11px] font-black uppercase text-rose-700">{L("Cancelled")}</p>}</div>} />
+      right={<div className="mt-1 space-y-0.5 text-xs text-[#46675e]">{shared(data, "invoice") && <div className="mb-1 flex justify-end"><DocumentQr token={shared(data, "invoice")} text={data.invoice_number} size={62} caption={L("Scan to view online")} /></div>}<p>{L("Invoice date:")} <b>{date(data.issued_on)}</b></p><p>{L("Due date:")} <b>{date(data.due_on)}</b></p>{data.status === "paid" && <p className="mt-1 inline-block rounded border-2 border-emerald-600 px-2 py-0.5 text-[11px] font-black uppercase text-emerald-700">{L("Paid")} {data.paid_at ? date(data.paid_at) : ""}</p>}{data.status === "overdue" && <p className="mt-1 inline-block rounded border-2 border-[#ef6c3b] px-2 py-0.5 text-[11px] font-black uppercase text-[#ef6c3b]">{L("Overdue")}</p>}{data.status === "void" && <p className="mt-1 inline-block rounded border-2 border-rose-600 px-2 py-0.5 text-[11px] font-black uppercase text-rose-700">{L("Cancelled")}</p>}</div>} />
     <section className="mt-5 grid grid-cols-2 gap-4 text-sm">
       <div className="rounded-lg border border-[#cfdcd7] p-3"><p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Bill to")}</p><p className="font-black">{data.client_name}</p><p className="text-xs text-[#46675e]">{L("Customer code:")} {data.client_code}</p><p className="text-xs text-[#46675e]">{[data.client_contact, data.client_phone, data.client_email].filter(Boolean).join(" · ")}</p></div>
       <div className="rounded-lg border border-[#cfdcd7] p-3"><p className="mb-1 text-[10px] font-black uppercase tracking-wider text-[#ef6c3b]">{L("Bilties")}</p><p className="font-black">{S(lines.length === 1 ? "{count} bilty" : "{count} bilties", { count: lines.length })}</p><p className="text-xs text-[#46675e]" dir="ltr">{routes.join(" · ") || "—"}</p><p className="text-xs text-[#46675e]">{S("Total weight {weight} t", { weight: amount(totalWeight, 2) })}</p></div>
@@ -335,7 +359,7 @@ export function PaidReceiptSheet({ data, lang = "en" }: { data: Invoice; lang?: 
             <p className="mt-1.5 text-[11px] text-[#46675e]">{L("Receipt date:")} <b className="text-[#153d34]">{date(lastPaid)}</b></p>
             <p className="text-[11px] text-[#46675e]">{L("Invoice no.:")} <b className="text-[#153d34]">{data.invoice_number}</b></p>
           </div>
-          <BiltyQr text={qr} size={70} />
+          <DocumentQr token={shared(data, "receipt")} text={qr} caption={L("Scan to view online")} view="receipt" />
         </div>
       </header>
 

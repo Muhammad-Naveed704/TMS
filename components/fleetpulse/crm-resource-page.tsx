@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { AlertTriangle, ArrowLeft, Banknote, Clock3, Copy, Eye, FileText, IdCard, Mail, Phone, Fuel, MapPin, Route, BadgeCheck, CalendarClock, Gauge, Info, Satellite, ScanLine, ScrollText, ShieldCheck, Smartphone, Ban, BookOpenText, Building2, Check, CircleCheck, Database, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UploadCloud, UserRound, WalletCards, Wrench, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Banknote, Camera, Clock3, Copy, Eye, FileText, IdCard, Mail, Phone, Fuel, MapPin, Route, BadgeCheck, CalendarClock, Gauge, Info, Satellite, ScanLine, ScrollText, ShieldCheck, Smartphone, Ban, BookOpenText, Building2, Check, CircleCheck, Database, Pencil, Plus, Printer, RefreshCw, Search, Send, Trash2, Truck, UploadCloud, UserRound, WalletCards, Wrench, X } from "lucide-react";
 import { rupeesInWords } from "@/lib/amount-words";
 import { toast } from "sonner";
 import { confirmToast } from "@/lib/confirm-toast";
@@ -25,6 +25,7 @@ import { InvoicePayments, type PaymentSummary } from "./invoice-payments";
 import { ActivityHistory } from "./activity-history";
 import { GpsDevicePanel } from "./gps-device-panel";
 import { DriverCardPrintSheet, DriverIdCard, type DriverCardData } from "./driver-id-card";
+import { DriverAvatar, DriverPhotoField, driverPhotoUrl, PhotoCropDialog, photoProblem, type PhotoChange } from "./driver-photo-field";
 import type { TrackerCatalog, TrackerModel } from "@/lib/gps/catalog";
 
 type Translate = (text: string, vars?: Vars) => string;
@@ -111,7 +112,7 @@ const configs: Record<CRMResource, ResourceConfig> = {
       { key: "license_expires_on", label: "License expiry", type: "date" },
       { key: "status", label: "Status", type: "select", options: ["available", "driving", "off_duty", "suspended"], labelKind: "driver", example: "Select status" },
     ],
-    columns: [{ key: "employee_code", label: "ID" }, { key: "name", label: "Driver" }, { key: "phone", label: "Phone" }, { key: "license_number", label: "License" }, { key: "license_expires_on", label: "Licence expiry", format: (r) => <span className={cn(r.license_expires_on && String(r.license_expires_on) < isoToday() && "font-semibold text-rose-600")}>{day(r.license_expires_on)}</span> }, { key: "safety_score", label: "Safety", format: (r) => <strong className="text-emerald-700">{r.safety_score}/100</strong> }, { key: "current_hours", label: "Hours today", format: (r) => `${r.current_hours}h` }, { key: "status", label: "Status", format: (r, t) => statusBadge(r.status, "driver", t) }],
+    columns: [{ key: "employee_code", label: "ID" }, { key: "name", label: "Driver", format: (r) => <span className="flex min-w-0 items-center gap-2.5"><DriverAvatar id={String(r.id)} version={r.photo_version} name={String(r.name ?? "")} className="size-8 rounded-lg text-[11px]" /><span className="truncate font-semibold text-slate-900">{String(r.name ?? "")}</span></span> }, { key: "phone", label: "Phone" }, { key: "license_number", label: "License" }, { key: "license_expires_on", label: "Licence expiry", format: (r) => <span className={cn(r.license_expires_on && String(r.license_expires_on) < isoToday() && "font-semibold text-rose-600")}>{day(r.license_expires_on)}</span> }, { key: "safety_score", label: "Safety", format: (r) => <strong className="text-emerald-700">{r.safety_score}/100</strong> }, { key: "current_hours", label: "Hours today", format: (r) => `${r.current_hours}h` }, { key: "status", label: "Status", format: (r, t) => statusBadge(r.status, "driver", t) }],
   },
   vehicles: {
     title: "Vehicles", description: "All trucks: capacity, fuel, location and service dates.", singular: "vehicle", icon: Truck, search: "Search truck no., brand, model or location...",
@@ -180,6 +181,8 @@ function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, re
   const [query, setQuery] = useState(initialQuery); const [status, setStatus] = useState(initialStatus);
   const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false); const [ready, setReady] = useState(false); const [saving, setSaving] = useState(false);
   const loadingMoreRef = useRef(false); const requestRef = useRef(0);
+  /** Photo picked in the driver form; saved right after the driver record. */
+  const driverPhoto = useRef<PhotoChange>(null);
   const [editing, setEditing] = useState<RecordRow | null>(null);
   const [viewing, setViewing] = useState<RecordRow | null>(null); const [creating, setCreating] = useState(false); const [paying, setPaying] = useState<RecordRow | null>(null);
   const [form, setForm] = useState<Record<string, string | number>>({});
@@ -244,6 +247,7 @@ function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, re
   }
 
   function showCreate() {
+    driverPhoto.current = null;
     setEditing(null);
     setViewing(null);
     setCreating(true);
@@ -255,6 +259,7 @@ function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, re
     setForm(blank); loadReferences();
   }
   function showEdit(row: RecordRow) {
+    driverPhoto.current = null;
     setEditing(row);
     setViewing(null);
     setCreating(false);
@@ -285,6 +290,7 @@ function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, re
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once with the params the page opened with
   }, []);
   function closePage() {
+    driverPhoto.current = null;
     setEditing(null);
     setViewing(null);
     setCreating(false);
@@ -319,12 +325,24 @@ function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, re
     const payload = Object.fromEntries(entries);
     try {
       if (isVehicles && !editing && (gpsBrand || gpsModel || gpsImei) && (!gpsBrand || !gpsModel || !/^[A-Za-z0-9_-]{8,32}$/.test(gpsImei))) throw new Error("Complete tracker brand, model and device identifier, or leave all three blank");
+      let savedId = editing?.id;
       if (editing) await crmApi.update(resource, editing.id, payload);
       else {
         const saved = await crmApi.create<RecordRow>(resource, payload);
+        savedId = saved.id;
         if (isVehicles && gpsBrand && gpsModel && gpsImei) {
           try { await api.post("/api/gps/devices", { vehicle_id: saved.id, brand: gpsBrand, model: gpsModel, imei: gpsImei }); }
           catch (gpsError) { setViewing(saved); setCreating(false); toast.error(`Vehicle saved, but GPS registration failed: ${gpsError instanceof Error ? gpsError.message : "unknown error"}. Retry below.`); load(); return; }
+        }
+      }
+      const photo = resource === "drivers" ? driverPhoto.current : null;
+      if (photo && savedId) {
+        try {
+          if (photo === "remove") await api.delete(`/api/crm/drivers/${savedId}/photo`);
+          else await api.putFile(`/api/crm/drivers/${savedId}/photo`, photo.blob);
+          driverPhoto.current = null;
+        } catch (photoError) {
+          toast.error(t("{item} saved, but the photo was not: {reason}", { item, reason: photoError instanceof Error ? photoError.message : t("unknown error") }));
         }
       }
       toast.success(editing ? t("{item} updated", { item }) : t("{item} created", { item })); closePage(); load();
@@ -432,7 +450,8 @@ function CRMResourceView({ resource, listHeader, initialQuery, initialStatus, re
       : resource === "clients" && viewing ? <ClientView row={viewing} item={item} onEdit={() => showEdit(viewing)} onStatement={() => setStatementFor(viewing)} onDelete={() => remove(viewing).then((deleted) => { if (deleted) closePage(); })} />
       : resource === "clients" ? <ClientForm fields={config.fields} form={form} setForm={setForm} editing={Boolean(editing)} saving={saving} item={item} onSubmit={save} onCancel={closePage} />
       : resource === "drivers" && viewing ? <DriverView row={viewing} item={item} onEdit={() => showEdit(viewing)} onDelete={() => remove(viewing).then((deleted) => { if (deleted) closePage(); })} />
-      : resource === "drivers" ? <DriverForm fields={config.fields} form={form} setForm={setForm} editing={Boolean(editing)} saving={saving} item={item} onSubmit={save} onCancel={closePage} />
+      : resource === "drivers" ? <DriverForm key={editing ? String(editing.id) : "new"} fields={config.fields} form={form} setForm={setForm} editing={Boolean(editing)} saving={saving} item={item} onSubmit={save} onCancel={closePage}
+          photo={editing ? driverPhotoUrl(String(editing.id), editing.photo_version) : null} onPhoto={(change) => { driverPhoto.current = change; }} />
       : isVehicles && viewing ? <VehicleView row={viewing} item={item} onEdit={() => showEdit(viewing)} onDelete={() => remove(viewing).then((deleted) => { if (deleted) closePage(); })} />
       : isVehicles ? <VehicleForm
         fields={config.fields} form={form} setForm={setForm} editing={Boolean(editing)} saving={saving} item={item}
@@ -1431,11 +1450,13 @@ function ClientView({ row, item, onEdit, onStatement, onDelete }: { row: RecordR
   </div>;
 }
 
-function DriverForm({ fields, form, setForm, editing, saving, item, onSubmit, onCancel }: {
+function DriverForm({ fields, form, setForm, editing, saving, item, onSubmit, onCancel, photo, onPhoto }: {
   fields: Field[]; form: Record<string, string | number>; setForm: (next: Record<string, string | number>) => void;
   editing: boolean; saving: boolean; item: string; onSubmit: (event: React.FormEvent) => void; onCancel: () => void;
+  photo: string | null; onPhoto: (change: PhotoChange) => void;
 }) {
   const t = useT();
+  const [photoPreview, setPhotoPreview] = useState<string | null>(photo);
   const value = (key: string) => String(form[key] ?? "");
   const set = (key: string, next: string) => setForm({ ...form, [key]: next });
   const field = (key: string) => fields.find((f) => f.key === key)!;
@@ -1451,12 +1472,14 @@ function DriverForm({ fields, form, setForm, editing, saving, item, onSubmit, on
   const preview: DriverCardData = {
     employee_code: value("employee_code") || "DRV-000000", name: value("name") || t("Driver name"), phone: value("phone") || "—", cnic: value("cnic"),
     license_number: value("license_number") || "—", license_type: value("license_type"), license_expires_on: value("license_expires_on") || null, company_name: t("Your company"),
+    photo_url: photoPreview,
   };
 
   return <form onSubmit={onSubmit} className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
     <div className="grid content-start gap-5 2xl:grid-cols-2">
       <FormSection icon={UserRound} step={1} title={t("Personal details")} hint={t("Name and contact as on the CNIC.")}>
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><DriverPhotoField current={photo} name={value("name")} disabled={saving} onChange={(change, preview) => { onPhoto(change); setPhotoPreview(preview); }} /></div>
           {editing && <div className="sm:col-span-2"><FloatingInput readOnly tabIndex={-1} label={t("Staff code")} hint={t("Made automatically")} value={value("employee_code")} className="cursor-default bg-[#f4f8f6] font-mono text-[#54736b]" /></div>}
           <div className="sm:col-span-2">{input("name", { leftIcon: <UserRound size={16} /> })}</div>
           {input("phone", { type: "tel", inputMode: "tel", leftIcon: <Phone size={16} /> })}
@@ -1512,6 +1535,27 @@ function DriverView({ row, item, onEdit, onDelete }: { row: RecordRow; item: str
   const t = useT();
   const [card, setCard] = useState<DriverCardData | null>(null);
   const [cardError, setCardError] = useState("");
+  const [photoVersion, setPhotoVersion] = useState<unknown>(row.photo_version);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photoUrl = driverPhotoUrl(String(row.id), photoVersion);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const cancelCrop = useCallback(() => setCropFile(null), []);
+  function changePhoto(file: File | undefined) {
+    if (!file) return;
+    const problem = photoProblem(file);
+    if (problem) return void toast.error(t(problem));
+    setCropFile(file);
+  }
+  async function uploadPhoto(blob: Blob) {
+    setCropFile(null); setPhotoBusy(true);
+    try {
+      const saved = await api.putFile<{ photo_version: string }>(`/api/crm/drivers/${row.id}/photo`, blob);
+      setPhotoVersion(saved.photo_version);
+      toast.success(t("Photo updated"));
+    } catch (error) { toast.error(error instanceof Error ? t(error.message) : t("Photo upload failed")); }
+    finally { setPhotoBusy(false); }
+  }
   useEffect(() => {
     let alive = true;
     api.get<DriverCardData & { created_at?: string }>(`/api/print/driver-card/${row.id}`)
@@ -1528,12 +1572,20 @@ function DriverView({ row, item, onEdit, onDelete }: { row: RecordRow; item: str
   const name = text("name");
 
   return <div className="w-full space-y-5">
-    {card && <DriverCardPrintSheet data={card} />}
+    {card && <DriverCardPrintSheet data={{ ...card, photo_url: photoUrl }} />}
     <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f5448] via-[#0d4a40] to-[#0a352e] p-5 text-white shadow-[0_10px_40px_rgba(15,84,72,.25)] sm:p-7">
       <UserRound size={220} strokeWidth={0.8} className="pointer-events-none absolute -bottom-12 -end-6 text-white/[.06]" />
       <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-5">
-          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-white/15 text-2xl font-black ring-1 ring-white/20">{name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("")}</span>
+          <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()} title={t("Change photo")} aria-label={t("Change photo")}
+            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); changePhoto(e.dataTransfer.files?.[0]); }}
+            className="group relative grid h-20 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white/15 text-2xl font-black ring-1 ring-white/25">
+            {/* eslint-disable-next-line @next/next/no-img-element -- auth-protected API image */}
+            {photoUrl ? <img src={photoUrl} alt={name} className="size-full object-cover" /> : name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("")}
+            <span className={cn("absolute inset-0 grid place-items-center bg-black/45 opacity-0 transition group-hover:opacity-100", photoBusy && "opacity-100")}>{photoBusy ? <RefreshCw size={18} className="animate-spin" /> : <Camera size={18} />}</span>
+          </button>
+          <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => { changePhoto(e.target.files?.[0]); e.target.value = ""; }} />
+          {cropFile && <PhotoCropDialog file={cropFile} onDone={(blob) => void uploadPhoto(blob)} onCancel={cancelCrop} />}
           <div className="min-w-0">
             <p className="font-mono text-xs font-bold tracking-[.14em] text-[#ffb08f]">{text("employee_code")}</p>
             <h3 className="mt-1 truncate text-2xl font-bold tracking-[-.02em]">{name}</h3>
@@ -1599,7 +1651,7 @@ function DriverView({ row, item, onEdit, onDelete }: { row: RecordRow; item: str
           <button type="button" disabled={!card} onClick={() => window.print()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50"><Printer size={15} />{t("Print card")}</button>
         </div>
         <div className="flex min-h-[240px] items-center justify-center">
-          {card ? <DriverIdCard data={card} scale={1.35} />
+          {card ? <DriverIdCard data={{ ...card, photo_url: photoUrl }} scale={1.35} />
             : cardError ? <p className="text-sm font-semibold text-rose-600">{cardError}</p>
             : <RefreshCw size={20} className="animate-spin text-[#8aa098]" />}
         </div>

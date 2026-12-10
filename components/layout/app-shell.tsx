@@ -37,7 +37,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useT();
   // /platform is the application owner console: its own login and layout, no tenant shell.
   const platformRoute = pathname.startsWith("/platform");
-  const publicRoute = ["/login", "/forgot-password", "/reset-password"].includes(pathname) || platformRoute;
+  // /d/<token>: documents opened by scanning a QR code (no sign-in, when the company allows it).
+  const publicRoute = ["/login", "/forgot-password", "/reset-password"].includes(pathname) || platformRoute || pathname.startsWith("/d/");
   useEffect(() => {
     if (!loading && !user && !publicRoute) router.replace("/login");
   }, [loading, user, publicRoute, router]);

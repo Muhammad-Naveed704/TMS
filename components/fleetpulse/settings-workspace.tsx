@@ -32,6 +32,7 @@ import { ArchivePanel, AuditLogPanel, ErrorLogPanel, LoginSessions } from "./sec
 import { TwoStepLoginPanel } from "./two-step-panel";
 import { rememberSection, SETTINGS_SECTIONS, SettingsHome, type SectionId } from "./settings-home";
 import { UserTabsDialog } from "./user-tabs-dialog";
+import { PublicDocumentsPanel } from "./public-documents-panel";
 import { SectionLoader } from "@/components/ui/app-loader";
 import { english, type Vars } from "@/lib/i18n";
 
@@ -837,6 +838,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   </footer>
                 </form>
               </Panel>
+              {canSettings && <PublicDocumentsPanel />}
             </>
           )}
           {!loading && tab === "notifications" && org && (

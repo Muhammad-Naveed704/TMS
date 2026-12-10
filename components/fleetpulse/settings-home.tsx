@@ -18,7 +18,7 @@ export type Section = { id: SectionId; group: SectionGroup; label: string; descr
 
 /** Every settings screen, in the order shown on the hub. */
 export const SETTINGS_SECTIONS: Section[] = [
-  { id: "general", group: "Company", label: "Company details", description: "Name, phone, NTN and address printed on bilty & invoice", icon: Settings2 },
+  { id: "general", group: "Company", label: "Company details", description: "Name, phone, NTN, address, and opening documents by QR scan", icon: Settings2 },
   { id: "notifications", group: "Company", label: "Notifications", description: "Which alerts the team gets and when", icon: BellRing },
   { id: "tracking", group: "Company", label: "Tracking & trips", description: "Live tracking and trip defaults", icon: Navigation },
   { id: "team", group: "Team & access", label: "Users & roles", description: "Add staff, set roles and what each role can open", icon: Users },

@@ -12,6 +12,8 @@ export type DriverCardData = {
   license_number: string; license_type?: string | null; license_expires_on?: string | null;
   company_name: string; company_address?: string | null; company_phone?: string | null; company_email?: string | null;
   issued_on?: string | null;
+  /** Photo URL (or a local preview / data URL). Empty shows the initials. */
+  photo_url?: string | null;
 };
 
 /** Card size: ISO CR80 (85.6 × 54 mm) at 96 dpi, so print is true to size. */
@@ -66,8 +68,11 @@ function Front({ d }: { d: DriverCardData }) {
     {/* guilloche background */}
     <svg className="absolute bottom-0 end-0 h-[150px] w-[200px] text-[#0f5448] opacity-[.07]" viewBox="0 0 200 150">{Array.from({ length: 9 }, (_, i) => <circle key={i} cx="170" cy="130" r={20 + i * 14} fill="none" stroke="currentColor" strokeWidth="1" />)}</svg>
     {/* photo */}
-    <div className="absolute start-4 top-[68px] grid h-[80px] w-[64px] place-items-center rounded-lg bg-gradient-to-br from-[#d9ece6] to-[#b9d8ce] text-[24px] font-black text-[#0f5448] shadow-[inset_0_0_0_2px_#fff,0_2px_6px_rgba(16,45,39,.18)]">
-      {initials(d.name)}
+    <div className="absolute start-4 top-[68px] grid h-[80px] w-[64px] place-items-center overflow-hidden rounded-lg bg-gradient-to-br from-[#d9ece6] to-[#b9d8ce] text-[24px] font-black text-[#0f5448] shadow-[0_2px_6px_rgba(16,45,39,.18)] ring-2 ring-white">
+      {d.photo_url
+        // eslint-disable-next-line @next/next/no-img-element -- private, auth-protected image (or a local blob preview)
+        ? <img src={d.photo_url} alt={d.name} draggable={false} className="size-full object-cover" />
+        : initials(d.name)}
     </div>
     {/* chip */}
     <div className="absolute bottom-[14px] start-4 h-[22px] w-[30px] rounded-[5px] bg-gradient-to-br from-[#f3d98b] via-[#d9b25a] to-[#b98f34] shadow-inner">

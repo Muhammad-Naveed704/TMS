@@ -53,6 +53,8 @@ export const api = {
   postForm: <T>(url: string, data: FormData) => request<T>(url, { method: "POST", body: data }),
   patch: <T>(url: string, data: unknown) => request<T>(url, { method: "PATCH", body: JSON.stringify(data) }),
   put: <T>(url: string, data: unknown) => request<T>(url, { method: "PUT", body: JSON.stringify(data) }),
+  /** Sends a file as the raw request body (e.g. a photo). */
+  putFile: <T>(url: string, file: Blob) => request<T>(url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } }),
   delete: <T = { success: true }>(url: string, data?: unknown) => request<T>(url, { method: "DELETE", ...(data === undefined ? {} : { body: JSON.stringify(data) }) }),
 };
 

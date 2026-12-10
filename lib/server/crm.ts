@@ -127,7 +127,9 @@ const listSelect: Record<CRMResource, { from: string; extraSearch: string[] }> =
 const listColumns: Record<CRMResource, string> = {
   // balance_due = opening balance + unpaid (sent/overdue) invoices.
   clients: `t.*, ${clientBalanceSql("t")} AS balance_due`,
-  drivers: "t.*", vehicles: "t.*",
+  // photo_version changes when the photo changes (used as ?v= so browsers reload it).
+  drivers: "t.*, (SELECT floor(extract(epoch FROM p.updated_at))::bigint::text FROM driver_photos p WHERE p.driver_id = t.id) AS photo_version",
+  vehicles: "t.*",
   // status = shown status (a sent invoice past its due date is "overdue").
   invoices: `t.id, t.organization_id, t.invoice_number, t.shipment_id, t.client_id, t.subtotal, t.tax_amount, t.total_amount, t.amount_paid, ${invoiceBalanceSql("t")} AS balance,
     ${invoiceDisplayStatusSql("t")} AS status, t.issued_on, t.due_on, t.paid_at, t.payment_bank_name, t.payer_account_number, t.payer_iban, t.payment_reference,

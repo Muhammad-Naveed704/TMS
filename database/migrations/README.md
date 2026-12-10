@@ -1,6 +1,6 @@
 # Future database migrations
 
-Add each new database change as a numbered SQL file. The next available number is `0014_description.sql`.
+Add each new database change as a numbered SQL file. The next available number is `0015_description.sql`.
 Run `npm run tms:migrate` to apply all pending files in filename order. The command
 also applies the existing `database/workshop.sql` as migration `0001_workshop.sql`.
 
@@ -20,4 +20,4 @@ mechanic and parts / labour cost (`0009_maintenance_details.sql`), and the tyres
 worked on per job card with serial numbers and warranty (`0010_maintenance_tyres.sql`), and the
 workshop job card details (workshop, mechanic, odometer, systems) with an itemised MRER book:
 line items of parts, labour, outside work, oil, tyres with qty x rate, tax and discount
-(`0011_workshop_mrer_book.sql`), and Company Admins may approve MRERs (`0012_workshop_approve_admins.sql`), and a sole approver may self-approve a flagged MRER (`0013_workshop_self_approval.sql`).
+(`0011_workshop_mrer_book.sql`), and Company Admins may approve MRERs (`0012_workshop_approve_admins.sql`), and a sole approver may self-approve a flagged MRER (`0013_workshop_self_approval.sql`), and a photo per driver for the ID card (`0014_driver_photos.sql`).
