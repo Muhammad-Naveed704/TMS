@@ -195,7 +195,7 @@ function Segmented<T extends string>({ id, value, options, onChange, size = "md"
         return (
           <button key={option.value} type="button" role="radio" aria-checked={on} title={option.title} onClick={() => onChange(option.value)}
             className={cn("relative z-0 whitespace-nowrap rounded-lg font-semibold transition-colors", size === "sm" ? "h-7 px-3 text-xs" : "h-8 px-3 text-[13px]", on ? "text-white" : "text-slate-600 hover:text-slate-900")}>
-            {on && <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 -z-10 rounded-lg bg-[#0f5448] shadow-sm" />}
+            {on && <motion.span layoutId={`seg-${id}`} transition={{ type: "spring", stiffness: 420, damping: 34 }} className="absolute inset-0 -z-10 rounded-lg bg-(--fp-bg-0f5448) shadow-sm" />}
             {option.label}
           </button>
         );
@@ -241,8 +241,8 @@ function Metric({
       className={cn(
         "group relative overflow-hidden rounded-[22px] border p-5 transition-transform",
         featured
-          ? "border-[#0f5448] bg-[#0f5448] text-white"
-          : "border-slate-200 bg-white text-slate-900 hover:-translate-y-0.5 hover:shadow-md",
+          ? "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448) text-white"
+          : "border-slate-200 bg-surface text-slate-900 hover:-translate-y-0.5 hover:shadow-md",
       )}
     >
       <div className="flex items-start justify-between">
@@ -275,7 +275,7 @@ function Metric({
       <p
         className={cn(
           "mt-5 text-[13px] font-bold",
-          featured ? "text-emerald-50" : "text-slate-500",
+          featured ? "text-fixed-emerald-50" : "text-slate-500",
         )}
       >
         {label}
@@ -284,7 +284,7 @@ function Metric({
       <p
         className={cn(
           "mt-2 text-xs",
-          featured ? "text-emerald-50/85" : "text-slate-500",
+          featured ? "text-fixed-emerald-50/85" : "text-slate-500",
         )}
       >
         {note}
@@ -304,7 +304,7 @@ function DashboardTooltip({ active, payload }: { active?: boolean; payload?: Arr
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
   return (
-    <div className="min-w-[190px] rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
+    <div className="min-w-[190px] rounded-xl border border-slate-200 bg-surface/95 p-3 text-xs shadow-xl backdrop-blur">
       <p className="mb-2 font-semibold text-slate-900">{row.day}{row.partial ? ` · ${t("not complete")}` : ""}</p>
       <p className="flex justify-between gap-4"><span className="text-slate-500">{t("Income (delivered)")}</span><b className="tabular-nums text-slate-900">{currency(row.revenue)}</b></p>
       <p className="mt-1 flex justify-between gap-4"><span className="text-slate-500">{t("Deliveries")}</span><b className="tabular-nums text-slate-900">{row.delivered}</b></p>
@@ -459,13 +459,13 @@ export function ExecutiveDashboard() {
             type="button"
             onClick={() => setCreatingBooking(false)}
             aria-label={t("Back to dashboard")}
-            className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]"
+            className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-45665d) transition hover:bg-(--fp-bg-f2f7f5)"
           >
             <ArrowLeft size={17} className="rtl:rotate-180" />
           </button>
           <div>
-            <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t("New booking")}</h2>
-            <p className="mt-1 text-sm text-[#789088]">{t("Select a customer and route to create the booking. Other details can be added later.")}</p>
+            <h2 className="text-2xl font-bold tracking-[-.035em] text-(--fp-tx-102d27)">{t("New booking")}</h2>
+            <p className="mt-1 text-sm text-(--fp-tx-789088)">{t("Select a customer and route to create the booking. Other details can be added later.")}</p>
           </div>
         </header>
         <BookingDialog
@@ -487,12 +487,12 @@ export function ExecutiveDashboard() {
     // One fixed-width slot for the next step, then two icon slots, so the buttons line up row after row.
     const base = "inline-flex h-8 w-[136px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50";
     const styles = {
-      primary: "bg-[#0f5448] text-white shadow-sm hover:bg-[#0b4239]",
+      primary: "bg-(--fp-bg-0f5448) text-white shadow-sm hover:bg-(--fp-bg-0b4239)",
       success: "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
       warning: "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
-      neutral: "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+      neutral: "border border-slate-200 bg-surface text-slate-700 hover:border-slate-300 hover:bg-slate-50",
     };
-    const icon = "grid size-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800";
+    const icon = "grid size-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-surface text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800";
     const canShip = can("nav.shipments");
     const canEdit = canShip && ["pending", "assigned"].includes(shipment.status) && (!shipment.shipment_group_id || shipment.status === "pending");
     const busy = busyOrder === shipment.id;
@@ -541,7 +541,7 @@ export function ExecutiveDashboard() {
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         aria-label={t("Dashboard")}
-        className="rounded-2xl border border-[#dce8e3] bg-white shadow-sm"
+        className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface shadow-sm"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3 py-2.5 sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -591,14 +591,14 @@ export function ExecutiveDashboard() {
             <button
               type="button"
               onClick={() => setCreatingBooking(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0f5448] px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] active:scale-[.98]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-(--fp-bg-0f5448) px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) active:scale-[.98]"
             >
               <Plus size={16} />
               {t("New booking")}
             </button>
           </div>
         </div>
-        <div role="group" aria-label={t("Filters")} className="flex flex-wrap items-center gap-1.5 border-t border-[#edf2ef] px-3 py-2.5 sm:px-4">
+        <div role="group" aria-label={t("Filters")} className="flex flex-wrap items-center gap-1.5 border-t border-(--fp-ln-edf2ef) px-3 py-2.5 sm:px-4">
           {([
             ["origin", "All from-cities", data.options.hubs.map((x) => ({ value: x, label: x }))],
             ["corridor", "All routes", data.options.corridors.map((x) => ({ value: x, label: x.replace(">", " → ") }))],
@@ -614,7 +614,7 @@ export function ExecutiveDashboard() {
               onValueChange={(value) => setFilter(key, value)}
               options={[{ value: "", label: t(placeholder) }, ...options]}
               containerClassName="w-auto"
-              className={cn("h-9 max-w-[220px] rounded-xl transition", filters[key] ? "border-[#0f5448] bg-[#edf7f4] font-semibold text-[#0f5448] ring-2 ring-[#0f5448]/10 [&_svg]:text-[#0f5448]" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}
+              className={cn("h-9 max-w-[220px] rounded-xl transition", filters[key] ? "border-(--fp-ln-0f5448) bg-(--fp-bg-edf7f4) font-semibold text-(--fp-tx-0f5448) ring-2 ring-(--fp-ln-0f5448)/10 [&_svg]:text-(--fp-tx-0f5448)" : "border-slate-200 bg-surface text-slate-700 hover:border-slate-300")}
             />
           ))}
           {activeFilters > 0 && (
@@ -693,7 +693,7 @@ export function ExecutiveDashboard() {
           initial="hidden"
           animate="visible"
           transition={{ delay: 0.24 }}
-          className="overflow-hidden rounded-[18px] border border-[#dfe8e4] bg-white"
+          className="overflow-hidden rounded-[18px] border border-(--fp-ln-dfe8e4) bg-surface"
         >
           <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
@@ -787,8 +787,8 @@ export function ExecutiveDashboard() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-500">
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-gradient-to-b from-orange-400 to-orange-600" />{chartMode === "revenue" ? t("Income") : t("Bookings")}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-gradient-to-b from-[#14806c] to-[#0b4239]" />{t("Best {period}", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") })}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-gradient-to-b from-orange-400 to-orange-solid" />{chartMode === "revenue" ? t("Income") : t("Bookings")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-gradient-to-b from-(--fp-bg-14806c) to-(--fp-bg-0b4239)" />{t("Best {period}", { period: chartGranularity === "day" ? t("day") : chartGranularity === "week" ? t("week") : t("month") })}</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t border-dashed border-slate-400" />{t("Average")}</span>
             {chartData.some((item) => item.partial) && <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-orange-200" />{t("Not complete (cut by the date range)")}</span>}
           </div>
@@ -798,18 +798,18 @@ export function ExecutiveDashboard() {
           initial="hidden"
           animate="visible"
           transition={{ delay: 0.3 }}
-          className="rounded-[24px] border border-[#dfe8e4] bg-white p-5"
+          className="rounded-[24px] border border-(--fp-ln-dfe8e4) bg-surface p-5"
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-semibold text-[#153d34]">
+              <h3 className="text-base font-semibold text-(--fp-tx-153d34)">
                 {t("Right now")}
               </h3>
-              <p className="mt-1 text-xs text-[#789088]">
+              <p className="mt-1 text-xs text-(--fp-tx-789088)">
                 {t("Live status")}
               </p>
             </div>
-            <span className="grid size-10 place-items-center rounded-xl bg-[#f2f6f4] text-[#5f7e75]">
+            <span className="grid size-10 place-items-center rounded-xl bg-(--fp-bg-f2f6f4) text-(--fp-tx-5f7e75)">
               <Fuel size={19} />
             </span>
           </div>
@@ -820,13 +820,13 @@ export function ExecutiveDashboard() {
                 value: data.fleet.on_route,
                 // out-of-service trucks cannot go on a trip
                 total: Math.max(data.fleet.total - data.fleet.offline, 1),
-                color: "bg-[#0f5448]",
+                color: "bg-(--fp-bg-0f5448)",
               },
               {
                 label: "Available drivers",
                 value: data.drivers.available,
                 total: data.drivers.total,
-                color: "bg-[#ef6c3b]",
+                color: "bg-(--fp-bg-ef6c3b)",
               },
               {
                 label: "Delivered today",
@@ -838,15 +838,15 @@ export function ExecutiveDashboard() {
             ].map((item) => (
               <div key={item.label}>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="font-bold text-[#55756c]">{t(item.label)}</span>
-                  <strong className="text-[#153d34]">
+                  <span className="font-bold text-(--fp-tx-55756c)">{t(item.label)}</span>
+                  <strong className="text-(--fp-tx-153d34)">
                     {item.value}{" "}
-                    <span className="font-medium text-[#94a8a2]">
+                    <span className="font-medium text-(--fp-tx-94a8a2)">
                       / {item.total}
                     </span>
                   </strong>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#edf3f1]">
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)">
                   <motion.div
                     initial={{ width: 0 }}
                     animate={{
@@ -859,19 +859,19 @@ export function ExecutiveDashboard() {
               </div>
             ))}
           </div>
-          <div className="mt-6 rounded-2xl bg-gradient-to-br from-[#ecf8f4] to-[#f7fbfa] p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-[#6b8d83]">
+          <div className="mt-6 rounded-2xl bg-gradient-to-br from-(--fp-bg-ecf8f4) to-(--fp-bg-f7fbfa) p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-(--fp-tx-6b8d83)">
               {t("Driver safety average")}
             </p>
             <div className="mt-2 flex items-end justify-between">
-              <strong className="text-3xl font-bold tracking-tight text-[#0f5448]">
+              <strong className="text-3xl font-bold tracking-tight text-(--fp-tx-0f5448)">
                 {data.drivers.average_score}
               </strong>
               <Badge tone={Number(data.drivers.average_score) >= 85 ? "success" : Number(data.drivers.average_score) >= 70 ? "warning" : "danger"}>
                 {t(Number(data.drivers.average_score) >= 85 ? "Excellent" : Number(data.drivers.average_score) >= 70 ? "Good" : "Needs attention")}
               </Badge>
             </div>
-            <p className="mt-3 text-xs text-[#789088]">
+            <p className="mt-3 text-xs text-(--fp-tx-789088)">
               {t("{count} drivers close to daily driving-hours limit.", { count: data.drivers.hours_alerts })}
             </p>
           </div>
@@ -883,27 +883,27 @@ export function ExecutiveDashboard() {
         initial="hidden"
         animate="visible"
         transition={{ delay: 0.34 }}
-        className="overflow-hidden rounded-[24px] border border-[#dfe8e4] bg-white"
+        className="overflow-hidden rounded-[24px] border border-(--fp-ln-dfe8e4) bg-surface"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf2ef] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--fp-ln-edf2ef) px-5 py-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
             <div>
-              <h3 className="text-base font-semibold text-[#153d34]">
+              <h3 className="text-base font-semibold text-(--fp-tx-153d34)">
                 {t("Orders in this period")}
               </h3>
-              <p className="mt-1 text-xs text-[#789088]">
+              <p className="mt-1 text-xs text-(--fp-tx-789088)">
                 {t("{count} orders match the selected period and filters", { count: data.recentTotal.toLocaleString() })}
               </p>
             </div>
             <div className="relative w-72 max-w-full">
-              <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#54736b]" />
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-(--fp-tx-54736b)" />
               <input
                 type="search"
                 aria-label={t("Search orders")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={t("Search orders")}
-                className="h-9 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm text-[#153d34] outline-none focus:border-[#66a595] focus:ring-2 focus:ring-emerald-100"
+                className="h-9 w-full rounded-xl border border-(--fp-ln-dce8e3) bg-(--fp-bg-f7faf9) ps-9 pe-3 text-sm text-(--fp-tx-153d34) outline-none focus:border-(--fp-ln-66a595) focus:ring-2 focus:ring-emerald-100"
               />
             </div>
           </div>
@@ -917,7 +917,7 @@ export function ExecutiveDashboard() {
               containerClassName="w-auto"
               className="h-9 min-w-[130px] capitalize"
             />
-            <button onClick={exportCsv} disabled={exporting || !data.recentTotal} className="inline-flex h-9 items-center gap-2 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#45665d] disabled:opacity-50">
+            <button onClick={exportCsv} disabled={exporting || !data.recentTotal} className="inline-flex h-9 items-center gap-2 rounded-xl border border-(--fp-ln-dce8e3) px-3 text-xs font-bold text-(--fp-tx-45665d) disabled:opacity-50">
               {exporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
               {t("Export")}
             </button>
@@ -935,7 +935,7 @@ export function ExecutiveDashboard() {
         >
           <table className="w-full min-w-[980px] text-start">
             <thead className="sticky top-0 z-10">
-              <tr className="bg-[#f7faf9] text-[11px] font-semibold uppercase tracking-[.09em] text-[#86a099]">
+              <tr className="bg-(--fp-bg-f7faf9) text-[11px] font-semibold uppercase tracking-[.09em] text-(--fp-tx-86a099)">
                 <th className="px-5 py-3.5 text-start">{t("Order & bilty")}</th>
                 <th className="px-4 py-3.5 text-start">{t("Customer & route")}</th>
                 <th className="px-4 py-3.5 text-start">{t("Truck & driver")}</th>
@@ -945,12 +945,12 @@ export function ExecutiveDashboard() {
                 <th className="px-5 py-3.5 text-start">{t("Action")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#edf2ef]">
+            <tbody className="divide-y divide-(--fp-ln-edf2ef)">
               {visibleShipments.map((shipment) => (
                 <tr
                   key={shipment.id}
                   onClick={canViewOrders ? (event) => openOrder(shipment, event.currentTarget.querySelector("button")) : undefined}
-                  className={cn("group transition", canViewOrders && "cursor-pointer hover:bg-[#edf7f4] focus-within:bg-[#edf7f4]")}
+                  className={cn("group transition", canViewOrders && "cursor-pointer hover:bg-(--fp-bg-edf7f4) focus-within:bg-(--fp-bg-edf7f4)")}
                 >
                   <td className="px-5 py-4">
                     {canViewOrders ? (
@@ -960,49 +960,49 @@ export function ExecutiveDashboard() {
                           event.stopPropagation();
                           openOrder(shipment, event.currentTarget);
                         }}
-                        className="rounded-sm text-start text-sm font-semibold text-[#0f5448] group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
+                        className="rounded-sm text-start text-sm font-semibold text-(--fp-tx-0f5448) group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--fp-ln-0f5448)"
                       >
                         {shipment.shipment_number}
                       </button>
                     ) : (
-                      <span className="text-sm font-semibold text-[#163e35]">{shipment.shipment_number}</span>
+                      <span className="text-sm font-semibold text-(--fp-tx-163e35)">{shipment.shipment_number}</span>
                     )}
                     <CopyButton value={shipment.shipment_number} label={t("Order no. copied")} className="ms-1 align-middle" />
-                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-[#8ca19b]">
+                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-(--fp-tx-8ca19b)">
                       <span>{shipment.consignment_number}</span><CopyButton value={shipment.consignment_number} label={t("Bilty no. copied")} />
                     </p>
                   </td>
                   <td className="px-4 py-4">
-                    <p className="text-[13px] font-bold text-[#365c52]">
+                    <p className="text-[13px] font-bold text-(--fp-tx-365c52)">
                       {shipment.client_name}
                     </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[#849b94]">
-                      <MapPin size={13} className="text-[#9fb2ac]" />
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-(--fp-tx-849b94)">
+                      <MapPin size={13} className="text-(--fp-tx-9fb2ac)" />
                       {shipment.origin_city} → {shipment.destination_city}
                     </p>
                   </td>
                   <td className="px-4 py-4">
-                    <p className="text-[13px] font-bold text-[#365c52]">
+                    <p className="text-[13px] font-bold text-(--fp-tx-365c52)">
                       {shipment.registration_number ?? t("Waiting for truck")}
                     </p>
-                    <p className="mt-1 text-xs text-[#849b94]">
+                    <p className="mt-1 text-xs text-(--fp-tx-849b94)">
                       {shipment.driver_name ?? t("No driver yet")}
                     </p>
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
-                      <div className="h-2 w-24 overflow-hidden rounded-full bg-[#edf3f1]">
+                      <div className="h-2 w-24 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#0f5448] to-[#3ca58d]"
+                          className="h-full rounded-full bg-gradient-to-r from-(--fp-bg-0f5448) to-(--fp-bg-3ca58d)"
                           style={{ width: `${shipment.progress}%` }}
                         />
                       </div>
-                      <span className="text-xs font-semibold text-[#55756c]">
+                      <span className="text-xs font-semibold text-(--fp-tx-55756c)">
                         {shipment.progress}%
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-sm font-semibold text-[#153d34]">
+                  <td className="px-4 py-4 text-sm font-semibold text-(--fp-tx-153d34)">
                     {currency(shipment.freight_amount)}
                   </td>
                   <td className="px-4 py-4">
@@ -1025,10 +1025,10 @@ export function ExecutiveDashboard() {
                 </tr>
               ))}
               {!visibleShipments.length && (
-                <tr><td colSpan={7} className="py-14 text-center text-sm font-semibold text-[#789088]">{refreshing ? t("Loading…") : t("No orders match these filters.")}</td></tr>
+                <tr><td colSpan={7} className="py-14 text-center text-sm font-semibold text-(--fp-tx-789088)">{refreshing ? t("Loading…") : t("No orders match these filters.")}</td></tr>
               )}
               {loadingMore && (
-                <tr><td colSpan={7} className="py-4 text-center text-xs font-semibold text-[#789088]">{t("Loading…")}</td></tr>
+                <tr><td colSpan={7} className="py-4 text-center text-xs font-semibold text-(--fp-tx-789088)">{t("Loading…")}</td></tr>
               )}
             </tbody>
           </table>
@@ -1071,11 +1071,11 @@ function DashboardOrderView({ order, onClose, onChanged }: { order: LiveShipment
 
   return (
     <div className="space-y-4">
-      <header className="flex items-center gap-3 rounded-2xl border border-[#dce8e3] bg-white px-4 py-3">
-        <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#dce8e3] px-3 text-sm font-semibold text-[#31584f] hover:bg-[#f2f7f5]">
+      <header className="flex items-center gap-3 rounded-2xl border border-(--fp-ln-dce8e3) bg-surface px-4 py-3">
+        <button type="button" onClick={onClose} className="inline-flex h-9 items-center gap-2 rounded-lg border border-(--fp-ln-dce8e3) px-3 text-sm font-semibold text-(--fp-tx-31584f) hover:bg-(--fp-bg-f2f7f5)">
           <ArrowLeft size={16} className="rtl:rotate-180" />{t("Back to dashboard")}
         </button>
-        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-[#153d34]">{order.shipment_number}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold text-(--fp-tx-153d34)">{order.shipment_number}</h2>
       </header>
       {detail ? (
         <ShipmentDetailPage
@@ -1094,7 +1094,7 @@ function DashboardOrderView({ order, onClose, onChanged }: { order: LiveShipment
       ) : error ? (
         <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</p>
       ) : (
-        <p role="status" className="flex min-h-32 items-center justify-center gap-2 rounded-2xl border border-[#dce8e3] bg-white text-sm text-[#54736b]">
+        <p role="status" className="flex min-h-32 items-center justify-center gap-2 rounded-2xl border border-(--fp-ln-dce8e3) bg-surface text-sm text-(--fp-tx-54736b)">
           <RefreshCw size={16} className="motion-safe:animate-spin" />{t("Loading shipment details…")}
         </p>
       )}

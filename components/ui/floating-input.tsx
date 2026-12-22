@@ -39,7 +39,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
       defaultValue,
       className,
       containerClassName,
-      labelBgClassName = "bg-white",
+      labelBgClassName = "bg-surface",
       leftIcon,
       rightSlot,
       hint,
@@ -92,7 +92,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
             <span
               className={cn(
                 "pointer-events-none absolute start-3.5 top-1/2 z-10 -translate-y-1/2 transition-colors duration-200",
-                focused ? "text-[#0f5448]" : "text-[#7d978f]",
+                focused ? "text-(--fp-tx-0f5448)" : "text-(--fp-tx-7d978f)",
               )}
             >
               {leftIcon}
@@ -120,11 +120,11 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
               onWheel?.(e);
             }}
             className={cn(
-              "placeholder:font-medium placeholder:text-[#a9bbb5]",
-              "peer h-12 w-full rounded-[10px] border-[1.5px] bg-white px-3.5 text-sm font-semibold text-[#102d27] outline-none transition-all duration-200 ease-out",
-              "border-[#d3e2dc] hover:border-[#9ebdb2]",
-              "focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10",
-              "disabled:cursor-not-allowed disabled:bg-[#f4f8f6] disabled:text-[#789088] disabled:opacity-75",
+              "placeholder:font-medium placeholder:text-(--fp-tx-a9bbb5)",
+              "peer h-12 w-full rounded-[10px] border-[1.5px] bg-surface px-3.5 text-sm font-semibold text-(--fp-tx-102d27) outline-none transition-all duration-200 ease-out",
+              "border-(--fp-ln-d3e2dc) hover:border-(--fp-ln-9ebdb2)",
+              "focus:border-(--fp-ln-0f5448) focus:ring-4 focus:ring-(--fp-ln-0f5448)/10",
+              "disabled:cursor-not-allowed disabled:bg-(--fp-bg-f4f8f6) disabled:text-(--fp-tx-789088) disabled:opacity-75",
               error &&
                 "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15",
               leftIcon && "ps-10",
@@ -147,19 +147,19 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
                     error
                       ? "text-rose-600"
                       : focused
-                        ? "text-[#0f5448]"
-                        : "text-[#4a6d64]",
+                        ? "text-(--fp-tx-0f5448)"
+                        : "text-(--fp-tx-4a6d64)",
                   )
-                : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
+                : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-(--fp-tx-6f8a82)",
               // CSS peer fallback for uncontrolled inputs
-              "peer-focus:start-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-[#0f5448]",
+              "peer-focus:start-3 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-(--fp-tx-0f5448)",
               "peer-[:not(:placeholder-shown)]:start-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold",
-              floated || "peer-focus:bg-white peer-[:not(:placeholder-shown)]:bg-white",
+              floated || "peer-focus:bg-surface peer-[:not(:placeholder-shown)]:bg-surface",
             )}
           >
             {label}
             {props.required && (
-              <span className="ms-0.5 text-[#ef6c3b]" aria-hidden="true">
+              <span className="ms-0.5 text-(--fp-tx-ef6c3b)" aria-hidden="true">
                 *
               </span>
             )}
@@ -171,7 +171,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
               tabIndex={-1}
               aria-label={showPassword ? t("Hide password") : t("Show password")}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute end-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-[#789088] transition hover:bg-[#edf7f4] hover:text-[#0f5448]"
+              className="absolute end-3 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-(--fp-tx-789088) transition hover:bg-(--fp-bg-edf7f4) hover:text-(--fp-tx-0f5448)"
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -188,7 +188,7 @@ export const FloatingInput = forwardRef<HTMLInputElement, FloatingInputProps>(
           <p
             className={cn(
               "mt-1.5 px-1 text-[11.5px] font-semibold",
-              error ? "text-rose-600" : "text-[#789088]",
+              error ? "text-rose-600" : "text-(--fp-tx-789088)",
             )}
           >
             {error ?? hint}
@@ -220,7 +220,7 @@ export const FloatingTextarea = forwardRef<
     defaultValue,
     className,
     containerClassName,
-    labelBgClassName = "bg-white",
+    labelBgClassName = "bg-surface",
     hint,
     error,
     disabled,
@@ -265,11 +265,11 @@ export const FloatingTextarea = forwardRef<
             onBlur?.(e);
           }}
           className={cn(
-            "placeholder:font-medium placeholder:text-[#a9bbb5]",
-            "peer min-h-[96px] w-full resize-y rounded-[10px] border-[1.5px] bg-white px-3.5 py-3 text-sm font-semibold text-[#102d27] outline-none transition-all duration-200 ease-out",
-            "border-[#d3e2dc] hover:border-[#9ebdb2]",
-            "focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10",
-            "disabled:cursor-not-allowed disabled:bg-[#f4f8f6] disabled:text-[#789088] disabled:opacity-75",
+            "placeholder:font-medium placeholder:text-(--fp-tx-a9bbb5)",
+            "peer min-h-[96px] w-full resize-y rounded-[10px] border-[1.5px] bg-surface px-3.5 py-3 text-sm font-semibold text-(--fp-tx-102d27) outline-none transition-all duration-200 ease-out",
+            "border-(--fp-ln-d3e2dc) hover:border-(--fp-ln-9ebdb2)",
+            "focus:border-(--fp-ln-0f5448) focus:ring-4 focus:ring-(--fp-ln-0f5448)/10",
+            "disabled:cursor-not-allowed disabled:bg-(--fp-bg-f4f8f6) disabled:text-(--fp-tx-789088) disabled:opacity-75",
             error &&
               "border-rose-400 focus:border-rose-500 focus:ring-rose-500/15",
             className,
@@ -288,17 +288,17 @@ export const FloatingTextarea = forwardRef<
                   error
                     ? "text-rose-600"
                     : focused
-                      ? "text-[#0f5448]"
-                      : "text-[#4a6d64]",
+                      ? "text-(--fp-tx-0f5448)"
+                      : "text-(--fp-tx-4a6d64)",
                 )
-              : "top-3.5 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
-            "peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:bg-white peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-[#0f5448]",
-            "peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:bg-white peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold",
+              : "top-3.5 bg-transparent px-0.5 text-[13.5px] font-semibold text-(--fp-tx-6f8a82)",
+            "peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:rounded peer-focus:bg-surface peer-focus:px-1.5 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-(--fp-tx-0f5448)",
+            "peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:rounded peer-[:not(:placeholder-shown)]:bg-surface peer-[:not(:placeholder-shown)]:px-1.5 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold",
           )}
         >
           {label}
           {props.required && (
-            <span className="ms-0.5 text-[#ef6c3b]" aria-hidden="true">
+            <span className="ms-0.5 text-(--fp-tx-ef6c3b)" aria-hidden="true">
               *
             </span>
           )}
@@ -309,7 +309,7 @@ export const FloatingTextarea = forwardRef<
         <p
           className={cn(
             "mt-1.5 px-1 text-[11.5px] font-semibold",
-            error ? "text-rose-600" : "text-[#789088]",
+            error ? "text-rose-600" : "text-(--fp-tx-789088)",
           )}
         >
           {error ?? hint}

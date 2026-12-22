@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { LanguageProvider } from "@/components/i18n/language-provider";
 import { LanguageToaster } from "@/components/layout/language-toaster";
+import { ThemeProvider, themeScript } from "@/components/theme/theme-provider";
 import "./globals.css";
 
 // English: Geist.
@@ -20,8 +21,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning>
+      {/* Sets the dark theme before the first paint (see the Next.js "Preventing Flash" guide). */}
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body suppressHydrationWarning className={`${geist.variable} ${geistMono.variable} ${urdu.variable}`}>
-        <LanguageProvider><AuthProvider><AppShell>{children}</AppShell></AuthProvider><LanguageToaster /></LanguageProvider>
+        <LanguageProvider><ThemeProvider><AuthProvider><AppShell>{children}</AppShell></AuthProvider><LanguageToaster /></ThemeProvider></LanguageProvider>
       </body>
     </html>
   );

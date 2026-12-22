@@ -162,24 +162,24 @@ export function PhotoCropDialog({ file, onDone, onCancel }: { file: Blob; onDone
 
   return <Dialog.Root open onOpenChange={(open) => !open && !saving && onCancel()}>
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-[60] bg-[#082d27]/60 backdrop-blur-sm" />
-      <Dialog.Content onKeyDown={onKeyDown} className="fixed inset-x-3 top-[4vh] z-[60] mx-auto max-h-[92vh] max-w-[640px] overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
-        <div className="flex items-start gap-3 border-b border-[#edf2ef] px-5 py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f5f1] text-[#0f5448]"><Crop size={18} /></span>
+      <Dialog.Overlay className="fixed inset-0 z-[60] bg-(--fp-bg-082d27)/60 backdrop-blur-sm" />
+      <Dialog.Content onKeyDown={onKeyDown} className="fixed inset-x-3 top-[4vh] z-[60] mx-auto max-h-[92vh] max-w-[640px] overflow-y-auto rounded-[24px] bg-surface shadow-2xl outline-none">
+        <div className="flex items-start gap-3 border-b border-(--fp-ln-edf2ef) px-5 py-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)"><Crop size={18} /></span>
           <div className="min-w-0 flex-1">
-            <Dialog.Title className="text-[17px] font-bold text-[#102d27]">{t("Crop photo")}</Dialog.Title>
-            <Dialog.Description className="mt-0.5 text-xs text-[#789088]">{t("Drag the photo to move it. Zoom so the face fills the oval.")}</Dialog.Description>
+            <Dialog.Title className="text-[17px] font-bold text-(--fp-tx-102d27)">{t("Crop photo")}</Dialog.Title>
+            <Dialog.Description className="mt-0.5 text-xs text-(--fp-tx-789088)">{t("Drag the photo to move it. Zoom so the face fills the oval.")}</Dialog.Description>
           </div>
-          <Dialog.Close disabled={saving} aria-label={t("Close")} className="grid size-9 shrink-0 place-items-center rounded-xl text-[#54736b] hover:bg-[#f2f7f5]"><X size={17} /></Dialog.Close>
+          <Dialog.Close disabled={saving} aria-label={t("Close")} className="grid size-9 shrink-0 place-items-center rounded-xl text-(--fp-tx-54736b) hover:bg-(--fp-bg-f2f7f5)"><X size={17} /></Dialog.Close>
         </div>
 
         <div className="grid gap-5 p-5 sm:grid-cols-[auto_1fr]">
-          <div className="relative mx-auto w-full max-w-[280px] overflow-hidden rounded-2xl bg-[#e9efed] shadow-inner" style={{ aspectRatio: `${VW} / ${VH}` }}>
-            {!image && <div className="absolute inset-0 grid place-items-center text-[#789088]"><RefreshCw size={22} className="animate-spin" /></div>}
+          <div className="relative mx-auto w-full max-w-[280px] overflow-hidden rounded-2xl bg-(--fp-bg-e9efed) shadow-inner" style={{ aspectRatio: `${VW} / ${VH}` }}>
+            {!image && <div className="absolute inset-0 grid place-items-center text-(--fp-tx-789088)"><RefreshCw size={22} className="animate-spin" /></div>}
             <canvas ref={main} tabIndex={0} aria-label={t("Crop area. Drag or use the arrow keys to move, + and - to zoom.")}
               onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
               onWheel={(e) => { const p = local(e); zoomAt(view.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), p.x, p.y); }}
-              className={cn("size-full touch-none cursor-grab outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-[#0f5448]", !image && "invisible")} />
+              className={cn("size-full touch-none cursor-grab outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-(--fp-ln-0f5448)", !image && "invisible")} />
             {/* guides: rule of thirds + face oval */}
             <svg className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="none">
               <defs><mask id="face-hole"><rect width={VW} height={VH} fill="white" /><ellipse cx={VW / 2} cy={VH * 0.42} rx={VW * 0.3} ry={VH * 0.28} fill="black" /></mask></defs>
@@ -191,32 +191,32 @@ export function PhotoCropDialog({ file, onDone, onCancel }: { file: Blob; onDone
           </div>
 
           <div className="flex min-w-0 flex-col gap-5">
-            <div className="flex items-center gap-3 rounded-2xl border border-[#e3ece8] bg-[#f7faf9] p-3">
-              <canvas ref={small} className="h-[80px] w-[64px] shrink-0 rounded-lg bg-white shadow-[0_2px_6px_rgba(16,45,39,.18)] ring-2 ring-white" />
-              <div className="min-w-0"><p className="text-sm font-semibold text-[#102d27]">{t("On the ID card")}</p><p className="mt-0.5 text-[11px] leading-snug text-[#789088]">{t("This is how the photo will look on the card.")}</p></div>
+            <div className="flex items-center gap-3 rounded-2xl border border-(--fp-ln-e3ece8) bg-(--fp-bg-f7faf9) p-3">
+              <canvas ref={small} className="h-[80px] w-[64px] shrink-0 rounded-lg bg-surface shadow-[0_2px_6px_rgba(16,45,39,.18)] ring-2 ring-surface" />
+              <div className="min-w-0"><p className="text-sm font-semibold text-(--fp-tx-102d27)">{t("On the ID card")}</p><p className="mt-0.5 text-[11px] leading-snug text-(--fp-tx-789088)">{t("This is how the photo will look on the card.")}</p></div>
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-[#45665d]"><span>{t("Zoom")}</span><span className="tabular-nums text-[#0f5448]">{Math.round(view.zoom * 100)}%</span></div>
+              <div className="mb-2 flex items-center justify-between text-xs font-semibold text-(--fp-tx-45665d)"><span>{t("Zoom")}</span><span className="tabular-nums text-(--fp-tx-0f5448)">{Math.round(view.zoom * 100)}%</span></div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => zoomAt(view.zoom - 0.25)} disabled={!image || view.zoom <= 1} aria-label={t("Zoom out")} className="grid size-8 shrink-0 place-items-center rounded-lg border border-[#dce8e3] text-[#45665d] hover:bg-[#f2f7f5] disabled:opacity-40"><Minus size={14} /></button>
-                <input type="range" min={1} max={MAX_ZOOM} step={0.01} value={view.zoom} disabled={!image} onChange={(e) => zoomAt(Number(e.target.value))} aria-label={t("Zoom")} className="h-1.5 w-full cursor-pointer accent-[#0f5448]" />
-                <button type="button" onClick={() => zoomAt(view.zoom + 0.25)} disabled={!image || view.zoom >= MAX_ZOOM} aria-label={t("Zoom in")} className="grid size-8 shrink-0 place-items-center rounded-lg border border-[#dce8e3] text-[#45665d] hover:bg-[#f2f7f5] disabled:opacity-40"><Plus size={14} /></button>
+                <button type="button" onClick={() => zoomAt(view.zoom - 0.25)} disabled={!image || view.zoom <= 1} aria-label={t("Zoom out")} className="grid size-8 shrink-0 place-items-center rounded-lg border border-(--fp-ln-dce8e3) text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-40"><Minus size={14} /></button>
+                <input type="range" min={1} max={MAX_ZOOM} step={0.01} value={view.zoom} disabled={!image} onChange={(e) => zoomAt(Number(e.target.value))} aria-label={t("Zoom")} className="h-1.5 w-full cursor-pointer accent-(--fp-bg-0f5448)" />
+                <button type="button" onClick={() => zoomAt(view.zoom + 0.25)} disabled={!image || view.zoom >= MAX_ZOOM} aria-label={t("Zoom in")} className="grid size-8 shrink-0 place-items-center rounded-lg border border-(--fp-ln-dce8e3) text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-40"><Plus size={14} /></button>
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => rotate(-1)} disabled={!image} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#dce8e3] text-xs font-semibold text-[#45665d] hover:bg-[#f2f7f5] disabled:opacity-40"><RotateCcw size={14} />{t("Left")}</button>
-              <button type="button" onClick={() => rotate(1)} disabled={!image} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#dce8e3] text-xs font-semibold text-[#45665d] hover:bg-[#f2f7f5] disabled:opacity-40"><RotateCw size={14} />{t("Right")}</button>
-              <button type="button" onClick={() => setView({ zoom: 1, x: 0, y: 0 })} disabled={!image} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#dce8e3] text-xs font-semibold text-[#45665d] hover:bg-[#f2f7f5] disabled:opacity-40"><RefreshCw size={13} />{t("Reset")}</button>
+              <button type="button" onClick={() => rotate(-1)} disabled={!image} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-(--fp-ln-dce8e3) text-xs font-semibold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-40"><RotateCcw size={14} />{t("Left")}</button>
+              <button type="button" onClick={() => rotate(1)} disabled={!image} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-(--fp-ln-dce8e3) text-xs font-semibold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-40"><RotateCw size={14} />{t("Right")}</button>
+              <button type="button" onClick={() => setView({ zoom: 1, x: 0, y: 0 })} disabled={!image} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-(--fp-ln-dce8e3) text-xs font-semibold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-40"><RefreshCw size={13} />{t("Reset")}</button>
             </div>
-            <p className="text-[11px] leading-snug text-[#91a49f]">{t("Tip: use the mouse wheel or pinch to zoom, and the arrow keys to nudge.")}</p>
+            <p className="text-[11px] leading-snug text-(--fp-tx-91a49f)">{t("Tip: use the mouse wheel or pinch to zoom, and the arrow keys to nudge.")}</p>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#edf2ef] px-5 py-4">
-          <Dialog.Close asChild><button type="button" disabled={saving} className="inline-flex h-11 items-center rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]">{t("Cancel")}</button></Dialog.Close>
-          <button type="button" onClick={apply} disabled={!image || saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-60">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Use this photo")}</button>
+        <div className="flex justify-end gap-2 border-t border-(--fp-ln-edf2ef) px-5 py-4">
+          <Dialog.Close asChild><button type="button" disabled={saving} className="inline-flex h-11 items-center rounded-xl border border-(--fp-ln-dce8e3) px-4 text-sm font-bold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5)">{t("Cancel")}</button></Dialog.Close>
+          <button type="button" onClick={apply} disabled={!image || saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white transition hover:bg-(--fp-bg-0b4239) disabled:opacity-60">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t("Use this photo")}</button>
         </div>
       </Dialog.Content>
     </Dialog.Portal>
@@ -274,25 +274,25 @@ export function DriverPhotoField({ current, name, onChange, disabled }: {
   }
 
   const initials = name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
-  const button = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#cfe0da] bg-white px-3 text-xs font-semibold text-[#0f5448] transition hover:border-[#0f5448] disabled:opacity-60";
+  const button = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-(--fp-ln-cfe0da) bg-surface px-3 text-xs font-semibold text-(--fp-tx-0f5448) transition hover:border-(--fp-ln-0f5448) disabled:opacity-60";
   return <div
     onDragEnter={(e) => { e.preventDefault(); if (!disabled) setOver(true); }}
     onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = disabled ? "none" : "copy"; }}
     onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
     onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); }}
-    className={cn("flex items-center gap-4 rounded-2xl border-[1.5px] border-dashed p-3 transition", over ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#d3e2dc] bg-[#fafcfb]")}
+    className={cn("flex items-center gap-4 rounded-2xl border-[1.5px] border-dashed p-3 transition", over ? "border-(--fp-ln-0f5448) bg-(--fp-bg-edf7f4)" : "border-(--fp-ln-d3e2dc) bg-(--fp-bg-fafcfb)")}
   >
     <button type="button" disabled={disabled || busy} onClick={() => (preview ? recrop() : input.current?.click())} aria-label={preview ? t("Crop photo") : t("Add photo")}
-      className="group relative grid h-[100px] w-[80px] shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-[#d9ece6] to-[#b9d8ce] text-2xl font-black text-[#0f5448] ring-2 ring-white shadow-[0_2px_8px_rgba(16,45,39,.15)] disabled:cursor-not-allowed">
+      className="group relative grid h-[100px] w-[80px] shrink-0 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-(--fp-bg-d9ece6) to-(--fp-bg-b9d8ce) text-2xl font-black text-(--fp-tx-0f5448) ring-2 ring-surface shadow-[0_2px_8px_rgba(16,45,39,.15)] disabled:cursor-not-allowed">
       {/* eslint-disable-next-line @next/next/no-img-element -- auth-protected API image or local blob preview */}
       {preview ? <img src={preview} alt={name || t("Driver photo")} className="size-full object-cover" onError={() => setPreview(null)} /> : initials}
-      <span className={cn("absolute inset-0 grid place-items-center bg-[#0b2a24]/55 text-white opacity-0 transition group-hover:opacity-100", (over || busy) && "opacity-100")}>
+      <span className={cn("absolute inset-0 grid place-items-center bg-(--fp-bg-0b2a24)/55 text-white opacity-0 transition group-hover:opacity-100", (over || busy) && "opacity-100")}>
         {busy ? <RefreshCw size={20} className="animate-spin" /> : preview ? <Crop size={20} /> : <Camera size={20} />}
       </span>
     </button>
     <div className="min-w-0 flex-1">
-      <p className="flex items-center gap-1.5 text-sm font-semibold text-[#102d27]"><UploadCloud size={15} className="text-[#0f5448]" />{over ? t("Drop the photo here") : t("Driver photo")}</p>
-      <p className="mt-0.5 text-[11px] leading-snug text-[#789088]">{t("Drag & drop a photo here, or click to choose. You can crop it to fit the ID card.")}</p>
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-(--fp-tx-102d27)"><UploadCloud size={15} className="text-(--fp-tx-0f5448)" />{over ? t("Drop the photo here") : t("Driver photo")}</p>
+      <p className="mt-0.5 text-[11px] leading-snug text-(--fp-tx-789088)">{t("Drag & drop a photo here, or click to choose. You can crop it to fit the ID card.")}</p>
       <div className="mt-2.5 flex flex-wrap gap-2">
         <button type="button" disabled={disabled || busy} onClick={() => input.current?.click()} className={button}><ImagePlus size={14} />{preview ? t("Change photo") : t("Upload photo")}</button>
         {preview && <button type="button" disabled={disabled || busy} onClick={recrop} className={button}><Crop size={14} />{t("Crop")}</button>}
@@ -309,7 +309,7 @@ export function DriverAvatar({ id, version, name, className }: { id: string; ver
   const url = driverPhotoUrl(id, version);
   const [broken, setBroken] = useState<string | null>(null);
   const initials = name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
-  return <span className={cn("grid shrink-0 place-items-center overflow-hidden bg-[#e8f5f1] font-bold text-[#0f5448]", className)}>
+  return <span className={cn("grid shrink-0 place-items-center overflow-hidden bg-(--fp-bg-e8f5f1) font-bold text-(--fp-tx-0f5448)", className)}>
     {/* eslint-disable-next-line @next/next/no-img-element -- auth-protected API image */}
     {url && broken !== url ? <img src={url} alt={name} loading="lazy" className="size-full object-cover" onError={() => setBroken(url)} /> : initials}
   </span>;

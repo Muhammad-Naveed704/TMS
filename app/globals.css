@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme.css";
 
 :root {
   --background: #eef4f1;
@@ -237,3 +238,66 @@ input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; appe
 .fleet-map .fleet-map-tools button + button { border-top: 1px solid #e1ebe7; }
 .fleet-map .fleet-map-tools button:hover { background: #edf6f2; }
 .fleet-map .fleet-map-tools button:focus-visible { outline: 2px solid #08745c; outline-offset: -3px; }
+
+/* Theme switch: the new theme grows in a circle from the switch (components/layout/theme-toggle.tsx),
+ * so turn off the browser's default cross-fade for that one transition. */
+html.theme-switching::view-transition-old(root),
+html.theme-switching::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* ---------- Dark theme ----------
+ * Colours of Tailwind classes are switched in app/theme.css. This block covers the hand-written CSS above,
+ * the map and the charts. Screen only: printing a page always uses the light theme.
+ */
+@media screen {
+  .dark {
+    --background: #0b1210;
+    --surface: #131c1a;
+    --surface-soft: #18221f;
+    --foreground: #e8eeec;
+    --muted: #8a9995;
+    --border: #2a3734;
+    --brand-soft: #1e2925;
+  }
+  .dark body {
+    background:
+      radial-gradient(circle at 72% -10%, rgba(47, 128, 111, .16), transparent 28rem),
+      var(--background);
+  }
+  .dark ::selection { background: #1f5a4d; color: #f4f7f6; }
+  html.dark { scrollbar-color: #2f806f #111a18; }
+  .dark ::-webkit-scrollbar-track { background: #111a18; }
+  .dark ::-webkit-scrollbar-thumb { border-color: #111a18; }
+  .dark .card { background: rgba(19, 28, 26, .96); box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 30px rgba(0, 0, 0, .22); }
+  .dark .map-grid {
+    background-color: #111a18;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  }
+  .dark .fp-skeleton { background-image: linear-gradient(90deg, #19231f 0%, #22302c 45%, #19231f 90%); }
+
+  /* Map: darken the street tiles only; trucks, routes and pins keep their colours. */
+  .dark .leaflet-container { background: #0e1614; }
+  .dark .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55); }
+  .dark .leaflet-control-attribution { background: rgba(19, 28, 26, .8) !important; color: #8a9995; }
+  .dark .leaflet-control-attribution a { color: #95d5c5; }
+  .dark .leaflet-bar a { background: #131c1a; color: #c0cbc8; border-color: #2a3734; }
+  .dark .leaflet-bar a:hover { background: #1e2a27; }
+  .dark .leaflet-popup-content-wrapper, .dark .leaflet-popup-tip { background: #131c1a; color: #e8eeec; }
+  .dark .leaflet-tooltip { background: #131c1a; color: #dbe5e2; border-color: #2a3734; }
+  .dark .leaflet-tooltip-top::before { border-top-color: #131c1a; }
+  .dark .leaflet-tooltip-bottom::before { border-bottom-color: #131c1a; }
+  .dark .fleet-map .fleet-vehicle-tooltip { color: #dbe5e2; box-shadow: 0 2px 10px rgba(0, 0, 0, .45); }
+  .dark .fleet-map .fleet-map-tools { background: #131c1a; color: #c0cbc8; border-color: #2f3b38; box-shadow: 0 3px 12px rgba(0, 0, 0, .4); }
+  .dark .fleet-map .fleet-map-tools button + button { border-top-color: #2a3734; }
+  .dark .fleet-map .fleet-map-tools button:hover { background: #1e2a27; }
+
+  /* Charts (Recharts sets these as SVG attributes; CSS wins over attributes). */
+  .dark .recharts-cartesian-grid line { stroke: #24302d; }
+  .dark .recharts-cartesian-axis-line, .dark .recharts-cartesian-axis-tick-line { stroke: #2f3b38; }
+  .dark .recharts-cartesian-axis-tick-value { fill: #8a9995; }
+  .dark .recharts-polar-grid :is(line, polygon, circle) { stroke: #24302d; }
+  .dark .recharts-rectangle.recharts-tooltip-cursor { fill: rgba(255, 255, 255, .045); }
+  .dark .recharts-default-tooltip { background: #131c1a !important; border-color: #2a3734 !important; color: #e8eeec; }
+  .dark .recharts-pie-sector path, .dark .recharts-sector { stroke: #131c1a; }
+}

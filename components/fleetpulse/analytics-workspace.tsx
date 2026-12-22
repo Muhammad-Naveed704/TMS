@@ -161,7 +161,7 @@ export function AnalyticsWorkspace() {
   const k = data?.kpis; const p = data?.previous;
   const series = useMemo(() => (data?.series ?? []).map((row) => ({ ...row, label: bucketLabel(row.bucket, data!.range.granularity, t) })), [data, t]);
   const partialNote = series.some((r) => r.partial)
-    ? <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#6b8780]"><span className="inline-block size-2.5 rounded-sm bg-[#0f5448]/45" />{t("Lighter bars: that {period} is only partly inside the dates you picked, so it is not complete.", { period: t(data!.range.granularity) })}</p>
+    ? <p className="mt-2 flex items-center gap-1.5 text-[11px] text-(--fp-tx-6b8780)"><span className="inline-block size-2.5 rounded-sm bg-(--fp-bg-0f5448)/45" />{t("Lighter bars: that {period} is only partly inside the dates you picked, so it is not complete.", { period: t(data!.range.granularity) })}</p>
     : null;
   const clientName = data?.options.clients.find((c) => c.id === filters.client_id)?.name;
   const filterSummary = [
@@ -205,8 +205,8 @@ export function AnalyticsWorkspace() {
     <>
     {reportView && <ReportDetailView view={reportView} onBack={closeReport} />}
     <div hidden={Boolean(reportView)} className={cn("space-y-4", reportView && "hidden")}>
-      <section aria-label={t("Business reports")} className="rounded-2xl border border-[#dce8e3] bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf2ef] px-3 py-2.5 sm:px-4">
+      <section aria-label={t("Business reports")} className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-(--fp-ln-edf2ef) px-3 py-2.5 sm:px-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <DateRangePicker
               value={filters}
@@ -219,16 +219,16 @@ export function AnalyticsWorkspace() {
                 set({ ...range, ...(selectedPreset ? { granularity: selectedPreset.granularity } : {}) });
               }}
             />
-            <div role="group" aria-label={t("Period")} className="flex rounded-lg bg-[#f1f6f4] p-0.5">
+            <div role="group" aria-label={t("Period")} className="flex rounded-lg bg-(--fp-bg-f1f6f4) p-0.5">
               {(["day", "week", "month"] as const).map((g) => (
-                <button key={g} type="button" aria-pressed={filters.granularity === g} onClick={() => set({ granularity: g })} className={cn("min-h-8 rounded-md px-2.5 text-sm font-semibold capitalize", filters.granularity === g ? "bg-[#0f5448] text-white" : "text-[#45665d] hover:bg-[#e5efeb]")}>{t(g)}</button>
+                <button key={g} type="button" aria-pressed={filters.granularity === g} onClick={() => set({ granularity: g })} className={cn("min-h-8 rounded-md px-2.5 text-sm font-semibold capitalize", filters.granularity === g ? "bg-(--fp-bg-0f5448) text-white" : "text-(--fp-tx-45665d) hover:bg-(--fp-bg-e5efeb)")}>{t(g)}</button>
               ))}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-9 place-items-center rounded-xl border border-[#dce8e3] text-[#45665d] hover:bg-[#f4f8f6]"><RefreshCw size={15} className={loading ? "motion-safe:animate-spin" : ""} /></button>
-            <button type="button" onClick={exportSeries} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-3 text-sm font-semibold text-[#45665d] hover:bg-[#f4f8f6] disabled:opacity-50"><Download size={15} />{t("Export")}</button>
-            <button type="button" onClick={() => setReportOpen(true)} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#ce4c20] px-3 text-sm font-semibold text-white hover:bg-[#b7411b] disabled:opacity-50"><Sparkles size={15} />{t("Make report")}</button>
+            <button type="button" onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-9 place-items-center rounded-xl border border-(--fp-ln-dce8e3) text-(--fp-tx-45665d) hover:bg-(--fp-bg-f4f8f6)"><RefreshCw size={15} className={loading ? "motion-safe:animate-spin" : ""} /></button>
+            <button type="button" onClick={exportSeries} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-(--fp-ln-dce8e3) px-3 text-sm font-semibold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f4f8f6) disabled:opacity-50"><Download size={15} />{t("Export")}</button>
+            <button type="button" onClick={() => setReportOpen(true)} disabled={!data} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-(--fp-bg-ce4c20) px-3 text-sm font-semibold text-white hover:bg-(--fp-bg-b7411b) disabled:opacity-50"><Sparkles size={15} />{t("Make report")}</button>
           </div>
         </div>
         <div role="group" aria-label={t("Filters")} className="flex flex-wrap items-center gap-1.5 px-3 py-2.5 sm:px-4">
@@ -236,8 +236,8 @@ export function AnalyticsWorkspace() {
           <FilterSelect label={t("All truck types")} value={filters.vehicle_type} onChange={(vehicle_type) => set({ vehicle_type })} options={(data?.options.vehicle_types ?? []).map((v) => ({ value: v, label: v }))} />
           <FilterSelect label={t("All from-cities")} value={filters.origin} onChange={(origin) => set({ origin })} options={(data?.options.origins ?? []).map((v) => ({ value: v, label: t("From {city}", { city: v }) }))} />
           <FilterSelect label={t("All to-cities")} value={filters.destination} onChange={(destination) => set({ destination })} options={(data?.options.destinations ?? []).map((v) => ({ value: v, label: t("To {city}", { city: v }) }))} />
-          <button type="button" onClick={reset} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-[#b7411b] hover:bg-orange-50"><RotateCcw size={13} />{t("Reset")}{activeFilters ? ` (${activeFilters})` : ""}</button>
-          {data && <span className="ms-auto text-xs font-medium text-[#52736a]">{t("Compared with {from} → {to} ({days} days)", { from: data.range.previous.from, to: data.range.previous.to, days: data.range.days })}</span>}
+          <button type="button" onClick={reset} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-(--fp-tx-b7411b) hover:bg-orange-50"><RotateCcw size={13} />{t("Reset")}{activeFilters ? ` (${activeFilters})` : ""}</button>
+          {data && <span className="ms-auto text-xs font-medium text-(--fp-tx-52736a)">{t("Compared with {from} → {to} ({days} days)", { from: data.range.previous.from, to: data.range.previous.to, days: data.range.days })}</span>}
         </div>
       </section>
 
@@ -288,8 +288,8 @@ export function AnalyticsWorkspace() {
               const total = data!.expense_breakdown.reduce((sum, x) => sum + Number(x.amount), 0);
               const share = total ? (Number(e.amount) / total) * 100 : 0;
               return <li key={e.category} className="text-xs">
-                <div className="flex justify-between font-bold text-[#46675e]"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: expenseColor(e.category) }} />{t(expenseLabel(e.category))} <span className="font-medium text-[#8ba099]">· {e.count}</span></span><span>{pkr(Number(e.amount))} · {num(share, 1)}%</span></div>
-                <div className="mt-1 h-1.5 rounded-full bg-[#edf3f1]"><div className="h-full rounded-full" style={{ width: `${share}%`, background: expenseColor(e.category) }} /></div>
+                <div className="flex justify-between font-bold text-(--fp-tx-46675e)"><span className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: expenseColor(e.category) }} />{t(expenseLabel(e.category))} <span className="font-medium text-(--fp-tx-8ba099)">· {e.count}</span></span><span>{pkr(Number(e.amount))} · {num(share, 1)}%</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-(--fp-bg-edf3f1)"><div className="h-full rounded-full" style={{ width: `${share}%`, background: expenseColor(e.category) }} /></div>
               </li>;
             })}
           </ul>
@@ -339,12 +339,12 @@ export function AnalyticsWorkspace() {
         search={{ label: t("Search customers"), matches: matchesCustomer }}
         onViewRow={(row, trigger) => openReport({ kind: "customer", row }, trigger)}
         columns={[
-          { label: t("Client"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.code}</span></> },
+          { label: t("Client"), render: (r) => <><span className="block font-bold text-(--fp-tx-153d34)">{r.name}</span><span className="block text-xs text-(--fp-tx-52736a)">{r.code}</span></> },
           { label: t("Booked"), render: (r) => num(r.shipments) },
           { label: t("Delivered (tons)"), render: (r) => `${num(r.tonnage)} t` },
-          { label: t("Income"), render: (r) => <b className="text-[#153d34]">{pkr(r.revenue)}</b> },
+          { label: t("Income"), render: (r) => <b className="text-(--fp-tx-153d34)">{pkr(r.revenue)}</b> },
           { label: t("Share"), render: (r) => <Meter value={revenueShare(r.revenue, data?.kpis.revenue ?? 0)} /> },
-          { label: t("Balance due (today)"), render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-[#df5d2d]" : ""}>{pkr(r.outstanding)}</span> },
+          { label: t("Balance due (today)"), render: (r) => <span className={Number(r.outstanding) > Number(r.credit_limit) * 0.5 ? "font-bold text-(--fp-tx-df5d2d)" : ""}>{pkr(r.outstanding)}</span> },
         ]}
       />
       <PagedTable<VehicleRow>
@@ -352,11 +352,11 @@ export function AnalyticsWorkspace() {
         rows={data?.vehicles ?? []} loading={loading && !data}
         onViewRow={(row, trigger) => openReport({ kind: "truck", row }, trigger)}
         columns={[
-          { label: t("Vehicle"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.registration_number}</span><span className="block text-xs text-[#52736a]">{r.make} {r.model} · {r.vehicle_type}</span></> },
+          { label: t("Vehicle"), render: (r) => <><span className="block font-bold text-(--fp-tx-153d34)">{r.registration_number}</span><span className="block text-xs text-(--fp-tx-52736a)">{r.make} {r.model} · {r.vehicle_type}</span></> },
           { label: t("Loads"), align: "right", render: (r) => num(r.loads) },
           { label: t("Income"), align: "right", render: (r) => pkr(r.revenue) },
           { label: t("Expenses"), align: "right", render: (r) => pkr(r.expenses) },
-          { label: t("Profit"), align: "right", render: (r) => <b className={r.profit < 0 ? "text-rose-600" : "text-[#153d34]"}>{pkr(r.profit)}</b> },
+          { label: t("Profit"), align: "right", render: (r) => <b className={r.profit < 0 ? "text-rose-600" : "text-(--fp-tx-153d34)"}>{pkr(r.profit)}</b> },
           { label: t("Busy days %"), render: (r) => <Meter value={r.utilization} /> },
         ]}
       />
@@ -365,12 +365,12 @@ export function AnalyticsWorkspace() {
         rows={data?.drivers ?? []} loading={loading && !data}
         onViewRow={(row, trigger) => openReport({ kind: "driver", row }, trigger)}
         columns={[
-          { label: t("Driver"), render: (r) => <><span className="block font-bold text-[#153d34]">{r.name}</span><span className="block text-xs text-[#52736a]">{r.employee_code} · {t(codeLabel("driver", r.status))}</span></> },
+          { label: t("Driver"), render: (r) => <><span className="block font-bold text-(--fp-tx-153d34)">{r.name}</span><span className="block text-xs text-(--fp-tx-52736a)">{r.employee_code} · {t(codeLabel("driver", r.status))}</span></> },
           { label: t("Loads"), align: "right", render: (r) => num(r.loads) },
           { label: t("Income"), align: "right", render: (r) => pkr(r.revenue) },
-          { label: t("On-time"), render: (r) => r.on_time_rate === null ? <span className="text-xs text-[#8ba099]">{t("No deliveries")}</span> : <Meter value={Number(r.on_time_rate)} warnBelow={75} /> },
+          { label: t("On-time"), render: (r) => r.on_time_rate === null ? <span className="text-xs text-(--fp-tx-8ba099)">{t("No deliveries")}</span> : <Meter value={Number(r.on_time_rate)} warnBelow={75} /> },
           { label: t("Safety score"), render: (r) => <Meter value={Number(r.safety_score)} warnBelow={85} /> },
-          { label: t("Accidents"), align: "right", render: (r) => <span className={r.incidents ? "font-bold text-[#df5d2d]" : "text-[#8ba099]"}>{r.incidents}</span> },
+          { label: t("Accidents"), align: "right", render: (r) => <span className={r.incidents ? "font-bold text-(--fp-tx-df5d2d)" : "text-(--fp-tx-8ba099)"}>{r.incidents}</span> },
         ]}
       />
 
@@ -458,33 +458,33 @@ function ReportDetailView({ view, onBack }: { view: ReportView; onBack: () => vo
 
   return (
     <section className="space-y-4">
-      <header className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
-        <button type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#dce8e3] px-3 text-sm font-semibold text-[#31584f] hover:bg-[#edf7f4]">
+      <header className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-5 shadow-sm">
+        <button type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-(--fp-ln-dce8e3) px-3 text-sm font-semibold text-(--fp-tx-31584f) hover:bg-(--fp-bg-edf7f4)">
           <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden="true" />{t("Back to reports")}
         </button>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            {subtitle && <p className="text-sm font-semibold text-[#52736a]">{subtitle}</p>}
-            <h2 ref={heading} tabIndex={-1} className="mt-0.5 text-2xl font-bold tracking-tight text-[#153d34]">{title}</h2>
+            {subtitle && <p className="text-sm font-semibold text-(--fp-tx-52736a)">{subtitle}</p>}
+            <h2 ref={heading} tabIndex={-1} className="mt-0.5 text-2xl font-bold tracking-tight text-(--fp-tx-153d34)">{title}</h2>
           </div>
-          <p className="rounded-lg bg-[#edf7f4] px-3 py-2 text-sm font-medium text-[#31584f]" dir="ltr">{range.from} – {range.to}</p>
+          <p className="rounded-lg bg-(--fp-bg-edf7f4) px-3 py-2 text-sm font-medium text-(--fp-tx-31584f)" dir="ltr">{range.from} – {range.to}</p>
         </div>
       </header>
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value }) => (
-          <div key={label} className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
-            <dt className="text-sm font-semibold text-[#52736a]">{t(label)}</dt>
-            <dd className="mt-1.5 text-xl font-bold tabular-nums text-[#153d34]">{value}</dd>
+          <div key={label} className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-5 shadow-sm">
+            <dt className="text-sm font-semibold text-(--fp-tx-52736a)">{t(label)}</dt>
+            <dd className="mt-1.5 text-xl font-bold tabular-nums text-(--fp-tx-153d34)">{value}</dd>
           </div>
         ))}
       </dl>
-      <section className="rounded-2xl border border-[#dce8e3] bg-white p-5 shadow-sm">
-        <h3 className="font-bold text-[#153d34]">{t(detailsTitle)}</h3>
+      <section className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-5 shadow-sm">
+        <h3 className="font-bold text-(--fp-tx-153d34)">{t(detailsTitle)}</h3>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {details.map(({ label, value }) => (
             <div key={label}>
-              <dt className="text-sm text-[#52736a]">{t(label)}</dt>
-              <dd className="mt-1 font-bold tabular-nums text-[#153d34]">{value || "—"}</dd>
+              <dt className="text-sm text-(--fp-tx-52736a)">{t(label)}</dt>
+              <dd className="mt-1 font-bold tabular-nums text-(--fp-tx-153d34)">{value || "—"}</dd>
             </div>
           ))}
         </dl>
@@ -496,7 +496,7 @@ function ReportDetailView({ view, onBack }: { view: ReportView; onBack: () => vo
 // ---------- pieces ----------
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
   return (
-    <CustomSelect variant="compact" aria-label={label} value={value} onValueChange={onChange} options={[{ value: "", label }, ...options]} containerClassName="w-auto min-w-0 max-w-full" className={cn("h-9 max-w-[210px]", value && "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]")} />
+    <CustomSelect variant="compact" aria-label={label} value={value} onValueChange={onChange} options={[{ value: "", label }, ...options]} containerClassName="w-auto min-w-0 max-w-full" className={cn("h-9 max-w-[210px]", value && "border-(--fp-ln-0f5448) bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448)")} />
   );
 }
 
@@ -504,26 +504,26 @@ function Kpi({ label, value, delta, note, icon: Icon, featured = false, lowerIsB
   const t = useT();
   const good = delta === null ? true : lowerIsBetter ? delta <= 0 : delta >= 0;
   return (
-    <motion.article initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn("relative overflow-hidden rounded-[22px] border p-5", featured ? "border-[#ef7040] bg-gradient-to-br from-[#ff8151] to-[#e95b28] text-white" : "border-[#dfe8e4] bg-white text-[#10211d]")}>
+    <motion.article initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn("relative overflow-hidden rounded-[22px] border p-5", featured ? "border-(--fp-ln-ef7040) bg-gradient-to-br from-(--fp-bg-ff8151) to-(--fp-bg-e95b28) text-white" : "border-(--fp-ln-dfe8e4) bg-surface text-(--fp-tx-10211d)")}>
       <div className="flex items-start justify-between">
-        <span className={cn("grid size-10 place-items-center rounded-xl", featured ? "bg-white/20" : "bg-[#edf7f4] text-[#0f5448]")}><Icon size={20} /></span>
+        <span className={cn("grid size-10 place-items-center rounded-xl", featured ? "bg-white/20" : "bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448)")}><Icon size={20} /></span>
         {delta !== null && (
           <span title={t("compared with before")} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold", featured ? "bg-white/20 text-white" : good ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>
             {delta >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{delta > 0 ? "+" : ""}{num(delta, 1)}%
           </span>
         )}
       </div>
-      <p className={cn("mt-5 text-[13px] font-bold", featured ? "text-orange-50" : "text-[#698078]")}>{label}</p>
+      <p className={cn("mt-5 text-[13px] font-bold", featured ? "text-fixed-orange-50" : "text-(--fp-tx-698078)")}>{label}</p>
       <p className="mt-1 text-[28px] font-semibold tracking-[-.045em]">{value}</p>
-      <p className={cn("mt-2 text-xs", featured ? "text-orange-50/85" : "text-[#91a29d]")}>{note}</p>
+      <p className={cn("mt-2 text-xs", featured ? "text-fixed-orange-50/85" : "text-(--fp-tx-91a29d)")}>{note}</p>
     </motion.article>
   );
 }
 
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white">
-      <div className="border-b border-[#edf2ef] px-5 py-4"><h3 className="text-base font-semibold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-1 truncate text-xs text-[#789088]">{subtitle}</p>}</div>
+    <section className="overflow-hidden rounded-[20px] border border-(--fp-ln-dfe8e4) bg-surface">
+      <div className="border-b border-(--fp-ln-edf2ef) px-5 py-4"><h3 className="text-base font-semibold tracking-tight text-(--fp-tx-153d34)">{title}</h3>{subtitle && <p className="mt-1 truncate text-xs text-(--fp-tx-789088)">{subtitle}</p>}</div>
       <div className="p-4">{children}</div>
     </section>
   );
@@ -531,8 +531,8 @@ function Panel({ title, subtitle, children }: { title: string; subtitle?: string
 
 function ChartBox({ children, empty, loading, height = "h-[320px]" }: { children: React.ReactNode; empty: boolean; loading: boolean; height?: string }) {
   const t = useT();
-  if (loading) return <div className={cn(height, "animate-pulse rounded-xl bg-[#f1f6f4]")} />;
-  if (empty) return <div className={cn(height, "grid place-items-center rounded-xl border border-dashed border-[#cfdcd7] text-xs font-semibold text-[#8ba099]")}>{t("No data for the selected period and filters")}</div>;
+  if (loading) return <div className={cn(height, "animate-pulse rounded-xl bg-(--fp-bg-f1f6f4)")} />;
+  if (empty) return <div className={cn(height, "grid place-items-center rounded-xl border border-dashed border-(--fp-ln-cfdcd7) text-xs font-semibold text-(--fp-tx-8ba099)")}>{t("No data for the selected period and filters")}</div>;
   // Charts always draw left-to-right, also in Urdu.
   return <div dir="ltr" className={cn("keep-ltr", height)}>{children}</div>;
 }
@@ -540,8 +540,8 @@ function ChartBox({ children, empty, loading, height = "h-[320px]" }: { children
 function MoneyTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number; name: string; color: string }>; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-[#dfe8e4] bg-white/95 p-3 text-xs shadow-xl backdrop-blur">
-      <p className="mb-1 font-semibold text-[#123f36]">{label}</p>
+    <div className="rounded-xl border border-(--fp-ln-dfe8e4) bg-surface/95 p-3 text-xs shadow-xl backdrop-blur">
+      <p className="mb-1 font-semibold text-(--fp-tx-123f36)">{label}</p>
       {payload.map((item) => <p key={item.name} className="mt-1 font-semibold" style={{ color: item.color }}>{item.name}: {pkr(item.value, false)}</p>)}
     </div>
   );
@@ -552,8 +552,8 @@ function Meter({ value, warnBelow }: { value: number; warnBelow?: number }) {
   const warn = warnBelow !== undefined && v < warnBelow;
   return (
     <div className="flex min-w-[120px] items-center gap-2">
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", warn ? "bg-[#ef6c3b]" : "bg-gradient-to-r from-[#0f5448] to-[#3ca58d]")} style={{ width: `${v}%` }} /></div>
-      <span className={cn("w-11 text-end text-xs font-semibold", warn ? "text-[#df5d2d]" : "text-[#54736b]")}>{num(v, 1)}%</span>
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)"><div className={cn("h-full rounded-full", warn ? "bg-(--fp-bg-ef6c3b)" : "bg-gradient-to-r from-(--fp-bg-0f5448) to-(--fp-bg-3ca58d)")} style={{ width: `${v}%` }} /></div>
+      <span className={cn("w-11 text-end text-xs font-semibold", warn ? "text-(--fp-tx-df5d2d)" : "text-(--fp-tx-54736b)")}>{num(v, 1)}%</span>
     </div>
   );
 }
@@ -591,15 +591,15 @@ function PagedTable<T extends { id: string }>({
   }
 
   return (
-    <section className="overflow-hidden rounded-[20px] border border-[#dfe8e4] bg-white">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[#edf2ef] px-4 py-2.5">
+    <section className="overflow-hidden rounded-[20px] border border-(--fp-ln-dfe8e4) bg-surface">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-(--fp-ln-edf2ef) px-4 py-2.5">
         <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#edf7f4] text-[#0f5448]"><Icon size={17} /></span>
-          <div><h3 className="text-base font-semibold tracking-tight text-[#153d34]">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-[#789088]">{subtitle}</p>}</div>
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448)"><Icon size={17} /></span>
+          <div><h3 className="text-base font-semibold tracking-tight text-(--fp-tx-153d34)">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-(--fp-tx-789088)">{subtitle}</p>}</div>
         </div>
         {search && (
           <div className="relative w-64 max-w-full">
-            <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#52736a]" />
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-(--fp-tx-52736a)" />
             <input
               type="search"
               aria-label={search.label}
@@ -610,7 +610,7 @@ function PagedTable<T extends { id: string }>({
                 setBatch({ source: rows, limit: REPORT_BATCH_SIZE });
                 viewport.current?.scrollTo({ top: 0 });
               }}
-              className="h-9 w-full rounded-lg border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm text-[#153d34] outline-none placeholder:text-[#52736a] focus:border-[#66a595] focus:ring-2 focus:ring-emerald-100"
+              className="h-9 w-full rounded-lg border border-(--fp-ln-dce8e3) bg-(--fp-bg-f7faf9) ps-9 pe-3 text-sm text-(--fp-tx-153d34) outline-none placeholder:text-(--fp-tx-52736a) focus:border-(--fp-ln-66a595) focus:ring-2 focus:ring-emerald-100"
             />
           </div>
         )}
@@ -621,7 +621,7 @@ function PagedTable<T extends { id: string }>({
         tabIndex={0}
         role="region"
         aria-label={title}
-        className="max-h-[25rem] overflow-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#66a595]"
+        className="max-h-[25rem] overflow-auto overscroll-y-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--fp-ln-66a595)"
         onScroll={(event) => {
           const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
           if (scrollHeight - scrollTop - clientHeight < 72) showMore();
@@ -629,18 +629,18 @@ function PagedTable<T extends { id: string }>({
       >
         <table className="w-full min-w-[860px] text-start">
           <thead className="sticky top-0 z-10">
-            <tr className={search ? "bg-[#f3f8f6] text-xs font-bold text-[#52736a]" : "bg-[#f7faf9] text-[11px] font-semibold uppercase tracking-[.08em] text-[#89a099]"}>
+            <tr className={search ? "bg-(--fp-bg-f3f8f6) text-xs font-bold text-(--fp-tx-52736a)" : "bg-(--fp-bg-f7faf9) text-[11px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)"}>
               {columns.map((column) => (
                 <th scope="col" key={column.label} className={cn("px-4 py-2.5", column.align === "right" ? "text-end" : "text-start")}>{column.label}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#edf2ef] text-[13px] text-[#46675e]">
+          <tbody className="divide-y divide-(--fp-ln-edf2ef) text-[13px] text-(--fp-tx-46675e)">
             {filteredRows.slice(0, visibleCount).map((row) => (
               <tr
                 key={row.id}
                 onClick={onViewRow ? (event) => onViewRow(row, event.currentTarget.querySelector("button")) : undefined}
-                className={cn("hover:bg-[#f8fbfa]", onViewRow && "group cursor-pointer transition-colors hover:bg-[#edf7f4] focus-within:bg-[#edf7f4]")}
+                className={cn("hover:bg-(--fp-bg-f8fbfa)", onViewRow && "group cursor-pointer transition-colors hover:bg-(--fp-bg-edf7f4) focus-within:bg-(--fp-bg-edf7f4)")}
               >
                 {columns.map((column, index) => (
                   <td key={column.label} className={cn("px-4 py-2.5 tabular-nums", column.align === "right" && "text-end")}>
@@ -651,25 +651,25 @@ function PagedTable<T extends { id: string }>({
                           event.stopPropagation();
                           onViewRow(row, event.currentTarget);
                         }}
-                        className="inline-flex items-center gap-2 rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f5448]"
+                        className="inline-flex items-center gap-2 rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--fp-ln-0f5448)"
                       >
                         <span className="group-hover:underline">{column.render(row)}</span>
-                        <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-[#52736a] rtl:rotate-180" />
+                        <ChevronRight size={15} aria-hidden="true" className="shrink-0 text-(--fp-tx-52736a) rtl:rotate-180" />
                       </button>
                     ) : column.render(row)}
                   </td>
                 ))}
               </tr>
             ))}
-            {loading && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Loading…")}</td></tr>}
-            {!loading && !filteredRows.length && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-[#789088]">{t("Nothing found for the selected filters.")}</td></tr>}
+            {loading && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-(--fp-tx-789088)">{t("Loading…")}</td></tr>}
+            {!loading && !filteredRows.length && <tr><td colSpan={columns.length} className="py-12 text-center text-sm font-semibold text-(--fp-tx-789088)">{t("Nothing found for the selected filters.")}</td></tr>}
           </tbody>
         </table>
       </div>
-      <div className="flex min-h-11 items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-2 text-xs text-[#52736a]">
+      <div className="flex min-h-11 items-center justify-between gap-2 border-t border-(--fp-ln-edf2ef) px-4 py-2 text-xs text-(--fp-tx-52736a)">
         <span role="status">{t("Showing {from}–{to} of {total}", { from: visibleCount ? 1 : 0, to: visibleCount, total: filteredRows.length })}</span>
         {hasMore && (
-          <button type="button" onClick={showMore} className="min-h-7 rounded-lg border border-[#dce8e3] px-2.5 font-semibold text-[#0f5448] hover:bg-[#edf7f4]">
+          <button type="button" onClick={showMore} className="min-h-7 rounded-lg border border-(--fp-ln-dce8e3) px-2.5 font-semibold text-(--fp-tx-0f5448) hover:bg-(--fp-bg-edf7f4)">
             {t("Load more")}
           </button>
         )}
@@ -752,39 +752,39 @@ tr:nth-child(even) td{background:#f7faf9}.foot{margin-top:18px;font-size:11px;co
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-white shadow-2xl outline-none">
-          <div className="flex items-start justify-between bg-[#0f5448] px-6 py-5 text-white">
-            <div><Dialog.Title className="text-xl font-bold tracking-tight">{t("Make report")}</Dialog.Title><Dialog.Description className="mt-1 text-sm text-emerald-100/80">{t("Uses the period and filters currently applied.")}</Dialog.Description></div>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-(--fp-bg-082d27)/55 backdrop-blur-sm" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] bg-surface shadow-2xl outline-none">
+          <div className="flex items-start justify-between bg-(--fp-bg-0f5448) px-6 py-5 text-white">
+            <div><Dialog.Title className="text-xl font-bold tracking-tight">{t("Make report")}</Dialog.Title><Dialog.Description className="mt-1 text-sm text-fixed-emerald-100/80">{t("Uses the period and filters currently applied.")}</Dialog.Description></div>
             <Dialog.Close aria-label={t("Close")} className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
           </div>
           <div className="space-y-5 p-6">
-            <p className="rounded-xl bg-[#f7faf9] px-3 py-2 text-xs font-semibold text-[#54736b]">{summary}</p>
+            <p className="rounded-xl bg-(--fp-bg-f7faf9) px-3 py-2 text-xs font-semibold text-(--fp-tx-54736b)">{summary}</p>
             <fieldset>
-              <legend className="mb-2 text-sm font-bold text-[#23463e]">{t("Report type")}</legend>
+              <legend className="mb-2 text-sm font-bold text-(--fp-tx-23463e)">{t("Report type")}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {REPORTS.map((r) => (
-                  <label key={r.key} className={cn("cursor-pointer rounded-xl border p-3 transition", type === r.key ? "border-[#0f5448] bg-[#edf7f4]" : "border-[#dce8e3] hover:bg-[#f7faf9]")}>
+                  <label key={r.key} className={cn("cursor-pointer rounded-xl border p-3 transition", type === r.key ? "border-(--fp-ln-0f5448) bg-(--fp-bg-edf7f4)" : "border-(--fp-ln-dce8e3) hover:bg-(--fp-bg-f7faf9)")}>
                     <input type="radio" name="report" value={r.key} checked={type === r.key} onChange={() => setType(r.key)} className="sr-only" />
-                    <span className="flex items-center gap-2 text-sm font-semibold text-[#153d34]">{type === r.key ? <Check size={14} className="text-[#0f5448]" /> : <FileText size={14} className="text-[#8ba099]" />}{t(r.label)}</span>
-                    <span className="mt-1 block text-[11px] text-[#789088]">{t(r.description)}</span>
+                    <span className="flex items-center gap-2 text-sm font-semibold text-(--fp-tx-153d34)">{type === r.key ? <Check size={14} className="text-(--fp-tx-0f5448)" /> : <FileText size={14} className="text-(--fp-tx-8ba099)" />}{t(r.label)}</span>
+                    <span className="mt-1 block text-[11px] text-(--fp-tx-789088)">{t(r.description)}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
             <fieldset>
-              <legend className="mb-2 text-sm font-bold text-[#23463e]">{t("Format")}</legend>
+              <legend className="mb-2 text-sm font-bold text-(--fp-tx-23463e)">{t("Format")}</legend>
               <div className="flex gap-2">
                 {([["csv", "CSV (Excel)", Download], ["pdf", "Print / Save as PDF", Printer]] as const).map(([value, label, Icon]) => (
-                  <label key={value} className={cn("flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-bold transition", format === value ? "border-[#0f5448] bg-[#edf7f4] text-[#0f5448]" : "border-[#dce8e3] text-[#54736b] hover:bg-[#f7faf9]")}>
+                  <label key={value} className={cn("flex flex-1 cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm font-bold transition", format === value ? "border-(--fp-ln-0f5448) bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448)" : "border-(--fp-ln-dce8e3) text-(--fp-tx-54736b) hover:bg-(--fp-bg-f7faf9)")}>
                     <input type="radio" name="format" value={value} checked={format === value} onChange={() => setFormat(value)} className="sr-only" /><Icon size={16} />{t(label)}
                   </label>
                 ))}
               </div>
             </fieldset>
-            <div className="flex justify-end gap-2 border-t border-[#edf2ef] pt-4">
-              <Dialog.Close asChild><button type="button" className="h-11 rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d]">{t("Cancel")}</button></Dialog.Close>
-              <button onClick={generate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239]">{format === "csv" ? <Download size={16} /> : <Printer size={16} />}{format === "csv" ? t("Download") : t("Print")}</button>
+            <div className="flex justify-end gap-2 border-t border-(--fp-ln-edf2ef) pt-4">
+              <Dialog.Close asChild><button type="button" className="h-11 rounded-xl border border-(--fp-ln-dce8e3) px-4 text-sm font-bold text-(--fp-tx-45665d)">{t("Cancel")}</button></Dialog.Close>
+              <button onClick={generate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white transition hover:bg-(--fp-bg-0b4239)">{format === "csv" ? <Download size={16} /> : <Printer size={16} />}{format === "csv" ? t("Download") : t("Print")}</button>
             </div>
           </div>
         </Dialog.Content>

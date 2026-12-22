@@ -51,7 +51,7 @@ export function CustomSelect({
   variant = "floating",
   className,
   containerClassName,
-  labelBgClassName = "bg-white",
+  labelBgClassName = "bg-surface",
   "aria-label": ariaLabel,
 }: CustomSelectProps) {
   const [open, setOpen] = useState(false);
@@ -90,19 +90,19 @@ export function CustomSelect({
               "group flex w-full items-center justify-between gap-2 text-start outline-none transition-all duration-200 ease-out",
               variant === "floating"
                 ? cn(
-                    "h-12 rounded-[10px] border-[1.5px] bg-white px-3.5 text-sm font-semibold text-[#102d27]",
-                    "border-[#d3e2dc] hover:border-[#9ebdb2]",
-                    "data-[state=open]:border-[#0f5448] data-[state=open]:ring-4 data-[state=open]:ring-[#0f5448]/10",
-                    "focus-visible:border-[#0f5448] focus-visible:ring-4 focus-visible:ring-[#0f5448]/10",
+                    "h-12 rounded-[10px] border-[1.5px] bg-surface px-3.5 text-sm font-semibold text-(--fp-tx-102d27)",
+                    "border-(--fp-ln-d3e2dc) hover:border-(--fp-ln-9ebdb2)",
+                    "data-[state=open]:border-(--fp-ln-0f5448) data-[state=open]:ring-4 data-[state=open]:ring-(--fp-ln-0f5448)/10",
+                    "focus-visible:border-(--fp-ln-0f5448) focus-visible:ring-4 focus-visible:ring-(--fp-ln-0f5448)/10",
                     error &&
                       "border-rose-400 data-[state=open]:border-rose-500 data-[state=open]:ring-rose-500/15",
                   )
                 : cn(
-                    "h-10 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-semibold text-[#45665d]",
-                    "hover:border-[#9ebdb2] hover:bg-[#f8fbfa]",
-                    "data-[state=open]:border-[#0f5448] data-[state=open]:ring-4 data-[state=open]:ring-[#0f5448]/10",
+                    "h-10 rounded-xl border border-(--fp-ln-dce8e3) bg-surface px-3 text-xs font-semibold text-(--fp-tx-45665d)",
+                    "hover:border-(--fp-ln-9ebdb2) hover:bg-(--fp-bg-f8fbfa)",
+                    "data-[state=open]:border-(--fp-ln-0f5448) data-[state=open]:ring-4 data-[state=open]:ring-(--fp-ln-0f5448)/10",
                   ),
-              "disabled:cursor-not-allowed disabled:bg-[#f4f8f6] disabled:opacity-65",
+              "disabled:cursor-not-allowed disabled:bg-(--fp-bg-f4f8f6) disabled:opacity-65",
               className,
             )}
           >
@@ -114,7 +114,7 @@ export function CustomSelect({
                 />
               )}
               {selectedOption?.icon && (
-                <span className="shrink-0 text-[#0f5448]">
+                <span className="shrink-0 text-(--fp-tx-0f5448)">
                   {selectedOption.icon}
                 </span>
               )}
@@ -124,8 +124,8 @@ export function CustomSelect({
                   !selectedOption && variant === "floating" && !floated
                     ? "text-transparent"
                     : !selectedOption
-                      ? "font-medium text-[#a9bbb5]"
-                      : "text-[#102d27]",
+                      ? "font-medium text-(--fp-tx-a9bbb5)"
+                      : "text-(--fp-tx-102d27)",
                 )}
               >
                 <Select.Value placeholder={hintText} />
@@ -136,8 +136,8 @@ export function CustomSelect({
               <ChevronDown
                 size={variant === "compact" ? 14 : 16}
                 className={cn(
-                  "shrink-0 text-[#6f8a82] transition-transform duration-200 ease-out",
-                  "group-data-[state=open]:rotate-180 group-data-[state=open]:text-[#0f5448]",
+                  "shrink-0 text-(--fp-tx-6f8a82) transition-transform duration-200 ease-out",
+                  "group-data-[state=open]:rotate-180 group-data-[state=open]:text-(--fp-tx-0f5448)",
                 )}
               />
             </Select.Icon>
@@ -154,15 +154,15 @@ export function CustomSelect({
                       error
                         ? "text-rose-600"
                         : open
-                          ? "text-[#0f5448]"
-                          : "text-[#4a6d64]",
+                          ? "text-(--fp-tx-0f5448)"
+                          : "text-(--fp-tx-4a6d64)",
                     )
-                  : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-[#6f8a82]",
+                  : "top-1/2 -translate-y-1/2 bg-transparent px-0.5 text-[13.5px] font-semibold text-(--fp-tx-6f8a82)",
               )}
             >
               {label}
               {required && (
-                <span className="ms-0.5 text-[#ef6c3b]" aria-hidden="true">
+                <span className="ms-0.5 text-(--fp-tx-ef6c3b)" aria-hidden="true">
                   *
                 </span>
               )}
@@ -175,11 +175,11 @@ export function CustomSelect({
               sideOffset={6}
               align="start"
               className={cn(
-                "radix-select-content z-[1200] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-[#d3e2dc] bg-white p-1.5",
+                "radix-select-content z-[1200] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-(--fp-ln-d3e2dc) bg-surface p-1.5",
                 "shadow-[0_18px_48px_rgba(9,63,54,0.16),0_4px_12px_rgba(9,63,54,0.06)]",
               )}
             >
-              <Select.ScrollUpButton className="flex h-6 cursor-default items-center justify-center text-[#6f8a82]">
+              <Select.ScrollUpButton className="flex h-6 cursor-default items-center justify-center text-(--fp-tx-6f8a82)">
                 <ChevronUp size={14} />
               </Select.ScrollUpButton>
 
@@ -193,9 +193,9 @@ export function CustomSelect({
                       value={itemValue}
                       disabled={option.disabled}
                       className={cn(
-                        "relative flex cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[#23483f] outline-none transition-colors duration-150",
-                        "data-[highlighted]:bg-[#edf7f4] data-[highlighted]:text-[#0f5448]",
-                        "data-[state=checked]:bg-[#e4f3ee] data-[state=checked]:font-bold data-[state=checked]:text-[#0f5448]",
+                        "relative flex cursor-pointer select-none items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-(--fp-tx-23483f) outline-none transition-colors duration-150",
+                        "data-[highlighted]:bg-(--fp-bg-edf7f4) data-[highlighted]:text-(--fp-tx-0f5448)",
+                        "data-[state=checked]:bg-(--fp-bg-e4f3ee) data-[state=checked]:font-bold data-[state=checked]:text-(--fp-tx-0f5448)",
                         "data-[disabled]:pointer-events-none data-[disabled]:opacity-45",
                       )}
                     >
@@ -212,14 +212,14 @@ export function CustomSelect({
                         <span className="min-w-0">
                           <Select.ItemText>{option.label}</Select.ItemText>
                           {option.description && (
-                            <span className="block text-[11px] font-medium text-[#789088]">
+                            <span className="block text-[11px] font-medium text-(--fp-tx-789088)">
                               {option.description}
                             </span>
                           )}
                         </span>
                       </span>
 
-                      <Select.ItemIndicator className="shrink-0 text-[#0f5448]">
+                      <Select.ItemIndicator className="shrink-0 text-(--fp-tx-0f5448)">
                         <Check size={15} strokeWidth={2.75} />
                       </Select.ItemIndicator>
                     </Select.Item>
@@ -227,7 +227,7 @@ export function CustomSelect({
                 })}
               </Select.Viewport>
 
-              <Select.ScrollDownButton className="flex h-6 cursor-default items-center justify-center text-[#6f8a82]">
+              <Select.ScrollDownButton className="flex h-6 cursor-default items-center justify-center text-(--fp-tx-6f8a82)">
                 <ChevronDown size={14} />
               </Select.ScrollDownButton>
             </Select.Content>
@@ -239,7 +239,7 @@ export function CustomSelect({
         <p
           className={cn(
             "mt-1.5 px-1 text-[11.5px] font-semibold",
-            error ? "text-rose-600" : "text-[#789088]",
+            error ? "text-rose-600" : "text-(--fp-tx-789088)",
           )}
         >
           {error ?? hint}

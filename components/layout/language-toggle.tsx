@@ -15,7 +15,7 @@ export function LanguageToggle({ className }: { className?: string }) {
       aria-label={t("Change language")}
       title={t("Change language")}
       className={cn(
-        "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#0f5448] transition hover:border-[#b6cdc5] hover:bg-[#f2f7f5]",
+        "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-(--fp-ln-dce8e3) bg-surface px-3 text-xs font-bold text-(--fp-tx-0f5448) transition hover:border-(--fp-ln-b6cdc5) hover:bg-(--fp-bg-f2f7f5)",
         className,
       )}
     >

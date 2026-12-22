@@ -138,11 +138,11 @@ export function DateRangePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={showPicker}
-        className="inline-flex h-9 max-w-full items-center gap-2 rounded-xl border border-[#dce8e3] bg-white px-3 text-start text-xs font-bold text-[#31584f] transition hover:bg-[#f7faf9]"
+        className="inline-flex h-9 max-w-full items-center gap-2 rounded-xl border border-(--fp-ln-dce8e3) bg-surface px-3 text-start text-xs font-bold text-(--fp-tx-31584f) transition hover:bg-(--fp-bg-f7faf9)"
       >
         <CalendarDays size={14} className="shrink-0" />
         <span className="shrink-0">{t(buttonLabel ?? "Date range")}</span>
-        <span className="truncate font-medium text-[#789088]">{formatRange(value)}</span>
+        <span className="truncate font-medium text-(--fp-tx-789088)">{formatRange(value)}</span>
         <ChevronDown size={14} className={cn("shrink-0 transition", open && "rotate-180")} />
       </button>
 
@@ -150,12 +150,12 @@ export function DateRangePicker({
         <div
           role="dialog"
           aria-label={t(title ?? "Date range")}
-          className="absolute start-0 top-full z-50 mt-2 w-[min(640px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-[0_20px_60px_rgba(17,70,59,.18)]"
+          className="absolute start-0 top-full z-50 mt-2 w-[min(640px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-(--fp-ln-dce8e3) bg-surface shadow-[0_20px_60px_rgba(17,70,59,.18)]"
         >
-          <div className="flex items-start justify-between border-b border-[#edf2ef] px-5 py-4">
+          <div className="flex items-start justify-between border-b border-(--fp-ln-edf2ef) px-5 py-4">
             <div>
-              <h3 className="text-sm font-semibold text-[#153d34]">{t(title ?? "Date range")}</h3>
-              <p className="mt-1 text-[11px] text-[#789088]">
+              <h3 className="text-sm font-semibold text-(--fp-tx-153d34)">{t(title ?? "Date range")}</h3>
+              <p className="mt-1 text-[11px] text-(--fp-tx-789088)">
                 {t(description ?? "Choose dates to include in this period.")}
               </p>
             </div>
@@ -163,14 +163,14 @@ export function DateRangePicker({
               type="button"
               aria-label={t("Close")}
               onClick={() => setOpen(false)}
-              className="grid size-8 place-items-center rounded-lg text-[#789088] hover:bg-[#f2f7f5]"
+              className="grid size-8 place-items-center rounded-lg text-(--fp-tx-789088) hover:bg-(--fp-bg-f2f7f5)"
             >
               <X size={16} />
             </button>
           </div>
 
           <div className="flex max-h-[min(65vh,440px)] flex-col sm:flex-row">
-            <aside className="grid shrink-0 grid-cols-2 gap-1 overflow-y-auto border-b border-[#edf2ef] bg-[#f7faf9] p-3 sm:block sm:w-44 sm:border-b-0 sm:border-e">
+            <aside className="grid shrink-0 grid-cols-2 gap-1 overflow-y-auto border-b border-(--fp-ln-edf2ef) bg-(--fp-bg-f7faf9) p-3 sm:block sm:w-44 sm:border-b-0 sm:border-e">
               {presets.map((preset) => (
                 <button
                   type="button"
@@ -179,13 +179,13 @@ export function DateRangePicker({
                   className={cn(
                     "w-full rounded-lg px-3 py-2 text-start transition",
                     draftPreset === preset.key
-                      ? "bg-[#e6f3ef] text-[#0f5448]"
-                      : "text-[#45665d] hover:bg-white",
+                      ? "bg-(--fp-bg-e6f3ef) text-(--fp-tx-0f5448)"
+                      : "text-(--fp-tx-45665d) hover:bg-surface",
                   )}
                 >
                   <span className="block text-xs font-semibold">{t(preset.label)}</span>
                   {preset.description && (
-                    <span className="mt-0.5 block text-[10px] text-[#789088]">
+                    <span className="mt-0.5 block text-[10px] text-(--fp-tx-789088)">
                       {t(preset.description)}
                     </span>
                   )}
@@ -195,7 +195,7 @@ export function DateRangePicker({
 
             <div className="min-w-0 flex-1 p-4 sm:p-5">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-[#153d34]">
+                <h4 className="text-sm font-semibold text-(--fp-tx-153d34)">
                   {format(displayMonth, "MMMM yyyy")}
                 </h4>
                 <div className="flex gap-1">
@@ -203,7 +203,7 @@ export function DateRangePicker({
                     type="button"
                     aria-label={t("Previous month")}
                     onClick={() => setDisplayMonth((month) => subMonths(month, 1))}
-                    className="grid size-8 place-items-center rounded-lg border border-[#e4ece8] text-[#45665d] hover:bg-[#f7faf9]"
+                    className="grid size-8 place-items-center rounded-lg border border-(--fp-ln-e4ece8) text-(--fp-tx-45665d) hover:bg-(--fp-bg-f7faf9)"
                   >
                     <ChevronLeft size={15} />
                   </button>
@@ -212,7 +212,7 @@ export function DateRangePicker({
                     aria-label={t("Next month")}
                     disabled={nextMonth > maxMonth}
                     onClick={() => setDisplayMonth((month) => addMonths(month, 1))}
-                    className="grid size-8 place-items-center rounded-lg border border-[#e4ece8] text-[#45665d] hover:bg-[#f7faf9] disabled:opacity-40"
+                    className="grid size-8 place-items-center rounded-lg border border-(--fp-ln-e4ece8) text-(--fp-tx-45665d) hover:bg-(--fp-bg-f7faf9) disabled:opacity-40"
                   >
                     <ChevronRight size={15} />
                   </button>
@@ -221,7 +221,7 @@ export function DateRangePicker({
 
               <div className="mt-3 grid grid-cols-7 text-center">
                 {WEEKDAYS.map((day) => (
-                  <span key={day} className="py-2 text-[10px] font-bold text-[#789088]">
+                  <span key={day} className="py-2 text-[10px] font-bold text-(--fp-tx-789088)">
                     {t(day)}
                   </span>
                 ))}
@@ -242,12 +242,12 @@ export function DateRangePicker({
                       onClick={() => selectDay(day)}
                       className={cn(
                         "my-0.5 aspect-square min-h-8 rounded-lg text-xs transition",
-                        !isSameMonth(day, monthStart) && "text-[#b5c3be]",
-                        isSameMonth(day, monthStart) && "text-[#45665d]",
-                        inRange && "bg-[#e6f3ef]",
-                        (isStart || isEnd) && "bg-[#0f5448] font-semibold text-white hover:bg-[#0f5448]",
+                        !isSameMonth(day, monthStart) && "text-(--fp-tx-b5c3be)",
+                        isSameMonth(day, monthStart) && "text-(--fp-tx-45665d)",
+                        inRange && "bg-(--fp-bg-e6f3ef)",
+                        (isStart || isEnd) && "bg-(--fp-bg-0f5448) font-semibold text-white hover:bg-(--fp-bg-0f5448)",
                         isDisabled && "cursor-not-allowed opacity-35",
-                        !isDisabled && !isStart && !isEnd && "hover:bg-[#f2f7f5]",
+                        !isDisabled && !isStart && !isEnd && "hover:bg-(--fp-bg-f2f7f5)",
                       )}
                     >
                       {format(day, "d")}
@@ -256,14 +256,14 @@ export function DateRangePicker({
                 })}
               </div>
 
-              <div className="mt-3 rounded-xl bg-[#f7faf9] px-3 py-2 text-xs font-semibold text-[#54736b]">
+              <div className="mt-3 rounded-xl bg-(--fp-bg-f7faf9) px-3 py-2 text-xs font-semibold text-(--fp-tx-54736b)">
                 {formatRange(draft)}
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-3">
-            <span className="text-xs font-semibold text-[#789088]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--fp-ln-edf2ef) px-4 py-3">
+            <span className="text-xs font-semibold text-(--fp-tx-789088)">
               {t("Selected range")}
             </span>
             <div className="flex items-center gap-2">
@@ -273,7 +273,7 @@ export function DateRangePicker({
                   setDraft(value);
                   setOpen(false);
                 }}
-                className="h-9 rounded-xl border border-[#dce8e3] px-4 text-xs font-bold text-[#45665d] hover:bg-[#f7faf9]"
+                className="h-9 rounded-xl border border-(--fp-ln-dce8e3) px-4 text-xs font-bold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f7faf9)"
               >
                 {t("Cancel")}
               </button>
@@ -284,7 +284,7 @@ export function DateRangePicker({
                   onApply(draft, draftPreset);
                   setOpen(false);
                 }}
-                className="h-9 rounded-xl bg-[#0f5448] px-4 text-xs font-semibold text-white hover:bg-[#0b463c] disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded-xl bg-(--fp-bg-0f5448) px-4 text-xs font-semibold text-white hover:bg-(--fp-bg-0b463c) disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {t("Apply range")}
               </button>

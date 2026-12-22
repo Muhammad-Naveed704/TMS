@@ -123,13 +123,13 @@ function Switch({
       className={cn(
         "relative h-6 w-11 shrink-0 rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50",
         checked
-          ? "border-[#0f5448] bg-[#0f5448]"
-          : "border-[#cbdad5] bg-[#dfe9e6]",
+          ? "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448)"
+          : "border-(--fp-ln-cbdad5) bg-(--fp-bg-dfe9e6)",
       )}
     >
       <span
         className={cn(
-          "absolute top-[3px] size-4 rounded-full bg-white shadow-sm transition-all",
+          "absolute top-[3px] size-4 rounded-full bg-surface shadow-sm transition-all",
           checked ? "start-[22px]" : "start-[3px]",
         )}
       />
@@ -148,11 +148,11 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-[16px] border border-[#d8e5e0] bg-white">
-      <header className="flex items-start justify-between gap-4 border-b border-[#e8f0ed] px-5 py-4">
+    <section className="overflow-hidden rounded-[16px] border border-(--fp-ln-d8e5e0) bg-surface">
+      <header className="flex items-start justify-between gap-4 border-b border-(--fp-ln-e8f0ed) px-5 py-4">
         <div>
-          <h3 className="font-semibold text-[#153d34]">{title}</h3>
-          <p className="mt-1 text-xs text-[#789088]">{subtitle}</p>
+          <h3 className="font-semibold text-(--fp-tx-153d34)">{title}</h3>
+          <p className="mt-1 text-xs text-(--fp-tx-789088)">{subtitle}</p>
         </div>
         {action}
       </header>
@@ -250,14 +250,14 @@ function UserDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#062f28]/55 backdrop-blur-sm" />
-        <Dialog.Content dir="ltr" lang="en" className="leading-normal fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[18px] bg-white shadow-2xl outline-none">
-          <header className="flex items-start justify-between bg-[#0f5448] px-6 py-5 text-white">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-(--fp-bg-062f28)/55 backdrop-blur-sm" />
+        <Dialog.Content dir="ltr" lang="en" className="leading-normal fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[18px] bg-surface shadow-2xl outline-none">
+          <header className="flex items-start justify-between bg-(--fp-bg-0f5448) px-6 py-5 text-white">
             <div>
               <Dialog.Title className="text-xl font-bold tracking-tight">
                 {t(user ? "Edit user" : "Create user")}
               </Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-emerald-100/70">
+              <Dialog.Description className="mt-1 text-sm text-fixed-emerald-100/70">
                 {t("Name, login, status and role.")}
               </Dialog.Description>
             </div>
@@ -313,7 +313,7 @@ function UserDialog({
               ]}
             />}
             {!user?.is_self && <fieldset className="sm:col-span-2">
-              <legend className="text-sm font-semibold text-[#31584f]">
+              <legend className="text-sm font-semibold text-(--fp-tx-31584f)">
                 {t("Roles")}
               </legend>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -325,8 +325,8 @@ function UserDialog({
                       className={cn(
                         "flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition",
                         checked
-                          ? "border-[#77ad9f] bg-[#edf7f4]"
-                          : "border-[#dfe9e6] hover:bg-[#f8fbfa]",
+                          ? "border-(--fp-ln-77ad9f) bg-(--fp-bg-edf7f4)"
+                          : "border-(--fp-ln-dfe9e6) hover:bg-(--fp-bg-f8fbfa)",
                       )}
                     >
                       <input
@@ -343,13 +343,13 @@ function UserDialog({
                         className="sr-only"
                       />
                       <span
-                        className="size-3 rounded-full bg-[#0f5448]"
+                        className="size-3 rounded-full bg-(--fp-bg-0f5448)"
                       />
                       <span className="flex-1">
-                        <span className="block text-sm font-semibold text-[#31584f]">
+                        <span className="block text-sm font-semibold text-(--fp-tx-31584f)">
                           {t(role.name)}
                         </span>
-                        <span className="block text-xs text-[#789088]">
+                        <span className="block text-xs text-(--fp-tx-789088)">
                           {role.description && t(role.description)}
                         </span>
                       </span>
@@ -370,7 +370,7 @@ function UserDialog({
                 })}
               </div>
             </fieldset>}
-            <footer className="flex justify-end gap-2 border-t border-[#e8f0ed] pt-5 sm:col-span-2">
+            <footer className="flex justify-end gap-2 border-t border-(--fp-ln-e8f0ed) pt-5 sm:col-span-2">
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary">
                   {t("Cancel")}
@@ -378,7 +378,7 @@ function UserDialog({
               </Dialog.Close>
               <button
                 disabled={saving || (!user?.is_self && !form.role_ids.length)}
-                className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#0f5448] px-5 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {saving ? (
                   <RefreshCw size={16} className="animate-spin" />
@@ -458,14 +458,14 @@ function RoleDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#062f28]/55 backdrop-blur-sm" />
-        <Dialog.Content dir="ltr" lang="en" className="leading-normal fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[18px] bg-white shadow-2xl outline-none">
-          <header className="flex justify-between bg-[#0f5448] px-6 py-5 text-white">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-(--fp-bg-062f28)/55 backdrop-blur-sm" />
+        <Dialog.Content dir="ltr" lang="en" className="leading-normal fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[18px] bg-surface shadow-2xl outline-none">
+          <header className="flex justify-between bg-(--fp-bg-0f5448) px-6 py-5 text-white">
             <div>
               <Dialog.Title className="text-xl font-bold">
                 {t(role ? "Edit role" : "Create role")}
               </Dialog.Title>
-              <Dialog.Description className="mt-1 text-sm text-emerald-100/65">
+              <Dialog.Description className="mt-1 text-sm text-fixed-emerald-100/65">
                 {t("Role name and level.")}
               </Dialog.Description>
             </div>
@@ -512,7 +512,7 @@ function RoleDialog({
               onValueChange={(level) => setForm({ ...form, level })}
               options={[1, 2, 3, 4].filter((l) => l > actorLevel || String(l) === form.level).map((l) => ({ value: String(l), label: levelLabel(l, t) }))}
             />
-            <p className="-mt-2 text-[11px] text-[#8aa098]">{t("You can only create or move roles below your own level (L{level}).", { level: actorLevel })}</p>
+            <p className="-mt-2 text-[11px] text-(--fp-tx-8aa098)">{t("You can only create or move roles below your own level (L{level}).", { level: actorLevel })}</p>
             <footer className="flex justify-end gap-2 pt-3">
               <Dialog.Close asChild>
                 <Button type="button" variant="secondary">
@@ -521,7 +521,7 @@ function RoleDialog({
               </Dialog.Close>
               <button
                 disabled={saving}
-                className="h-11 rounded-[10px] bg-[#0f5448] px-5 text-sm font-semibold text-white"
+                className="h-11 rounded-[10px] bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white"
               >
                 {t(saving ? "Saving…" : role ? "Save role" : "Create role")}
               </button>
@@ -791,18 +791,18 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
       <>
       <header className="mb-5 flex items-center gap-3">
         <button type="button" onClick={() => changeTab("home")} aria-label={t("Back to settings")} title={t("Back to settings")}
-          className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition-colors hover:bg-[#f2f7f5]">
+          className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-45665d) transition-colors hover:bg-(--fp-bg-f2f7f5)">
           <ArrowLeft size={17} />
         </button>
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e9f5f1] text-[#0f5448]"><openSection.icon size={18} /></span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e9f5f1) text-(--fp-tx-0f5448)"><openSection.icon size={18} /></span>
         <div className="min-w-0">
-          <p className="text-xs font-medium text-[#789088]">{t("Settings")} · {t(openSection.group)}</p>
-          <h2 className="truncate text-xl font-bold tracking-[-.02em] text-[#102d27]">{t(openSection.label)}</h2>
+          <p className="text-xs font-medium text-(--fp-tx-789088)">{t("Settings")} · {t(openSection.group)}</p>
+          <h2 className="truncate text-xl font-bold tracking-[-.02em] text-(--fp-tx-102d27)">{t(openSection.label)}</h2>
         </div>
       </header>
       <div>
         <main className="min-w-0 space-y-5">
-          {loading && <SectionLoader message={t("Loading settings")} className="min-h-[50vh] rounded-[16px] border border-[#d8e5e0] bg-white" />}
+          {loading && <SectionLoader message={t("Loading settings")} className="min-h-[50vh] rounded-[16px] border border-(--fp-ln-d8e5e0) bg-surface" />}
           {!loading && tab === "general" && org && (
             <>
               <Panel
@@ -830,8 +830,8 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                       }
                     />
                   ))}
-                  <footer className="flex justify-end border-t border-[#e8f0ed] pt-5 sm:col-span-2">
-                    <button className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#0f5448] px-5 text-sm font-semibold text-white">
+                  <footer className="flex justify-end border-t border-(--fp-ln-e8f0ed) pt-5 sm:col-span-2">
+                    <button className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white">
                       <Save size={16} />
                       {t("Save changes")}
                     </button>
@@ -877,7 +877,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                     }}
                     disabled={!roles.some((r) => r.manageable)}
                     title={!roles.some((r) => r.manageable) ? t("There are no roles below your level to give") : undefined}
-                    className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#0f5448] px-3 text-xs font-semibold text-white hover:bg-[#0b4239]"
+                    className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-10 items-center gap-2 rounded-[10px] bg-(--fp-bg-0f5448) px-3 text-xs font-semibold text-white hover:bg-(--fp-bg-0b4239)"
                   >
                     <Plus size={15} />
                     {t("Create user")}
@@ -893,7 +893,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   <div id="users-panel" className="overflow-x-auto">
                     <table className="w-full min-w-[850px] text-start">
                       <thead>
-                        <tr className="bg-[#f7faf9] text-[11px] font-semibold uppercase tracking-[.08em] text-[#89a099]">
+                        <tr className="bg-(--fp-bg-f7faf9) text-[11px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">
                           <th className="px-5 py-3 text-start">{t("User")}</th>
                           <th className="px-4 py-3 text-start">{t("Role")}</th>
                           <th className="px-4 py-3 text-start">{t("Last login")}</th>
@@ -901,12 +901,12 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                           <th className="px-5 py-3 text-end">{t("Actions")}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#e8f0ed]">
+                      <tbody className="divide-y divide-(--fp-ln-e8f0ed)">
                         {paginate(users, userPage, 10).map((u) => (
-                          <tr key={u.id} className="hover:bg-[#f8fbfa]">
+                          <tr key={u.id} className="hover:bg-(--fp-bg-f8fbfa)">
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
-                                <span className="grid size-9 place-items-center rounded-[10px] bg-[#e9f5f1] text-xs font-semibold text-[#0f5448]">
+                                <span className="grid size-9 place-items-center rounded-[10px] bg-(--fp-bg-e9f5f1) text-xs font-semibold text-(--fp-tx-0f5448)">
                                   {u.name
                                     .split(" ")
                                     .map((p) => p[0])
@@ -914,10 +914,10 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                     .join("")}
                                 </span>
                                 <div>
-                                  <p className="text-sm font-semibold text-[#31584f]">
+                                  <p className="text-sm font-semibold text-(--fp-tx-31584f)">
                                     {u.name}
                                   </p>
-                                  <p className="mt-0.5 text-xs text-[#789088]">
+                                  <p className="mt-0.5 text-xs text-(--fp-tx-789088)">
                                     {u.email} · {u.job_title ?? t("Team member")}
                                   </p>
                                 </div>
@@ -925,18 +925,18 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                             </td>
                             <td className="px-4 py-4">
                               <div className="flex flex-wrap gap-1">
-                                {!u.manageable && !u.is_self && <Lock size={13} className="self-center text-[#9aaba6]" aria-label={t("Above your level")} />}
+                                {!u.manageable && !u.is_self && <Lock size={13} className="self-center text-(--fp-tx-9aaba6)" aria-label={t("Above your level")} />}
                                 {u.roles.map((r) => (
                                   <span
                                     key={r.id}
-                                    className="rounded-full bg-[#e9f5f1] text-[#0f5448] px-2 py-1 text-[11px] font-semibold"
+                                    className="rounded-full bg-(--fp-bg-e9f5f1) text-(--fp-tx-0f5448) px-2 py-1 text-[11px] font-semibold"
                                   >
                                     {t(r.name)}
                                   </span>
                                 ))}
                               </div>
                             </td>
-                            <td className="px-4 py-4 text-xs font-semibold text-[#698078]">
+                            <td className="px-4 py-4 text-xs font-semibold text-(--fp-tx-698078)">
                               {u.last_login_at
                                 ? new Intl.DateTimeFormat("en-PK", {
                                     dateStyle: "medium",
@@ -952,7 +952,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                   onChange={() => toggleUserStatus(u)}
                                   disabled={!u.manageable}
                                 />
-                                <span className="text-xs font-bold text-[#54736b]">
+                                <span className="text-xs font-bold text-(--fp-tx-54736b)">
                                   {t(statusLabel("user", u.status))}
                                 </span>
                               </div>
@@ -964,7 +964,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                   disabled={!u.manageable && !u.is_self}
                                   aria-label={t("Pages for {name}", { name: u.name })}
                                   title={u.is_self ? t("Turn your pages on or off") : u.manageable ? t("Turn pages on or off for {name}", { name: u.name }) : t("Only someone above L{level} can change this user's pages", { level: u.level })}
-                                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-[#0f5448] hover:bg-emerald-50 disabled:pointer-events-none disabled:opacity-30"
+                                  className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-(--fp-tx-0f5448) hover:bg-emerald-50 disabled:pointer-events-none disabled:opacity-30"
                                 >
                                   <LayoutGrid size={14} />
                                   {t("Pages")}
@@ -977,7 +977,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                   aria-label={t("Edit {name}", { name: u.name })}
                                   disabled={!u.manageable && !u.is_self}
                                   title={u.is_self ? t("Edit your profile") : !u.manageable ? t("Only someone above L{level} can edit this user", { level: u.level }) : undefined}
-                                  className="disabled:pointer-events-none disabled:opacity-30 grid size-8 place-items-center rounded-lg text-[#698078] hover:bg-emerald-50"
+                                  className="disabled:pointer-events-none disabled:opacity-30 grid size-8 place-items-center rounded-lg text-(--fp-tx-698078) hover:bg-emerald-50"
                                 >
                                   <Pencil size={15} />
                                 </button>
@@ -987,7 +987,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                     disabled={!u.manageable}
                                     aria-label={`Reset two-step login for ${u.name}`}
                                     title="Two-step login is on · click to reset (lost phone)"
-                                    className="grid size-8 place-items-center rounded-lg text-[#0f5448] hover:bg-emerald-50 disabled:opacity-30"
+                                    className="grid size-8 place-items-center rounded-lg text-(--fp-tx-0f5448) hover:bg-emerald-50 disabled:opacity-30"
                                   >
                                     <ShieldCheck size={15} />
                                   </button>
@@ -996,7 +996,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                   onClick={() => deleteUser(u)}
                                   disabled={!u.manageable}
                                   aria-label={t("Delete {name}", { name: u.name })}
-                                  className="grid size-8 place-items-center rounded-lg text-[#9aaba6] hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+                                  className="grid size-8 place-items-center rounded-lg text-(--fp-tx-9aaba6) hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
                                 >
                                   <Trash2 size={15} />
                                 </button>
@@ -1015,15 +1015,15 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   title={t("Roles")}
                   subtitle={t("Each user gets the pages of their role")}
                 >
-                  <ul className="divide-y divide-[#e8f0ed] px-5">
+                  <ul className="divide-y divide-(--fp-ln-e8f0ed) px-5">
                     {roles.map((role) => (
                       <li key={role.id} className="flex items-center gap-3 py-3">
-                        <span className="size-3 shrink-0 rounded-full bg-[#0f5448]" />
+                        <span className="size-3 shrink-0 rounded-full bg-(--fp-bg-0f5448)" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-[#31584f]">{t(role.name)}</p>
-                          {role.description && <p className="mt-0.5 truncate text-xs text-[#789088]">{t(role.description)}</p>}
+                          <p className="text-sm font-semibold text-(--fp-tx-31584f)">{t(role.name)}</p>
+                          {role.description && <p className="mt-0.5 truncate text-xs text-(--fp-tx-789088)">{t(role.description)}</p>}
                         </div>
-                        <span className="shrink-0 text-xs font-bold text-[#789088]">
+                        <span className="shrink-0 text-xs font-bold text-(--fp-tx-789088)">
                           {t(role.user_count === 1 ? "{count} user · {pages} pages" : "{count} users · {pages} pages", { count: role.user_count, pages: role.permissions.length })}
                         </span>
                       </li>
@@ -1037,14 +1037,14 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                   onClick={() => setShowAdvanced(!showAdvanced)}
                   aria-expanded={showAdvanced}
                   aria-controls="roles-panel"
-                  className="flex w-full items-center gap-3 rounded-[16px] border border-[#d8e5e0] bg-white px-5 py-4 text-start hover:bg-[#f8fbfa]"
+                  className="flex w-full items-center gap-3 rounded-[16px] border border-(--fp-ln-d8e5e0) bg-surface px-5 py-4 text-start hover:bg-(--fp-bg-f8fbfa)"
                 >
-                  <ShieldCheck size={18} className="text-[#0f5448]" />
+                  <ShieldCheck size={18} className="text-(--fp-tx-0f5448)" />
                   <span className="flex-1">
-                    <span className="block font-semibold text-[#153d34]">{t("Advanced access settings")}</span>
-                    <span className="mt-0.5 block text-xs text-[#789088]">{t("Make or change roles, role levels, and which pages each role can open")}</span>
+                    <span className="block font-semibold text-(--fp-tx-153d34)">{t("Advanced access settings")}</span>
+                    <span className="mt-0.5 block text-xs text-(--fp-tx-789088)">{t("Make or change roles, role levels, and which pages each role can open")}</span>
                   </span>
-                  <ChevronDown size={18} className={cn("text-[#698078] transition", showAdvanced && "rotate-180")} />
+                  <ChevronDown size={18} className={cn("text-(--fp-tx-698078) transition", showAdvanced && "rotate-180")} />
                 </button>
               )}
               {canRoles && showAdvanced && (
@@ -1059,7 +1059,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                       }}
                       disabled={(sessionUser?.level ?? 5) >= 4}
                       title={(sessionUser?.level ?? 5) >= 4 ? t("Staff level cannot create roles") : undefined}
-                      className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] border border-[#d8e5e0] bg-white px-3 text-xs font-semibold text-[#31584f]"
+                      className="disabled:cursor-not-allowed disabled:opacity-40 inline-flex h-9 shrink-0 items-center gap-2 rounded-[10px] border border-(--fp-ln-d8e5e0) bg-surface px-3 text-xs font-semibold text-(--fp-tx-31584f)"
                     >
                       <Plus size={15} />
                       {t("New role")}
@@ -1070,7 +1070,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                     id="roles-panel"
                     className="grid min-h-[520px] lg:grid-cols-[250px_minmax(0,1fr)]"
                   >
-                    <aside className="border-e border-[#e8f0ed] p-3">
+                    <aside className="border-e border-(--fp-ln-e8f0ed) p-3">
                       {roles.map((role) => (
                         <button
                           key={role.id}
@@ -1078,19 +1078,19 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                           className={cn(
                             "mb-1 flex w-full items-center gap-3 rounded-[10px] p-3 text-start",
                             selectedRoleId === role.id
-                              ? "bg-[#edf7f4]"
-                              : "hover:bg-[#f7faf9]",
+                              ? "bg-(--fp-bg-edf7f4)"
+                              : "hover:bg-(--fp-bg-f7faf9)",
                           )}
                         >
                           <span
-                            className="size-3 rounded-full bg-[#0f5448]"
+                            className="size-3 rounded-full bg-(--fp-bg-0f5448)"
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-[#31584f]">
+                            <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-(--fp-tx-31584f)">
                               {t(role.name)}
-                              {!role.manageable && <Lock size={12} className="text-[#9aaba6]" aria-label={t("Read only for you")} />}
+                              {!role.manageable && <Lock size={12} className="text-(--fp-tx-9aaba6)" aria-label={t("Read only for you")} />}
                             </span>
-                            <span className="block text-xs text-[#8aa098]">
+                            <span className="block text-xs text-(--fp-tx-8aa098)">
                               {levelLabel(role.level, t)} · {t("{count} users · {pages} pages", { count: role.user_count, pages: role.permissions.length })}
                             </span>
                           </span>
@@ -1100,13 +1100,13 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                     <div className="p-5">
                       <div className="mb-5 flex items-center justify-between">
                         <div>
-                          <h4 className="font-semibold text-[#153d34]">
+                          <h4 className="font-semibold text-(--fp-tx-153d34)">
                             {selectedRole && t(selectedRole.name)}
                           </h4>
-                          <p className="mt-1 text-xs text-[#789088]">
+                          <p className="mt-1 text-xs text-(--fp-tx-789088)">
                             {selectedRole?.description && t(selectedRole.description)}
                           </p>
-                          {selectedRole && <p className="mt-2 inline-flex rounded-full bg-[#f2f7f5] px-2.5 py-1 text-[11px] font-semibold text-[#0f5448]">{levelLabel(selectedRole.level, t)}</p>}
+                          {selectedRole && <p className="mt-2 inline-flex rounded-full bg-(--fp-bg-f2f7f5) px-2.5 py-1 text-[11px] font-semibold text-(--fp-tx-0f5448)">{levelLabel(selectedRole.level, t)}</p>}
                         </div>
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -1116,7 +1116,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                               setRoleDialog(true);
                             }}
                             disabled={!selectedRole?.manageable}
-                            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#d8e5e0] px-3 text-xs font-semibold text-[#31584f] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-(--fp-ln-d8e5e0) px-3 text-xs font-semibold text-(--fp-tx-31584f) disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Pencil size={14} />
                             {t("Edit")}
@@ -1133,7 +1133,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                           <button
                             onClick={savePermissions}
                             disabled={!selectedRole?.manageable || !accessDirty}
-                            className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#0f5448] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-(--fp-bg-0f5448) px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Save size={15} />
                             {t("Save access")}
@@ -1144,12 +1144,12 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                         <p className="mb-4 flex items-start gap-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Lock size={14} className="mt-0.5 shrink-0" />{t("Read only. This is a {level} role and you are {myLevel}. Only a higher level can change its access.", { level: levelLabel(selectedRole.level, t), myLevel: levelLabel(sessionUser?.level ?? 5, t) })}{sessionUser?.roles.some((r) => r.id === selectedRole.id) && (() => { const [before, after] = t("To turn pages on or off for yourself, use the {pages} button next to your name in the Users list above.").split("{pages}"); return <> {before}<b>{t("Pages")}</b>{after}</>; })()}</p>
                       )}
                       {selectedRole?.manageable && (
-                        <p className="mb-4 text-xs text-[#789088]">{t("You can turn any page given to this role on or off. You can only add a page that you have yourself. Pages turned off by a higher level stay locked.")}</p>
+                        <p className="mb-4 text-xs text-(--fp-tx-789088)">{t("You can turn any page given to this role on or off. You can only add a page that you have yourself. Pages turned off by a higher level stay locked.")}</p>
                       )}
                       <div className="space-y-5">
                         {groupedPermissions.map(([module, items]) => (
                           <fieldset key={module}>
-                            <legend className="mb-2 text-[11px] font-semibold uppercase tracking-[.12em] text-[#5f7e75]">
+                            <legend className="mb-2 text-[11px] font-semibold uppercase tracking-[.12em] text-(--fp-tx-5f7e75)">
                               {t(module)}
                             </legend>
                             <div className="grid gap-2 xl:grid-cols-2">
@@ -1163,19 +1163,19 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                                     className={cn(
                                       "flex items-center gap-3 rounded-[10px] border p-3",
                                       checked
-                                        ? "border-[#b8d6ce] bg-[#f1f8f6]"
-                                        : "border-[#e1eae7]",
+                                        ? "border-(--fp-ln-b8d6ce) bg-(--fp-bg-f1f8f6)"
+                                        : "border-(--fp-ln-e1eae7)",
                                     )}
                                   >
                                     <div className="flex-1">
-                                      <p className="text-sm font-semibold text-[#31584f]">
+                                      <p className="text-sm font-semibold text-(--fp-tx-31584f)">
                                         {t(permission.name)}
                                       </p>
-                                      <p className="mt-0.5 text-xs text-[#8aa098]">
+                                      <p className="mt-0.5 text-xs text-(--fp-tx-8aa098)">
                                         {permission.description && t(permission.description)}
                                       </p>
                                     </div>
-                                    {(() => { const g = selectedRole?.grants.find((x) => x.permission_id === permission.id); return g && !permission.grantable ? <span className="shrink-0 rounded-full bg-[#f2f7f5] px-2 py-0.5 text-[10px] font-semibold text-[#54736b]">{t(g.active ? "Given by L{level}" : "Off by L{level}", { level: g.set_by_level })}</span> : null; })()}
+                                    {(() => { const g = selectedRole?.grants.find((x) => x.permission_id === permission.id); return g && !permission.grantable ? <span className="shrink-0 rounded-full bg-(--fp-bg-f2f7f5) px-2 py-0.5 text-[10px] font-semibold text-(--fp-tx-54736b)">{t(g.active ? "Given by L{level}" : "Off by L{level}", { level: g.set_by_level })}</span> : null; })()}
                                     <Switch
                                       label={t(permission.name)}
                                       checked={checked}
@@ -1243,7 +1243,7 @@ export function SettingsWorkspace({ initialTab, initialUserId }: { initialTab?: 
                     }
                   />
                   <footer className="flex justify-end sm:col-span-2">
-                    <button className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#0f5448] px-4 text-xs font-semibold text-white">
+                    <button className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-(--fp-bg-0f5448) px-4 text-xs font-semibold text-white">
                       <KeyRound size={15} />
                       {t("Update password")}
                     </button>
@@ -1307,12 +1307,12 @@ function PreferencePanel({
   const t = english; // Settings stays in English
   return (
     <Panel title={t(title)} subtitle={t("Turn these on or off. Changes save right away.")}>
-      <div className="divide-y divide-[#e8f0ed] px-5">
+      <div className="divide-y divide-(--fp-ln-e8f0ed) px-5">
         {keys.map(([key, label]) => (
           <div key={key} className="flex items-center gap-4 py-4">
             <div className="flex-1">
-              <p className="text-sm font-semibold text-[#31584f]">{t(label)}</p>
-              <p className="mt-1 text-xs text-[#8aa098]">
+              <p className="text-sm font-semibold text-(--fp-tx-31584f)">{t(label)}</p>
+              <p className="mt-1 text-xs text-(--fp-tx-8aa098)">
                 {t(preferenceHelp[key] ?? "Applies to everyone in your company.")}
               </p>
             </div>

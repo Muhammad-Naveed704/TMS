@@ -57,6 +57,10 @@ export const commandSchema = z.discriminatedUnion("action", [
     lines: z.array(lineSchema).min(1).max(60),
   }),
   z.object({ action: z.literal("decide"), job_id: jobId, request_id: z.uuid(), decision: z.enum(["approved", "rejected", "withdrawn"]), note: z.string().trim().max(1000).optional() }),
+  // Correct a bill that is still waiting for approval: add, change or remove one line.
+  z.object({ action: z.literal("line_add"), job_id: jobId, request_id: z.uuid(), line: lineSchema }),
+  z.object({ action: z.literal("line_edit"), job_id: jobId, request_id: z.uuid(), line_id: z.uuid(), line: lineSchema }),
+  z.object({ action: z.literal("line_delete"), job_id: jobId, request_id: z.uuid(), line_id: z.uuid() }),
 ]);
 type Command = z.infer<typeof commandSchema>;
 
@@ -175,7 +179,12 @@ export async function workshopDetail(actor: AuthUser, id: string) {
     db().query(`SELECT r.*, sender.name AS requester, reviewer.name AS reviewer,
         COALESCE((SELECT json_agg(json_build_object('id', l.id, 'line_no', l.line_no, 'line_type', l.line_type, 'system', l.system,
             'description', l.description, 'part_number', l.part_number, 'quantity', l.quantity, 'unit', l.unit,
-            'unit_price', l.unit_price, 'amount', l.amount) ORDER BY l.line_no)
+            'unit_price', l.unit_price, 'amount', l.amount, 'changed', (
+              SELECT json_build_object('action', a.action, 'at', a.created_at, 'by', u.name)
+              FROM audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id AND u.organization_id = a.organization_id
+              WHERE a.organization_id = j.organization_id AND a.entity_type = 'workshop_job' AND a.entity_id = j.id
+                AND a.action IN ('mrer.line_added', 'mrer.line_edited') AND a.metadata->>'line_id' = l.id::text
+              ORDER BY a.created_at DESC, a.id DESC LIMIT 1)) ORDER BY l.line_no)
           FROM workshop_request_lines l WHERE l.request_id = r.id), '[]'::json) AS lines
       FROM workshop_requests r JOIN workshop_jobs j ON j.id = r.job_id
       LEFT JOIN users sender ON sender.id = r.requested_by AND sender.organization_id = j.organization_id
@@ -209,6 +218,42 @@ async function checkPreventiveJob(client: PoolClient, orgId: string, vehicleId: 
 
 const LINE_CATEGORY: Record<LineType, string> = { part: "parts", labour: "labor", outside: "external_service", consumable: "parts", tyre: "parts", other: "other" };
 const TYPE_LABEL: Record<string, string> = { part: "Parts", labour: "Labour", outside: "Outside work", consumable: "Oil & consumables", tyre: "Tyres", other: "Other" };
+
+type LineInput = z.infer<typeof lineSchema>;
+const LINE_FIELDS = ["line_type", "system", "description", "part_number", "quantity", "unit", "unit_price"] as const;
+
+/** Bill totals and its main category follow its lines. Lines are renumbered 1..n. */
+async function refreshRequestTotals(client: PoolClient, requestId: string) {
+  // Two steps so the (request_id, line_no) unique key never clashes while renumbering.
+  await client.query("UPDATE workshop_request_lines SET line_no = line_no + 100000 WHERE request_id = $1", [requestId]);
+  await client.query(`UPDATE workshop_request_lines l SET line_no = ordered.n
+    FROM (SELECT id, row_number() OVER (ORDER BY line_no) AS n FROM workshop_request_lines WHERE request_id = $1) ordered
+    WHERE l.id = ordered.id`, [requestId]);
+  const sums = await client.query<{ line_type: LineType; amount: string }>(
+    "SELECT line_type, SUM(amount) AS amount FROM workshop_request_lines WHERE request_id = $1 GROUP BY 1 ORDER BY 2 DESC, 1", [requestId]);
+  const subtotal = Math.round(sums.rows.reduce((sum, row) => sum + Number(row.amount), 0) * 100) / 100;
+  const bill = await client.query<{ tax_amount: string; discount_amount: string }>("SELECT tax_amount, discount_amount FROM workshop_requests WHERE id = $1", [requestId]);
+  const total = Math.round((subtotal + Number(bill.rows[0].tax_amount) - Number(bill.rows[0].discount_amount)) * 100) / 100;
+  if (total <= 0) throw new HttpError("The MRER total must be more than zero", 422);
+  const main = sums.rows[0]?.line_type ?? "other";
+  await client.query("UPDATE workshop_requests SET subtotal = $2, amount = $3, category = $4 WHERE id = $1", [requestId, subtotal, total, LINE_CATEGORY[main]]);
+  return total;
+}
+
+/** A pending bill can be corrected by the person who sent it or by an MRER approver. */
+async function editableRequest(client: PoolClient, actor: AuthUser, jobId: string, requestId: string) {
+  const result = await client.query<{ number: number; requested_by: string | null; status: string; amount: string }>(
+    "SELECT number, requested_by, status, amount FROM workshop_requests WHERE job_id = $1 AND id = $2 FOR UPDATE", [jobId, requestId]);
+  const request = result.rows[0];
+  if (!request) throw new HttpError("MRER not found", 404);
+  if (request.status !== "pending") throw new HttpError("Only a bill waiting for approval can be changed. An approved, rejected or withdrawn bill is locked.");
+  if (request.requested_by !== actor.id && !actor.permissions.includes("workshop.approve")) {
+    throw new AuthError("Only the person who sent this MRER or an approver can change it", 403);
+  }
+  return request;
+}
+
+const lineValues = (line: LineInput) => [line.line_type, line.system, line.description, line.part_number, line.quantity, line.unit, line.unit_price];
 
 export async function runWorkshopCommand(actor: AuthUser, command: Command) {
   return transaction(async (client) => {
@@ -299,6 +344,52 @@ export async function runWorkshopCommand(actor: AuthUser, command: Command) {
         await client.query(`UPDATE workshop_requests SET status=$1, reviewed_by=$2, decision_note=$3, decided_at=now(), self_approved=$5
           WHERE id=$4`, [command.decision, withdrawing ? null : actor.id, command.note || null, command.request_id, selfApproved]);
         await recordEvent(client, actor, id, `mrer.${command.decision}`, { number: pending.number, note: command.note, ...(selfApproved && { self_approved: true }) });
+        break;
+      }
+      case "line_add":
+      case "line_edit":
+      case "line_delete": {
+        const request = await editableRequest(client, actor, id, command.request_id);
+        let lineId: string;
+        let metadata: Record<string, unknown>;
+        if (command.action === "line_add") {
+          const added = await client.query<{ id: string }>(`INSERT INTO workshop_request_lines
+            (request_id, line_no, line_type, system, description, part_number, quantity, unit, unit_price)
+            SELECT $1, COALESCE(MAX(line_no), 0) + 1, $2, $3, $4, $5, $6, $7, $8 FROM workshop_request_lines WHERE request_id = $1
+            RETURNING id`, [command.request_id, ...lineValues(command.line)]);
+          lineId = added.rows[0].id;
+          metadata = { description: command.line.description, amount: Math.round(command.line.quantity * command.line.unit_price * 100) / 100 };
+        } else {
+          const found = await client.query<Record<(typeof LINE_FIELDS)[number], string | null> & { amount: string }>(
+            `SELECT ${LINE_FIELDS.join(", ")}, amount FROM workshop_request_lines WHERE request_id = $1 AND id = $2 FOR UPDATE`, [command.request_id, command.line_id]);
+          const before = found.rows[0];
+          if (!before) throw new HttpError("Bill line not found", 404);
+          lineId = command.line_id;
+          if (command.action === "line_delete") {
+            const left = await client.query<{ count: number }>("SELECT COUNT(*)::int AS count FROM workshop_request_lines WHERE request_id = $1", [command.request_id]);
+            if (left.rows[0].count <= 1) throw new HttpError("A bill needs at least one line. Withdraw the bill instead.", 422);
+            await client.query("DELETE FROM workshop_request_lines WHERE id = $1", [lineId]);
+            metadata = { description: before.description, amount: Number(before.amount) };
+          } else {
+            const changes: Record<string, { from: unknown; to: unknown }> = {};
+            for (const field of LINE_FIELDS) {
+              const old = before[field];
+              const next = command.line[field];
+              const same = typeof next === "number" ? Number(old) === next : (old ?? null) === (next ?? null);
+              if (!same) changes[field] = { from: typeof next === "number" ? Number(old) : old, to: next ?? null };
+            }
+            if (!Object.keys(changes).length) return { id };
+            await client.query(`UPDATE workshop_request_lines SET line_type=$2, system=$3, description=$4, part_number=$5, quantity=$6, unit=$7, unit_price=$8
+              WHERE id = $1`, [lineId, ...lineValues(command.line)]);
+            metadata = { description: command.line.description, changes, amount: Math.round(command.line.quantity * command.line.unit_price * 100) / 100, previous_amount: Number(before.amount) };
+          }
+        }
+        const total = await refreshRequestTotals(client, command.request_id);
+        const verb = command.action === "line_add" ? "added" : command.action === "line_edit" ? "edited" : "deleted";
+        await recordEvent(client, actor, id, `mrer.line_${verb}`, {
+          number: request.number, request_id: command.request_id, line_id: lineId, ...metadata,
+          bill_total: { from: Number(request.amount), to: total },
+        });
         break;
       }
       case "cancel":

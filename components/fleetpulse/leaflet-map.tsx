@@ -161,11 +161,11 @@ export default function LeafletMap({ vehicles, selected, onSelect, fitAll, histo
         </Marker>;
       })}
     </MapContainer>
-    {selected?.load_id && !historyPoints.length && <div className="absolute inset-x-3 top-[7.25rem] z-[500] w-fit max-w-[calc(100%-1.5rem)] rounded-xl border border-[#cfddd9] bg-white px-3 py-2 text-xs font-semibold text-[#264841] shadow-md lg:top-[4.6rem]" role="status">
+    {selected?.load_id && !historyPoints.length && <div className="absolute inset-x-3 top-[7.25rem] z-[500] w-fit max-w-[calc(100%-1.5rem)] rounded-xl border border-(--fp-ln-cfddd9) bg-surface px-3 py-2 text-xs font-semibold text-(--fp-tx-264841) shadow-md lg:top-[4.6rem]" role="status">
       {result?.status === "ready"
-        ? <><span className="me-2 inline-block h-1 w-5 rounded bg-[#1465d4] align-middle" />{t("Planned road route")} · {Math.round(result.distanceKm).toLocaleString()} km · {Math.round(result.durationMinutes)} min {t("estimated")}</>
+        ? <><span className="me-2 inline-block h-1 w-5 rounded bg-(--fp-bg-1465d4) align-middle" />{t("Planned road route")} · {Math.round(result.distanceKm).toLocaleString()} km · {Math.round(result.durationMinutes)} min {t("estimated")}</>
         : t(status)}
-      {!!stops.length && <span className="mt-0.5 block font-normal text-[#526e67]">{t("Stop pins use area or city coordinates")}</span>}
+      {!!stops.length && <span className="mt-0.5 block font-normal text-(--fp-tx-526e67)">{t("Stop pins use area or city coordinates")}</span>}
     </div>}
   </>;
 }

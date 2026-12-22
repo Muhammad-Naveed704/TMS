@@ -77,19 +77,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {authorized ? (
             children
           ) : (
-            <section className="mx-auto mt-16 max-w-xl rounded-[18px] border border-[#dce8e3] bg-white p-8 text-center">
+            <section className="mx-auto mt-16 max-w-xl rounded-[18px] border border-(--fp-ln-dce8e3) bg-surface p-8 text-center">
               <div className="mx-auto grid size-12 place-items-center rounded-xl bg-orange-50 text-xl">
                 🔒
               </div>
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#123f36]">
+              <h1 className="mt-4 text-2xl font-bold tracking-tight text-(--fp-tx-123f36)">
                 {t("No access")}
               </h1>
-              <p className="mt-2 text-sm leading-6 text-[#6e8880]">
+              <p className="mt-2 text-sm leading-6 text-(--fp-tx-6e8880)">
                 {t("Your role does not have access to this page. Ask a Super Admin to turn it on in Settings → Team & roles.")}
               </p>
               <button
                 onClick={() => router.push("/")}
-                className="mt-5 h-10 rounded-lg bg-[#0f5448] px-5 text-sm font-semibold text-white"
+                className="mt-5 h-10 rounded-lg bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white"
               >
                 {t("Back to dashboard")}
               </button>

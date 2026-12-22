@@ -28,7 +28,7 @@ function CityInput({ label, placeholder, value, onChange }: { label: string; pla
   const pick = (city: string) => { onChange(city); setOpen(false); };
   return <div className="relative min-w-0">
     <FloatingInput required minLength={2} autoComplete="off" label={label} placeholder={placeholder} value={value}
-      role="combobox" aria-autocomplete="list" aria-expanded={open} rightSlot={<ChevronDown size={16} className={cn("text-[#789088] transition", open && "rotate-180")} />}
+      role="combobox" aria-autocomplete="list" aria-expanded={open} rightSlot={<ChevronDown size={16} className={cn("text-(--fp-tx-789088) transition", open && "rotate-180")} />}
       onFocus={() => { setOpen(true); setActive(0); }}
       onBlur={() => { setOpen(false); onChange(normalizeCity(value)); }}
       onChange={(event) => { onChange(event.target.value); setActive(0); setOpen(true); }}
@@ -38,10 +38,10 @@ function CityInput({ label, placeholder, value, onChange }: { label: string; pla
         if (event.key === "ArrowUp") { event.preventDefault(); setActive((index) => Math.max(0, index - 1)); }
         if (event.key === "Enter" && open && suggestions[active]) { event.preventDefault(); pick(suggestions[active]); }
       }} />
-    {open && suggestions.length > 0 && <div role="listbox" className="absolute inset-x-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-xl border border-[#dce8e3] bg-white p-1.5 shadow-[0_16px_36px_rgba(15,84,72,.18)]">
+    {open && suggestions.length > 0 && <div role="listbox" className="absolute inset-x-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-xl border border-(--fp-ln-dce8e3) bg-surface p-1.5 shadow-[0_16px_36px_rgba(15,84,72,.18)]">
       {suggestions.map((city, index) => <button key={city} type="button" role="option" aria-selected={index === active}
         onMouseDown={(event) => event.preventDefault()} onClick={() => pick(city)}
-        className={cn("flex w-full items-center rounded-lg px-3 py-2 text-start text-sm font-medium text-[#31584f] hover:bg-[#edf7f4]", index === active && "bg-[#edf7f4] text-[#0f5448]")}>{city}</button>)}
+        className={cn("flex w-full items-center rounded-lg px-3 py-2 text-start text-sm font-medium text-(--fp-tx-31584f) hover:bg-(--fp-bg-edf7f4)", index === active && "bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448)")}>{city}</button>)}
     </div>}
   </div>;
 }
@@ -211,7 +211,7 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
         {!controlled && (
           <Dialog.Trigger asChild>
             {trigger ?? (
-              <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition hover:bg-[#0b4239]">
+              <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white transition hover:bg-(--fp-bg-0b4239)">
                 <Plus size={17} />
                 {t("New booking")}
               </button>
@@ -219,14 +219,14 @@ export function BookingDialog({ shipment, open: openProp, onOpenChange, trigger,
           </Dialog.Trigger>
         )}
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[26px] border border-white/40 bg-white shadow-2xl outline-none">
-            <div className="flex items-start justify-between bg-[#0f5448] px-6 py-5 text-white">
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-(--fp-bg-082d27)/55 backdrop-blur-sm" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[26px] border border-white/40 bg-surface shadow-2xl outline-none">
+            <div className="flex items-start justify-between bg-(--fp-bg-0f5448) px-6 py-5 text-white">
               <div>
                 <Dialog.Title className="text-xl font-bold tracking-tight">
                   {editing ? t("Edit booking") : t("New booking")}
                 </Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-emerald-100/80">
+                <Dialog.Description className="mt-1 text-sm text-fixed-emerald-100/80">
                   {editing
                     ? t("Change the details of {booking}.", { booking: shipment?.shipment_number ?? t("this booking") })
                     : t("Select a customer and route to create the booking. Other details can be added later.")}
@@ -493,7 +493,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
               <CityInput label={t("From city")} placeholder={t("e.g. Karachi")} value={form.origin_city} onChange={(value) => set("origin_city", value)} />
               <button type="button" title={t("Swap cities")} aria-label={t("Swap cities")} onClick={() => setForm((old) => ({ ...old, origin_city: old.destination_city, destination_city: old.origin_city }))}
-                className="mt-1 grid size-10 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:text-slate-900"><ArrowLeftRight size={15} /></button>
+                className="mt-1 grid size-10 shrink-0 place-items-center rounded-full border border-slate-200 bg-surface text-slate-500 transition hover:border-slate-300 hover:text-slate-900"><ArrowLeftRight size={15} /></button>
               <CityInput label={t("To city")} placeholder={t("e.g. Lahore")} value={form.destination_city} onChange={(value) => set("destination_city", value)} />
             </div>
           </div>
@@ -504,7 +504,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
           {canEditCargo && <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-semibold text-slate-600">{t("Stops on the way")} <span className="font-normal text-slate-400">· {t("{count} stops including the final city", { count: form.stations.length + 1 })}</span></p>
-              <button type="button" onClick={() => set("stations", [...form.stations, { id: crypto.randomUUID(), city: "", address: "" }])} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={13} />{t("Add stop")}</button>
+              <button type="button" onClick={() => set("stations", [...form.stations, { id: crypto.randomUUID(), city: "", address: "" }])} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-surface px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={13} />{t("Add stop")}</button>
             </div>
             {form.stations.length > 0 && <div className="mt-3 space-y-2">{form.stations.map((stop, index) => <div key={stop.id} className="grid items-start gap-2 sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_36px]">
               <span className="mt-3 grid size-6 place-items-center rounded-full bg-slate-200 text-[11px] font-bold text-slate-600">{index + 1}</span>
@@ -531,8 +531,8 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
             <p className="mb-2 text-xs font-semibold text-slate-600">{t("Who pays the transport charges?")}</p>
             <div role="radiogroup" aria-label={t("Who pays transport charges?")} className="grid gap-2 sm:grid-cols-3">
               {payments.map((option) => { const on = (form.payment_mode || "on_account") === option.value; return <button key={option.value} type="button" role="radio" aria-checked={on} onClick={() => set("payment_mode", option.value)}
-                className={cn("flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}>
-                <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border-2", on ? "border-white" : "border-slate-300")}>{on && <span className="size-1.5 rounded-full bg-white" />}</span>{option.label}
+                className={cn("flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-700 hover:border-slate-300")}>
+                <span className={cn("grid size-4 shrink-0 place-items-center rounded-full border-2", on ? "border-white" : "border-slate-300")}>{on && <span className="size-1.5 rounded-full bg-surface" />}</span>{option.label}
               </button>; })}
             </div>
           </div>
@@ -541,7 +541,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
           {canEditCargo && <div className="mt-5 rounded-xl border border-slate-200">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
               <div><p className="text-sm font-semibold text-slate-900">{t("Items")}</p><p className="text-xs text-slate-500">{t("Optional. Add items when goods go to different stops or need their own weight.")}</p></div>
-              <button type="button" onClick={() => set("items", [...form.items, { id: crypto.randomUUID(), description: "", station_id: "final", weight_tons: "", quantity: "", unit: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />{t("Add item")}</button>
+              <button type="button" onClick={() => set("items", [...form.items, { id: crypto.randomUUID(), description: "", station_id: "final", weight_tons: "", quantity: "", unit: "" }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />{t("Add item")}</button>
             </div>
             {form.items.length > 0 && <div className="space-y-2 p-3">
               {form.items.map((item, index) => <div key={item.id} className="grid items-start gap-2 rounded-lg bg-slate-50 p-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,.9fr)_minmax(0,.8fr)_minmax(0,.9fr)_36px]">
@@ -559,10 +559,10 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
             <div className="flex flex-wrap items-center gap-3">
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
-                  <button type="button" className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label={t("Select quantity units")}><Plus size={14} />{t("Weight / quantity units")}<ChevronDown size={14} /></button>
+                  <button type="button" className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50" aria-label={t("Select quantity units")}><Plus size={14} />{t("Weight / quantity units")}<ChevronDown size={14} /></button>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.Content align="start" sideOffset={6} className="z-[70] min-w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                  <DropdownMenu.Content align="start" sideOffset={6} className="z-[70] min-w-48 rounded-xl border border-slate-200 bg-surface p-1.5 shadow-xl">
                     {cargoUnits.map((unit) => <DropdownMenu.CheckboxItem key={unit} checked={form.cargo_quantities.some((row) => row.unit === unit)} onCheckedChange={() => toggleUnit(unit)} onSelect={(event) => event.preventDefault()}
                       className="flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-800 outline-none data-[highlighted]:bg-slate-100">{t(unitLabels[unit])}<DropdownMenu.ItemIndicator><Check size={15} /></DropdownMenu.ItemIndicator></DropdownMenu.CheckboxItem>)}
                   </DropdownMenu.Content>
@@ -589,7 +589,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
         {/* 4. trucks */}
         {!shipmentId ? <FormBlock n={4} icon={Truck} title={t("Assign truck")} hint={t("Optional. You can also assign a truck later from the booking.")}
           aside={<label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><span>{t("Assign now")}</span>
-            <button type="button" role="switch" aria-checked={assignNow} onClick={() => setAssignNow((v) => !v)} className={cn("relative h-6 w-11 rounded-full transition", assignNow ? "bg-[#0f5448]" : "bg-slate-300")}><span className={cn("absolute top-0.5 size-5 rounded-full bg-white shadow transition-all", assignNow ? "start-[22px]" : "start-0.5")} /></button></label>}>
+            <button type="button" role="switch" aria-checked={assignNow} onClick={() => setAssignNow((v) => !v)} className={cn("relative h-6 w-11 rounded-full transition", assignNow ? "bg-(--fp-bg-0f5448)" : "bg-slate-300")}><span className={cn("absolute top-0.5 size-5 rounded-full bg-surface shadow transition-all", assignNow ? "start-[22px]" : "start-0.5")} /></button></label>}>
           {!assignNow ? <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">{t("The booking will wait for a truck. Turn on “Assign now” to pick trucks and drivers here.")}</p>
           : <div className="space-y-3">
             <p className="text-xs text-slate-500">{t("Each truck gets its own bilty. Weight left over stays waiting for another truck.")}</p>
@@ -604,7 +604,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
                 <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-2.5">
                   <span className="grid size-7 place-items-center rounded-lg bg-slate-100 text-slate-600"><Truck size={14} /></span>
                   <strong className="text-sm text-slate-900">{t("Truck {n}", { n: index + 1 })}</strong>{truck && <span className="font-mono text-xs text-slate-500">{truck.registration_number}</span>}
-                  <span className="ms-auto flex items-center gap-2"><span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 sm:block"><span className={cn("block h-full rounded-full", over ? "bg-amber-500" : "bg-[#0f5448]")} style={{ width: `${pct}%` }} /></span><span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", over ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")}>{formatTons(used)}{truck ? ` / ${formatTons(capacity)}` : ""} t</span>
+                  <span className="ms-auto flex items-center gap-2"><span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 sm:block"><span className={cn("block h-full rounded-full", over ? "bg-amber-500" : "bg-(--fp-bg-0f5448)")} style={{ width: `${pct}%` }} /></span><span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", over ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700")}>{formatTons(used)}{truck ? ` / ${formatTons(capacity)}` : ""} t</span>
                     <button type="button" aria-label={t("Remove truck")} onClick={() => setAllocations((rows) => rows.filter((row) => row.id !== allocation.id))} className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={15} /></button></span>
                 </div>
                 <div className="p-4">
@@ -619,8 +619,8 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
                       <span className="text-xs font-semibold text-slate-600">{t("Items on this truck")}</span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {truck && <button type="button" onClick={() => selectTruck(allocation.id, truck.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100" title={t("Fill from cargo not on other trucks")}><RefreshCw size={12} />{t("Auto-fill")}</button>}
-                        <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold"><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: false }))} className={cn("rounded-md px-2 py-1", !allStationsByTruck[allocation.id] ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}>{t("On truck")}</button><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: true }))} className={cn("rounded-md px-2 py-1", allStationsByTruck[allocation.id] ? "bg-white text-slate-900 shadow-sm" : "text-slate-500")}>{t("All stops")}</button></div>
-                        {!allStationsByTruck[allocation.id] && stationGroups.some((station) => !visibleStations.includes(station)) && <DropdownMenu.Root><DropdownMenu.Trigger asChild><button type="button" className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs font-semibold text-slate-600"><Plus size={12} />{t("Stop")}</button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-[70] min-w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">{stationGroups.filter((station) => !visibleStations.includes(station)).map((station) => <DropdownMenu.Item key={station.id} onSelect={() => setExtraStationsByTruck((old) => ({ ...old, [allocation.id]: [...new Set([...(old[allocation.id] ?? []), station.id])] }))} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 outline-none data-[highlighted]:bg-slate-100">{station.city}</DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>}
+                        <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold"><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: false }))} className={cn("rounded-md px-2 py-1", !allStationsByTruck[allocation.id] ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500")}>{t("On truck")}</button><button type="button" onClick={() => setAllStationsByTruck((old) => ({ ...old, [allocation.id]: true }))} className={cn("rounded-md px-2 py-1", allStationsByTruck[allocation.id] ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500")}>{t("All stops")}</button></div>
+                        {!allStationsByTruck[allocation.id] && stationGroups.some((station) => !visibleStations.includes(station)) && <DropdownMenu.Root><DropdownMenu.Trigger asChild><button type="button" className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2 py-1 text-xs font-semibold text-slate-600"><Plus size={12} />{t("Stop")}</button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-[70] min-w-44 rounded-xl border border-slate-200 bg-surface p-1 shadow-xl">{stationGroups.filter((station) => !visibleStations.includes(station)).map((station) => <DropdownMenu.Item key={station.id} onSelect={() => setExtraStationsByTruck((old) => ({ ...old, [allocation.id]: [...new Set([...(old[allocation.id] ?? []), station.id])] }))} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 outline-none data-[highlighted]:bg-slate-100">{station.city}</DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>}
                       </div>
                     </div>
                     {visibleStations.length ? <div className="mt-2 grid gap-2 lg:grid-cols-2">{visibleStations.map((station) => {
@@ -635,7 +635,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
               </div>;
             })}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onClick={() => setAllocations((rows) => [...rows, { id: crypto.randomUUID(), vehicle_id: "", driver_id: "", weight_tons: "", item_weights: {} }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />{allocations.length ? t("Add another truck") : t("Add truck")}</button>
+              <button type="button" onClick={() => setAllocations((rows) => [...rows, { id: crypto.randomUUID(), vehicle_id: "", driver_id: "", weight_tons: "", item_weights: {} }])} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Plus size={14} />{allocations.length ? t("Add another truck") : t("Add truck")}</button>
               <p className={cn("text-xs font-semibold", unassigned > 0 && allocations.length ? "text-amber-700" : "text-slate-500")}>{t("Waiting for a truck: {weight} t", { weight: formatTons(unassigned) })}</p>
             </div>
             {!assignmentOptions && <p className="text-xs text-slate-500">{t("Loading free trucks and drivers…")}</p>}
@@ -650,7 +650,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
 
       {/* summary */}
       <aside className={cn("min-w-0", wide && "lg:sticky lg:top-24 lg:self-start")}>
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_3px_rgba(15,23,42,.06)]">
           <div className="border-b border-slate-100 px-5 py-4">
             <p className="text-[13px] font-semibold uppercase tracking-[.08em] text-slate-500">{shipmentId ? t("Booking") : t("New booking")}</p>
             <p className="mt-1 truncate text-lg font-bold text-slate-900">{clientName ?? <span className="text-slate-300">{t("Customer")}</span>}</p>
@@ -659,7 +659,7 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
             <ol className="relative space-y-2.5">
               {routeCities.map((city, i) => <li key={`${city}-${i}`} className="relative flex items-center gap-3">
                 {i < routeCities.length - 1 && <span className="absolute start-[7px] top-4 h-[calc(100%+2px)] w-px border-s-2 border-dashed border-slate-200" />}
-                <span className={cn("relative z-10 size-4 shrink-0 rounded-full border-[3px] bg-white", i === 0 ? "border-indigo-600" : i === routeCities.length - 1 ? "border-orange-500" : "border-slate-300")} />
+                <span className={cn("relative z-10 size-4 shrink-0 rounded-full border-[3px] bg-surface", i === 0 ? "border-indigo-600" : i === routeCities.length - 1 ? "border-orange-500" : "border-slate-300")} />
                 <span className={cn("truncate text-sm font-semibold", (i === 0 ? form.origin_city : i === routeCities.length - 1 ? form.destination_city : form.stations[i - 1]?.city) ? "text-slate-900" : "text-slate-300")}>{city}</span>
               </li>)}
             </ol>
@@ -674,10 +674,10 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
               : <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"><Check size={14} />{t("Ready to save")}</p>}
           </div>
           <div className="grid gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-4">
-            <button disabled={saving} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-60">
+            <button disabled={saving} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-60">
               {saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{shipmentId ? t("Save changes") : t("Save & make bilty")}
             </button>
-            <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t(shipmentId ? "Cancel" : "Close")}</button>
+            <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t(shipmentId ? "Cancel" : "Close")}</button>
             {!shipmentId && <p className={cn("text-center text-[11px]", draftAvailable ? "text-slate-400" : "text-rose-600")}>{!draftAvailable ? t("Draft storage unavailable in this browser") : restoredDraftKey === draftKey ? t("Draft saved in this tab as you type") : t("Preparing draft…")}</p>}
           </div>
         </div>
@@ -688,9 +688,9 @@ function BookingForm({ shipmentId, onSaved, onCancel, wide = false }: { shipment
 
 /** Numbered section of the booking form. */
 function FormBlock({ n, icon: Icon, title, hint, aside, children }: { n: number; icon: typeof Truck; title: string; hint: string; aside?: ReactNode; children: ReactNode }) {
-  return <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+  return <section className="min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]">
     <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3.5">
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17} /><span className="absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-slate-900 text-[9px] font-bold text-white ring-2 ring-white">{n}</span></span>
+      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17} /><span className="absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-ink-900 text-[9px] font-bold text-white ring-2 ring-surface">{n}</span></span>
       <div className="min-w-0 flex-1"><h3 className="text-[15px] font-semibold text-slate-900">{title}</h3><p className="text-xs text-slate-500">{hint}</p></div>
       {aside}
     </div>

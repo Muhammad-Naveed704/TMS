@@ -51,50 +51,50 @@ export function HelpDialog({ children }: { children: React.ReactNode }) {
   return <Dialog.Root open={open} onOpenChange={(value) => { setOpen(value); if (value) setIndex(0); }}>
     <Dialog.Trigger asChild>{children}</Dialog.Trigger>
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-50 bg-[#082d27]/55 backdrop-blur-sm" />
+      <Dialog.Overlay className="fixed inset-0 z-50 bg-(--fp-bg-082d27)/55 backdrop-blur-sm" />
       <Dialog.Content
         onKeyDown={(e) => { if (e.key === "ArrowRight") go(index + flip); if (e.key === "ArrowLeft") go(index - flip); }}
-        className="fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl outline-none"
+        className="fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] bg-surface shadow-2xl outline-none"
       >
-        <div className="flex items-start justify-between bg-[#0f5448] px-6 py-5 text-white">
+        <div className="flex items-start justify-between bg-(--fp-bg-0f5448) px-6 py-5 text-white">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-emerald-100/70">{t("Getting started · step {step} of {total}", { step: index + 1, total: steps.length })}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-fixed-emerald-100/70">{t("Getting started · step {step} of {total}", { step: index + 1, total: steps.length })}</p>
             <Dialog.Title className="mt-1 text-xl font-bold">{t("How FleetPulse works")}</Dialog.Title>
             <Dialog.Description className="sr-only">{t("A step-by-step guide from booking to billing.")}</Dialog.Description>
           </div>
           <Dialog.Close aria-label={t("Close help")} className="grid size-9 place-items-center rounded-xl bg-white/10 hover:bg-white/20"><X size={18} /></Dialog.Close>
         </div>
-        <div className="h-1 bg-[#e3ece8]"><div className="h-full bg-[#0f5448] transition-all duration-300" style={{ width: `${((index + 1) / steps.length) * 100}%` }} /></div>
+        <div className="h-1 bg-(--fp-bg-e3ece8)"><div className="h-full bg-(--fp-bg-0f5448) transition-all duration-300" style={{ width: `${((index + 1) / steps.length) * 100}%` }} /></div>
 
         <div className="relative min-h-[360px] flex-1 overflow-y-auto">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.section key={index} custom={direction} initial={{ opacity: 0, x: direction * flip * 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: direction * flip * -40 }} transition={{ duration: 0.22 }} className="p-6">
               <div className="flex items-start gap-4">
-                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#edf7f4] text-[#0f5448]"><Icon size={26} /></span>
+                <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448)"><Icon size={26} /></span>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-semibold tracking-tight text-[#153d34]">{t(step.title)}</h3>
-                  <p className="mt-1 text-sm text-[#5d7a72]">{t(step.why)}</p>
-                  <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#f2f7f5] px-2.5 py-1 text-xs font-bold text-[#0f5448]"><MousePointerClick size={13} className="shrink-0" />{t(step.where)}</p>
+                  <h3 className="text-lg font-semibold tracking-tight text-(--fp-tx-153d34)">{t(step.title)}</h3>
+                  <p className="mt-1 text-sm text-(--fp-tx-5d7a72)">{t(step.why)}</p>
+                  <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-(--fp-bg-f2f7f5) px-2.5 py-1 text-xs font-bold text-(--fp-tx-0f5448)"><MousePointerClick size={13} className="shrink-0" />{t(step.where)}</p>
                 </div>
               </div>
               <ol className="mt-5 space-y-2.5">
-                {step.actions.map((action, i) => <li key={action} className="flex gap-3 rounded-xl border border-[#e3ece8] bg-[#f9fbfa] p-3 text-[13px] leading-6 text-[#3f5f57]"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#0f5448] text-[11px] font-semibold text-white">{i + 1}</span><span>{t(action)}</span></li>)}
+                {step.actions.map((action, i) => <li key={action} className="flex gap-3 rounded-xl border border-(--fp-ln-e3ece8) bg-(--fp-bg-f9fbfa) p-3 text-[13px] leading-6 text-(--fp-tx-3f5f57)"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-(--fp-bg-0f5448) text-[11px] font-semibold text-white">{i + 1}</span><span>{t(action)}</span></li>)}
               </ol>
-              {step.tip && <p className="mt-4 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-[#9a4a26]"><b>{t("Tip:")}</b> {t(step.tip)}</p>}
+              {step.tip && <p className="mt-4 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-(--fp-tx-9a4a26)"><b>{t("Tip:")}</b> {t(step.tip)}</p>}
             </motion.section>
           </AnimatePresence>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf2ef] px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-(--fp-ln-edf2ef) px-6 py-4">
           <div className="flex items-center gap-1.5" role="tablist" aria-label={t("Help steps")}>
-            {steps.map((s, i) => <button key={s.title} role="tab" aria-selected={i === index} aria-label={t("Step {step}: {title}", { step: i + 1, title: t(s.title) })} onClick={() => go(i)} className={cn("h-2 rounded-full transition-all", i === index ? "w-6 bg-[#0f5448]" : "w-2 bg-[#cfdcd7] hover:bg-[#9ebdb2]")} />)}
+            {steps.map((s, i) => <button key={s.title} role="tab" aria-selected={i === index} aria-label={t("Step {step}: {title}", { step: i + 1, title: t(s.title) })} onClick={() => go(i)} className={cn("h-2 rounded-full transition-all", i === index ? "w-6 bg-(--fp-bg-0f5448)" : "w-2 bg-(--fp-bg-cfdcd7) hover:bg-(--fp-bg-9ebdb2)")} />)}
           </div>
           <div className="flex items-center gap-2">
-            {step.href && <button onClick={() => { setOpen(false); router.push(step.href as Route); }} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#0f5448] hover:bg-[#f2f7f5]"><ExternalLink size={14} />{t("Open this page")}</button>}
-            <button disabled={index === 0} onClick={() => go(index - 1)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#45665d] disabled:opacity-40"><ArrowLeft size={14} className="rtl:rotate-180" />{t("Back")}</button>
+            {step.href && <button onClick={() => { setOpen(false); router.push(step.href as Route); }} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-(--fp-ln-dce8e3) px-3 text-xs font-bold text-(--fp-tx-0f5448) hover:bg-(--fp-bg-f2f7f5)"><ExternalLink size={14} />{t("Open this page")}</button>}
+            <button disabled={index === 0} onClick={() => go(index - 1)} className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-(--fp-ln-dce8e3) px-3 text-xs font-bold text-(--fp-tx-45665d) disabled:opacity-40"><ArrowLeft size={14} className="rtl:rotate-180" />{t("Back")}</button>
             {last
-              ? <Dialog.Close className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0f5448] px-4 text-xs font-semibold text-white hover:bg-[#0b4239]"><Check size={14} />{t("Finish")}</Dialog.Close>
-              : <button onClick={() => go(index + 1)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#0f5448] px-4 text-xs font-semibold text-white">{t("Next")}<ArrowRight size={14} className="rtl:rotate-180" /></button>}
+              ? <Dialog.Close className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-(--fp-bg-0f5448) px-4 text-xs font-semibold text-white hover:bg-(--fp-bg-0b4239)"><Check size={14} />{t("Finish")}</Dialog.Close>
+              : <button onClick={() => go(index + 1)} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-(--fp-bg-0f5448) px-4 text-xs font-semibold text-white">{t("Next")}<ArrowRight size={14} className="rtl:rotate-180" /></button>}
           </div>
         </div>
       </Dialog.Content>

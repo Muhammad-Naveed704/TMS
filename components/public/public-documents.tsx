@@ -21,7 +21,7 @@ type Doc = { key: string; kind: "bilty" | "invoice" | "receipt"; number: string;
 const rs = (value: unknown) => `Rs ${new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 }).format(Number(value ?? 0))}`;
 const hasReceipt = (invoice: Invoice) => Number(invoice.amount_paid ?? (invoice.status === "paid" ? invoice.total_amount : 0)) > 0;
 const KIND = {
-  bilty: { icon: Truck, tone: "bg-[#e8f5f1] text-[#0f5448]", group: "Bilties" },
+  bilty: { icon: Truck, tone: "bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)", group: "Bilties" },
   invoice: { icon: FileText, tone: "bg-indigo-50 text-indigo-700", group: "Invoices" },
   receipt: { icon: ReceiptText, tone: "bg-emerald-50 text-emerald-700", group: "Payment receipts" },
 } as const;
@@ -68,9 +68,9 @@ export function PublicDocuments({ data, initialView }: { data: PublicBundle; ini
   function print() { if (sheetRef.current && doc) printNode(sheetRef.current, doc.title); }
   function choose(key: string) { setSelected(key); if (window.innerWidth < 1024) document.getElementById("document-view")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
 
-  return <div className="min-h-screen bg-[#eef3f1]">
+  return <div className="min-h-screen bg-(--fp-bg-eef3f1)">
     {/* header */}
-    <header className="bg-gradient-to-r from-[#0b3d34] via-[#0f5448] to-[#147a66] text-white">
+    <header className="bg-gradient-to-r from-(--fp-bg-0b3d34) via-(--fp-bg-0f5448) to-(--fp-bg-147a66) text-white">
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-4 px-4 py-5 sm:px-6">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25"><Truck size={20} /></span>
         <div className="min-w-0 flex-1">
@@ -91,15 +91,15 @@ export function PublicDocuments({ data, initialView }: { data: PublicBundle; ini
         {(["bilty", "invoice", "receipt"] as const).map((kind) => {
           const list = docs.filter((d) => d.kind === kind); if (!list.length) return null;
           const Icon = KIND[kind].icon;
-          return <section key={kind} className="rounded-2xl border border-[#dce8e3] bg-white p-2">
-            <p className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[.12em] text-[#789088]">{t(KIND[kind].group)}<span className="rounded-full bg-[#f2f7f5] px-2 py-0.5 text-[10px] text-[#54736b]">{list.length}</span></p>
+          return <section key={kind} className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-2">
+            <p className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[.12em] text-(--fp-tx-789088)">{t(KIND[kind].group)}<span className="rounded-full bg-(--fp-bg-f2f7f5) px-2 py-0.5 text-[10px] text-(--fp-tx-54736b)">{list.length}</span></p>
             <ul className="space-y-1">{list.map((d) => <li key={d.key}>
               <button type="button" onClick={() => choose(d.key)} aria-current={d.key === doc?.key}
-                className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-start transition", d.key === doc?.key ? "bg-[#edf7f4] ring-1 ring-[#bfe0d6]" : "hover:bg-[#f6faf8]")}>
+                className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-start transition", d.key === doc?.key ? "bg-(--fp-bg-edf7f4) ring-1 ring-(--fp-ln-bfe0d6)" : "hover:bg-(--fp-bg-f6faf8)")}>
                 <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", KIND[kind].tone)}><Icon size={16} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5"><span className="truncate font-mono text-[13px] font-bold text-[#102d27]">{d.number}</span>{d.key === scannedKey && <span className="shrink-0 rounded bg-[#ef6c3b] px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-white">{t("Scanned")}</span>}</span>
-                  <span className="block truncate text-[11px] text-[#789088]" dir="ltr">{d.sub}</span>
+                  <span className="flex items-center gap-1.5"><span className="truncate font-mono text-[13px] font-bold text-(--fp-tx-102d27)">{d.number}</span>{d.key === scannedKey && <span className="shrink-0 rounded bg-(--fp-bg-ef6c3b) px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-white">{t("Scanned")}</span>}</span>
+                  <span className="block truncate text-[11px] text-(--fp-tx-789088)" dir="ltr">{d.sub}</span>
                 </span>
                 {d.status && <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", STATUS_TONE[d.status] ?? "bg-slate-100 text-slate-600")}>{t(d.status.replace(/_/g, " "))}</span>}
               </button>
@@ -110,13 +110,13 @@ export function PublicDocuments({ data, initialView }: { data: PublicBundle; ini
 
       {/* selected document */}
       <main id="document-view" className="min-w-0 scroll-mt-4 space-y-3">
-        {!doc && <div className="rounded-2xl border border-[#dce8e3] bg-white p-10 text-center text-sm text-[#54736b]">{t("No documents to show yet.")}</div>}
+        {!doc && <div className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-10 text-center text-sm text-(--fp-tx-54736b)">{t("No documents to show yet.")}</div>}
         {doc && <>
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#dce8e3] bg-white p-3">
-            <p className="min-w-0 flex-1 truncate px-1 text-sm font-bold text-[#102d27]">{doc.title}</p>
-            {doc.kind === "bilty" && <div className="inline-flex rounded-lg border border-[#dce8e3] p-0.5">{BILTY_COPIES.map((c) => <button key={c.key} type="button" onClick={() => setCopy(c.key)} aria-pressed={copy === c.key} className={cn("rounded-md px-2.5 py-1 text-xs font-bold", copy === c.key ? "bg-[#e8f5f1] text-[#0f5448]" : "text-[#54736b] hover:bg-[#f2f7f5]")}>{t(c.label)}</button>)}</div>}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-3">
+            <p className="min-w-0 flex-1 truncate px-1 text-sm font-bold text-(--fp-tx-102d27)">{doc.title}</p>
+            {doc.kind === "bilty" && <div className="inline-flex rounded-lg border border-(--fp-ln-dce8e3) p-0.5">{BILTY_COPIES.map((c) => <button key={c.key} type="button" onClick={() => setCopy(c.key)} aria-pressed={copy === c.key} className={cn("rounded-md px-2.5 py-1 text-xs font-bold", copy === c.key ? "bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)" : "text-(--fp-tx-54736b) hover:bg-(--fp-bg-f2f7f5)")}>{t(c.label)}</button>)}</div>}
             <PrintLangPicker value={lang} onChange={setPickedLang} title={t("Print language")} />
-            <button type="button" onClick={print} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-bold text-white hover:bg-[#0b4239]"><Printer size={16} />{t("Print / Save as PDF")}</button>
+            <button type="button" onClick={print} className="inline-flex h-10 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-bold text-white hover:bg-(--fp-bg-0b4239)"><Printer size={16} />{t("Print / Save as PDF")}</button>
           </div>
           <FitWidth>
             <div ref={sheetRef} key={doc.key}>
@@ -128,17 +128,17 @@ export function PublicDocuments({ data, initialView }: { data: PublicBundle; ini
         </>}
       </main>
     </div>
-    <footer className="pb-8 text-center text-[11px] text-[#91a49f]">{t("Shared by {company} · FleetPulse TMS", { company })}</footer>
+    <footer className="pb-8 text-center text-[11px] text-(--fp-tx-91a49f)">{t("Shared by {company} · FleetPulse TMS", { company })}</footer>
   </div>;
 }
 
 export function PublicDocumentsUnavailable({ reason }: { reason: "invalid" | "disabled" }) {
   const { t } = useLanguage();
-  return <div className="grid min-h-screen place-items-center bg-[#eef3f1] p-6">
-    <div className="max-w-md rounded-3xl border border-[#dce8e3] bg-white p-8 text-center shadow-sm">
+  return <div className="grid min-h-screen place-items-center bg-(--fp-bg-eef3f1) p-6">
+    <div className="max-w-md rounded-3xl border border-(--fp-ln-dce8e3) bg-surface p-8 text-center shadow-sm">
       <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-amber-50 text-amber-600"><Link2Off size={24} /></span>
-      <h1 className="mt-4 text-xl font-bold text-[#102d27]">{reason === "disabled" ? t("Online documents are switched off") : t("This link is not valid")}</h1>
-      <p className="mt-2 text-sm leading-relaxed text-[#54736b]">{reason === "disabled"
+      <h1 className="mt-4 text-xl font-bold text-(--fp-tx-102d27)">{reason === "disabled" ? t("Online documents are switched off") : t("This link is not valid")}</h1>
+      <p className="mt-2 text-sm leading-relaxed text-(--fp-tx-54736b)">{reason === "disabled"
         ? t("The transport company has turned off viewing documents by QR code. Please contact them for a copy.")
         : t("The QR code may be old, or the document was changed or deleted. Please contact the transport company for a copy.")}</p>
     </div>

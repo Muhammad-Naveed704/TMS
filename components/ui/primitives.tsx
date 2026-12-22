@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 export function Button({ className, variant = "primary", size = "md", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" | "icon" }) {
   return <button className={cn(
     "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all outline-none focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50",
-    variant === "primary" && "bg-[#0f5448] text-white hover:bg-[#0b4239] focus-visible:ring-[#0f5448]/15",
-    variant === "secondary" && "border border-[#dce8e3] bg-white text-[#36574e] hover:bg-[#f2f7f5] focus-visible:ring-[#0f5448]/10",
-    variant === "ghost" && "text-[#54736b] hover:bg-[#f2f7f5] hover:text-[#153d34] focus-visible:ring-[#0f5448]/10",
+    variant === "primary" && "bg-(--fp-bg-0f5448) text-white hover:bg-(--fp-bg-0b4239) focus-visible:ring-(--fp-ln-0f5448)/15",
+    variant === "secondary" && "border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-36574e) hover:bg-(--fp-bg-f2f7f5) focus-visible:ring-(--fp-ln-0f5448)/10",
+    variant === "ghost" && "text-(--fp-tx-54736b) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34) focus-visible:ring-(--fp-ln-0f5448)/10",
     variant === "danger" && "bg-rose-50 text-rose-700 hover:bg-rose-100 focus-visible:ring-rose-100",
     size === "sm" && "h-9 px-3 text-sm",
     size === "md" && "h-11 px-4 text-sm",
@@ -40,7 +40,7 @@ export function CardHeader({ title, subtitle, action, className }: { title: stri
 }
 
 export function SelectButton({ children, className }: { children: ReactNode; className?: string }) {
-  return <button className={cn("inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-600 hover:bg-slate-50", className)}>{children}<ChevronDown size={14} /></button>;
+  return <button className={cn("inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-semibold text-slate-600 hover:bg-slate-50", className)}>{children}<ChevronDown size={14} /></button>;
 }
 
 export function Avatar({ name, className }: { name: string; className?: string }) {

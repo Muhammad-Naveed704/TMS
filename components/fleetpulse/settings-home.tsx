@@ -65,7 +65,7 @@ const verb = (action: string) => {
   const last = action.split(".").pop() ?? "";
   if (last.includes("created") || last.includes("received")) return { text: "Add", tone: "bg-emerald-50 text-emerald-700", Icon: Plus };
   if (last.includes("deleted") || last.includes("removed") || last.includes("cancelled") || last.includes("void") || last.includes("ended")) return { text: "Remove", tone: "bg-rose-50 text-rose-700", Icon: Trash2 };
-  if (last === "login" || last === "logout") return { text: last === "login" ? "Login" : "Logout", tone: "bg-[#f2f6f4] text-[#5f7e75]", Icon: KeyRound };
+  if (last === "login" || last === "logout") return { text: last === "login" ? "Login" : "Logout", tone: "bg-(--fp-bg-f2f6f4) text-(--fp-tx-5f7e75)", Icon: KeyRound };
   return { text: "Edit", tone: "bg-sky-50 text-sky-700", Icon: Pencil };
 };
 const title = (row: AuditRow) => {
@@ -86,9 +86,9 @@ function useOnce<T>(url: string | null) {
   return data && data.url === url ? data.value : null;
 }
 
-const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,.04)]";
+const cardClass = "min-w-0 rounded-2xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,.04)]";
 const cardHead = "mb-3 flex items-center justify-between gap-3";
-const linkClass = "text-xs font-semibold text-[#0f5448] hover:underline";
+const linkClass = "text-xs font-semibold text-(--fp-tx-0f5448) hover:underline";
 
 /** Pages outside Settings that belong with it (shown as tiles when the user may open them). */
 const LINKS: { href: "/import"; group: SectionGroup; label: string; description: string; icon: LucideIcon; permission: string }[] = [
@@ -127,7 +127,7 @@ export function SettingsHome({ sections, onOpen, canLogs, canManageUsers, mustCh
     {/* account health */}
     <section className={cn(cardClass, "overflow-hidden p-0")}>
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0f5448] text-sm font-bold text-white">{(user?.name ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-(--fp-bg-0f5448) text-sm font-bold text-white">{(user?.name ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold text-slate-900">{user?.name ?? "—"}</p>
           <p className="truncate text-xs text-slate-500">{[user?.email, user?.roles?.map((role) => role.name).join(", ")].filter(Boolean).join(" · ")}</p>
@@ -185,15 +185,15 @@ export function SettingsHome({ sections, onOpen, canLogs, canManageUsers, mustCh
       <label className="relative min-w-0 flex-1 sm:max-w-xs">
         <Search size={15} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search settings" aria-label="Search settings"
-          className="h-9 w-full rounded-xl border border-slate-200 bg-white ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" />
+          className="h-9 w-full rounded-xl border border-slate-200 bg-surface ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" />
       </label>
       {(["All", ...groups] as const).map((name) => {
         const count = name === "All" ? sections.length + links.length : sections.filter((s) => s.group === name).length + links.filter((l) => l.group === name).length;
         const active = group === name;
         return <button key={name} type="button" aria-pressed={active} onClick={() => setGroup(name)}
-          className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors", active ? "border-[#0f5448] bg-[#edf7f4] text-[#0f5448] ring-2 ring-[#0f5448]/10" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+          className={cn("inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors", active ? "border-(--fp-ln-0f5448) bg-(--fp-bg-edf7f4) text-(--fp-tx-0f5448) ring-2 ring-(--fp-ln-0f5448)/10" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300")}>
           {name === "All" && <LayoutGrid size={15} />}{name}
-          <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", active ? "bg-[#0f5448] text-white" : "bg-slate-100 text-slate-500")}>{count}</span>
+          <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", active ? "bg-(--fp-bg-0f5448) text-white" : "bg-slate-100 text-slate-500")}>{count}</span>
         </button>;
       })}
     </div>
@@ -201,7 +201,7 @@ export function SettingsHome({ sections, onOpen, canLogs, canManageUsers, mustCh
     {/* recently opened */}
     {recent.length > 0 && !q && <div className="flex flex-wrap items-center gap-2">
       <span className="me-1 text-xs font-medium text-slate-500">Recently opened</span>
-      {recent.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => onOpen(id)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"><Icon size={13} className="text-slate-500" />{label}</button>)}
+      {recent.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => onOpen(id)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-surface px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"><Icon size={13} className="text-slate-500" />{label}</button>)}
     </div>}
 
     {/* tiles */}
@@ -223,5 +223,5 @@ export function SettingsHome({ sections, onOpen, canLogs, canManageUsers, mustCh
     {!shown.length && <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">No settings match “{query}”.</p>}
   </div>;
 }
-const tileClass = "group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-start shadow-[0_1px_2px_rgba(15,23,42,.04)] transition hover:border-slate-300 hover:shadow-md";
-const tileIcon = "grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-[#edf7f4] group-hover:text-[#0f5448]";
+const tileClass = "group flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-4 text-start shadow-[0_1px_2px_rgba(15,23,42,.04)] transition hover:border-slate-300 hover:shadow-md";
+const tileIcon = "grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-(--fp-bg-edf7f4) group-hover:text-(--fp-tx-0f5448)";

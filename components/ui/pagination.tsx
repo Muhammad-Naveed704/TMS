@@ -22,15 +22,15 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
   const to = Math.min(current * pageSize, total);
   const windowStart = Math.max(1, Math.min(current - 2, pages - 4));
   const numbers = Array.from({ length: Math.min(5, pages) }, (_, i) => windowStart + i);
-  const btn = "grid size-8 place-items-center rounded-lg border border-[#dce8e3] text-xs font-bold text-[#45665d] transition hover:bg-[#f2f7f5] disabled:pointer-events-none disabled:opacity-40";
+  const btn = "grid size-8 place-items-center rounded-lg border border-(--fp-ln-dce8e3) text-xs font-bold text-(--fp-tx-45665d) transition hover:bg-(--fp-bg-f2f7f5) disabled:pointer-events-none disabled:opacity-40";
   return (
-    <div className={cn("flex flex-col gap-3 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088] sm:flex-row sm:items-center sm:justify-between", className)}>
+    <div className={cn("flex flex-col gap-3 border-t border-(--fp-ln-edf2ef) px-4 py-3 text-xs text-(--fp-tx-789088) sm:flex-row sm:items-center sm:justify-between", className)}>
       <div className="flex items-center gap-3">
         <span>{t("Showing {from}–{to} of {total}", { from: from.toLocaleString(), to: to.toLocaleString(), total: total.toLocaleString() })}</span>
         {onPageSizeChange && (
           <label className="flex items-center gap-1.5">
             {t("Rows per page")}
-            <CustomSelect variant="compact" aria-label={t("Rows per page")} value={String(pageSize)} onValueChange={(v) => { onPageSizeChange(Number(v)); onPageChange(1); }} options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))} containerClassName="w-auto" className="h-8 min-w-[64px] px-2 text-[#153d34]" />
+            <CustomSelect variant="compact" aria-label={t("Rows per page")} value={String(pageSize)} onValueChange={(v) => { onPageSizeChange(Number(v)); onPageChange(1); }} options={PAGE_SIZES.map((size) => ({ value: String(size), label: String(size) }))} containerClassName="w-auto" className="h-8 min-w-[64px] px-2 text-(--fp-tx-153d34)" />
           </label>
         )}
       </div>
@@ -38,7 +38,7 @@ export function Pagination({ page, pageSize, total, onPageChange, onPageSizeChan
         <button aria-label={t("First page")} className={btn} disabled={current <= 1} onClick={() => onPageChange(1)}><ChevronsLeft size={14} className="rtl:rotate-180" /></button>
         <button aria-label={t("Previous page")} className={btn} disabled={current <= 1} onClick={() => onPageChange(current - 1)}><ChevronLeft size={14} className="rtl:rotate-180" /></button>
         {numbers.map((n) => (
-          <button key={n} onClick={() => onPageChange(n)} className={cn(btn, "w-auto min-w-8 px-2", n === current && "border-[#0f5448] bg-[#0f5448] text-white hover:bg-[#0f5448]")}>{n}</button>
+          <button key={n} onClick={() => onPageChange(n)} className={cn(btn, "w-auto min-w-8 px-2", n === current && "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448) text-white hover:bg-(--fp-bg-0f5448)")}>{n}</button>
         ))}
         <button aria-label={t("Next page")} className={btn} disabled={current >= pages} onClick={() => onPageChange(current + 1)}><ChevronRight size={14} className="rtl:rotate-180" /></button>
         <button aria-label={t("Last page")} className={btn} disabled={current >= pages} onClick={() => onPageChange(pages)}><ChevronsRight size={14} className="rtl:rotate-180" /></button>

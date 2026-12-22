@@ -111,14 +111,14 @@ function NavGroup({
   if (!visible.length) return null;
   const id = `nav-${label.toLowerCase().replaceAll(" ", "-")}`;
   return (
-    <section className={rail ? cn(!first && "mt-2 border-t border-[#e8f0ed] pt-2") : "mb-4"} aria-labelledby={rail ? undefined : id} aria-label={rail ? t(label) : undefined}>
+    <section className={rail ? cn(!first && "mt-2 border-t border-(--fp-ln-e8f0ed) pt-2") : "mb-4"} aria-labelledby={rail ? undefined : id} aria-label={rail ? t(label) : undefined}>
       {!rail && (
         <button
           id={id}
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
-          className="mb-1 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-[#8aa098] transition hover:bg-[#f2f7f5] hover:text-[#36574e]"
+          className="mb-1 flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[.14em] text-(--fp-tx-8aa098) transition hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-36574e)"
         >
           <span>{t(label)}</span>
           <ChevronDown size={13} className={cn("transition-transform", !open && "-rotate-90 rtl:rotate-90")} />
@@ -147,13 +147,13 @@ function NavGroup({
                   "group relative flex h-10 items-center rounded-xl text-sm font-medium transition-colors",
                   rail ? "mx-auto w-10 justify-center" : "gap-2.5 px-2.5",
                   active
-                    ? "bg-[#e9f5f1] font-semibold text-[#0f5448]"
-                    : "text-[#36574e] hover:bg-[#f2f7f5] hover:text-[#153d34]",
+                    ? "bg-(--fp-bg-e9f5f1) font-semibold text-(--fp-tx-0f5448)"
+                    : "text-(--fp-tx-36574e) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34)",
                 )}
               >
-                <span className={cn("relative grid size-7 place-items-center rounded-lg", active ? "text-[#0f5448]" : "text-[#5f7e75] group-hover:text-[#153d34]")}>
+                <span className={cn("relative grid size-7 place-items-center rounded-lg", active ? "text-(--fp-tx-0f5448)" : "text-(--fp-tx-5f7e75) group-hover:text-(--fp-tx-153d34)")}>
                   <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
-                  {rail && count > 0 && <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-[#ef6c3b] ring-2 ring-white" />}
+                  {rail && count > 0 && <span className="absolute end-0.5 top-0.5 size-2 rounded-full bg-(--fp-bg-ef6c3b) ring-2 ring-surface" />}
                 </span>
                 {!rail && <span className="flex-1">{t(itemLabel)}</span>}
                 {!rail && count > 0 && (
@@ -163,7 +163,7 @@ function NavGroup({
                     className={cn(
                       // Fixed height + line-height 1 + grid centring keeps the number in the middle (also in Urdu).
                       "inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-md px-1.5 font-[family-name:var(--font-sans)] text-[11px] leading-none font-semibold tabular-nums",
-                      active ? "bg-white text-[#0f5448] ring-1 ring-[#cfe6de]" : "bg-[#eef3f1] text-[#5f7e75]",
+                      active ? "bg-surface text-(--fp-tx-0f5448) ring-1 ring-(--fp-ln-cfe6de)" : "bg-(--fp-bg-eef3f1) text-(--fp-tx-5f7e75)",
                     )}
                   >
                     {count > 999 ? "999+" : count}
@@ -210,31 +210,31 @@ export function Sidebar({
     { label: "Reports", items: intelligence },
   ];
   const footerButton = cn(
-    "flex h-10 items-center rounded-xl text-[13px] font-medium text-[#36574e] hover:bg-[#f2f7f5] hover:text-[#153d34]",
+    "flex h-10 items-center rounded-xl text-[13px] font-medium text-(--fp-tx-36574e) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34)",
     rail ? "mx-auto w-10 justify-center" : "justify-center gap-2 px-2",
   );
 
   return (
     <>
       {mobileOpen && (
-        <button aria-label={t("Close navigation")} className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden" onClick={closeMobile} />
+        <button aria-label={t("Close navigation")} className="fixed inset-0 z-40 bg-ink-950/55 backdrop-blur-sm lg:hidden" onClick={closeMobile} />
       )}
       <aside
         className={cn(
           // start-0 = left edge in English, right edge in Urdu (RTL). Hidden mobile drawer slides out past that edge.
-          "fixed inset-y-0 start-0 z-50 flex flex-col border-e border-[#e3ece8] bg-white py-4 text-[#153d34] transition-[width,transform] duration-300",
+          "fixed inset-y-0 start-0 z-50 flex flex-col border-e border-(--fp-ln-e3ece8) bg-surface py-4 text-(--fp-tx-153d34) transition-[width,transform] duration-300",
           rail ? "w-[72px] px-2" : "w-[260px] px-3",
           mobileOpen ? "translate-x-0" : "max-lg:-translate-x-full max-lg:rtl:translate-x-full",
         )}
       >
         {rail ? (
-          <div className="mb-2 flex shrink-0 flex-col items-center gap-1 border-b border-[#e8f0ed] pb-2">
+          <div className="mb-2 flex shrink-0 flex-col items-center gap-1 border-b border-(--fp-ln-e8f0ed) pb-2">
             <Link
               href="/"
               aria-label={t("Dashboard")}
               onClick={hideTip}
               {...tipProps(true, { label: t("Dashboard") }, showTip, hideTip)}
-              className="mb-1 grid size-8 place-items-center rounded-lg bg-[#ef6c3b] text-white"
+              className="mb-1 grid size-8 place-items-center rounded-lg bg-(--fp-bg-ef6c3b) text-white"
             >
               <Truck size={16} strokeWidth={2.4} />
             </Link>
@@ -244,7 +244,7 @@ export function Sidebar({
               aria-label={t("Open menu")}
               aria-expanded={false}
               {...tipProps(true, { label: t("Open menu"), hint: t("Show page names") }, showTip, hideTip)}
-              className="grid size-10 place-items-center rounded-xl text-[#36574e] hover:bg-[#f2f7f5] hover:text-[#153d34]"
+              className="grid size-10 place-items-center rounded-xl text-(--fp-tx-36574e) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34)"
             >
               <Menu size={20} />
             </button>
@@ -253,7 +253,7 @@ export function Sidebar({
               onClick={() => { hideTip(); openSearch(); }}
               aria-label={t("Search")}
               {...tipProps(true, { label: t("Search"), hint: "Ctrl + K" }, showTip, hideTip)}
-              className="grid size-10 place-items-center rounded-xl text-[#5f7e75] hover:bg-[#f2f7f5] hover:text-[#153d34]"
+              className="grid size-10 place-items-center rounded-xl text-(--fp-tx-5f7e75) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34)"
             >
               <Search size={18} />
             </button>
@@ -262,35 +262,35 @@ export function Sidebar({
           <>
             <div className="mb-4 flex min-h-12 shrink-0 items-center gap-3 px-2">
               <Link href="/" onClick={closeMobile} aria-label={t("Dashboard")} title={t("Dashboard")} className="flex min-w-0 items-center gap-3 rounded-xl">
-                <div className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#ef6c3b] text-white">
+                <div className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-(--fp-bg-ef6c3b) text-white">
                   <Truck size={17} strokeWidth={2.4} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[17px] font-bold tracking-[-.03em] text-[#153d34]">FleetPulse</div>
-                  <div className="truncate text-[10px] font-semibold uppercase tracking-[.14em] text-[#8aa098]">{t("Transport & customer system")}</div>
+                  <div className="text-[17px] font-bold tracking-[-.03em] text-(--fp-tx-153d34)">FleetPulse</div>
+                  <div className="truncate text-[10px] font-semibold uppercase tracking-[.14em] text-(--fp-tx-8aa098)">{t("Transport & customer system")}</div>
                 </div>
               </Link>
               <button
                 type="button"
                 aria-label={t("Close menu")}
                 title={t("Close menu")}
-                className="ms-auto hidden rounded-lg p-2 text-[#8aa098] hover:bg-[#f2f7f5] hover:text-[#153d34] lg:block"
+                className="ms-auto hidden rounded-lg p-2 text-(--fp-tx-8aa098) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34) lg:block"
                 onClick={onToggleCollapsed}
               >
                 <ChevronsLeft size={18} className="rtl:-scale-x-100" />
               </button>
-              <button aria-label={t("Close navigation")} className="ms-auto rounded-lg p-2 text-[#8aa098] hover:bg-[#f2f7f5] hover:text-[#153d34] lg:hidden" onClick={closeMobile}>
+              <button aria-label={t("Close navigation")} className="ms-auto rounded-lg p-2 text-(--fp-tx-8aa098) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-153d34) lg:hidden" onClick={closeMobile}>
                 <PanelLeftClose size={19} className="rtl:-scale-x-100" />
               </button>
             </div>
             <button
               type="button"
               onClick={() => { closeMobile(); openSearch(); }}
-              className="mb-4 flex h-10 shrink-0 items-center gap-2 rounded-xl border border-[#dce8e3] bg-[#f6faf8] px-3 text-start text-sm text-[#789088] transition-colors hover:border-[#b9d3ca] hover:bg-white"
+              className="mb-4 flex h-10 shrink-0 items-center gap-2 rounded-xl border border-(--fp-ln-dce8e3) bg-(--fp-bg-f6faf8) px-3 text-start text-sm text-(--fp-tx-789088) transition-colors hover:border-(--fp-ln-b9d3ca) hover:bg-surface"
             >
               <Search size={16} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">{t("Search...")}</span>
-              <kbd dir="ltr" className="rounded-md border border-[#dce8e3] bg-white px-1.5 py-0.5 font-[family-name:var(--font-sans)] text-[10px] text-[#789088]">Ctrl K</kbd>
+              <kbd dir="ltr" className="rounded-md border border-(--fp-ln-dce8e3) bg-surface px-1.5 py-0.5 font-[family-name:var(--font-sans)] text-[10px] text-(--fp-tx-789088)">Ctrl K</kbd>
             </button>
           </>
         )}
@@ -311,7 +311,7 @@ export function Sidebar({
           ))}
         </div>
 
-        <div className={cn("mt-2 grid shrink-0 gap-1 border-t border-[#e8f0ed] pt-3", rail ? "grid-cols-1" : "grid-cols-2")}>
+        <div className={cn("mt-2 grid shrink-0 gap-1 border-t border-(--fp-ln-e8f0ed) pt-3", rail ? "grid-cols-1" : "grid-cols-2")}>
           <Link
             href="/settings"
             onClick={() => { hideTip(); closeMobile(); }}
@@ -340,7 +340,7 @@ export function Sidebar({
         <div
           role="tooltip"
           style={{ top: tip.top, insetInlineStart: 76 }}
-          className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#0b2a24] px-2.5 py-1.5 text-xs font-semibold text-white shadow-md"
+          className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg bg-(--fp-bg-0b2a24) px-2.5 py-1.5 text-xs font-semibold text-white shadow-md"
         >
           {tip.label}
         </div>

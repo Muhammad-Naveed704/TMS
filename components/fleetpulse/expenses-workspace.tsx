@@ -84,7 +84,7 @@ const EXPENSE_DATE_PRESETS: DateRangePreset[] = [
   { key: "365d", label: "12 months", description: "Yearly view", getRange: () => lastDaysRange(365) },
 ];
 const displayDate = (value: string) => new Intl.DateTimeFormat("en-PK", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00`));
-const inputCls = "h-11 w-full rounded-xl border-[1.5px] border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10";
+const inputCls = "h-11 w-full rounded-xl border-[1.5px] border-slate-200 bg-surface px-3 text-sm font-semibold text-slate-900 outline-none transition focus:border-(--fp-ln-0f5448) focus:ring-4 focus:ring-(--fp-ln-0f5448)/10";
 
 function StatusPill({ status }: { status: Status }) {
   const t = useT(); const s = STATUS_UI[status] ?? STATUS_UI.paid;
@@ -113,7 +113,7 @@ function ExpenseForm({ onCancel, expense, onSaved }: { onCancel: () => void; exp
   const amount = Number(form.amount); const rate = isFuel && amount > 0 && Number(form.liters) > 0 ? amount / Number(form.liters) : null;
   const truck = vehicles.find((v) => v.id === form.vehicle_id); const trip = loads.find((l) => l.id === form.load_id);
   const c = catOf(form.category);
-  const chip = (on: boolean) => cn("inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300");
+  const chip = (on: boolean) => cn("inline-flex h-8 items-center rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -134,21 +134,21 @@ function ExpenseForm({ onCancel, expense, onSaved }: { onCancel: () => void; exp
 
   return <form onSubmit={submit} className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
     <div className="min-w-0 space-y-5">
-      <section className="rounded-2xl border border-slate-200 bg-white">
+      <section className="rounded-2xl border border-slate-200 bg-surface">
         <div className="border-b border-slate-100 px-5 py-3.5"><h3 className="text-[15px] font-semibold text-slate-900">{t("What was paid")}</h3><p className="text-xs text-slate-500">{t("Type, amount and where it was paid.")}</p></div>
         <div className="space-y-4 p-5">
           <div role="radiogroup" aria-label={t("Expense type")} className="flex flex-wrap gap-1.5">
             {Object.entries(CATEGORIES).map(([key, cat]) => { const on = form.category === key; return <button key={key} type="button" role="radio" aria-checked={on} onClick={() => set({ category: key })}
-              className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border-[1.5px] ps-1 pe-3 text-xs font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+              className={cn("inline-flex h-9 items-center gap-1.5 rounded-full border-[1.5px] ps-1 pe-3 text-xs font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300")}>
               <span className={cn("grid size-7 place-items-center rounded-full", on ? "bg-white/15 text-white" : cn("ring-1", cat.tone))}><cat.icon size={13} /></span>{t(cat.label)}</button>; })}
           </div>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <label className="block"><span className="mb-1 block text-[11px] font-semibold text-slate-600">{t("Amount (PKR)")} <span className="text-rose-500">*</span></span>
               <span className="relative block"><span className="absolute start-4 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400">Rs</span>
-                <input required type="number" min="1" step="0.01" inputMode="decimal" value={form.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="38,500" className="h-14 w-full rounded-2xl border-[1.5px] border-slate-200 bg-white ps-12 pe-4 text-2xl font-black tracking-tight text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10" /></span></label>
+                <input required type="number" min="1" step="0.01" inputMode="decimal" value={form.amount} onChange={(e) => set({ amount: e.target.value })} placeholder="38,500" className="h-14 w-full rounded-2xl border-[1.5px] border-slate-200 bg-surface ps-12 pe-4 text-2xl font-black tracking-tight text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-(--fp-ln-0f5448) focus:ring-4 focus:ring-(--fp-ln-0f5448)/10" /></span></label>
             {isFuel ? <label className="block"><span className="mb-1 block text-[11px] font-semibold text-slate-600">{t("Liters")}</span>
-              <span className="relative block"><input type="number" min="0.01" step="0.01" value={form.liters} onChange={(e) => set({ liters: e.target.value })} placeholder="270" className="h-14 w-full rounded-2xl border-[1.5px] border-slate-200 bg-white px-4 pe-20 text-xl font-bold outline-none focus:border-[#0f5448] focus:ring-4 focus:ring-[#0f5448]/10" /><span className="absolute end-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">{rate ? `Rs ${rate.toFixed(1)}/L` : "L"}</span></span></label>
-            : <label className="block"><span className="mb-1 block text-[11px] font-semibold text-slate-600">{isChallan ? t("Challan no.") : t("Receipt / slip no.")}</span><input value={form.receipt_number} onChange={(e) => set({ receipt_number: isChallan ? e.target.value.toUpperCase() : e.target.value })} placeholder={isChallan ? "e.g. NHMP-458812" : t("Optional")} className={cn("h-14 w-full rounded-2xl border-[1.5px] bg-white px-4 text-base font-semibold outline-none focus:ring-4", isChallan ? "border-red-200 font-mono focus:border-red-500 focus:ring-red-500/10" : "border-slate-200 focus:border-[#0f5448] focus:ring-[#0f5448]/10")} /></label>}
+              <span className="relative block"><input type="number" min="0.01" step="0.01" value={form.liters} onChange={(e) => set({ liters: e.target.value })} placeholder="270" className="h-14 w-full rounded-2xl border-[1.5px] border-slate-200 bg-surface px-4 pe-20 text-xl font-bold outline-none focus:border-(--fp-ln-0f5448) focus:ring-4 focus:ring-(--fp-ln-0f5448)/10" /><span className="absolute end-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">{rate ? `Rs ${rate.toFixed(1)}/L` : "L"}</span></span></label>
+            : <label className="block"><span className="mb-1 block text-[11px] font-semibold text-slate-600">{isChallan ? t("Challan no.") : t("Receipt / slip no.")}</span><input value={form.receipt_number} onChange={(e) => set({ receipt_number: isChallan ? e.target.value.toUpperCase() : e.target.value })} placeholder={isChallan ? "e.g. NHMP-458812" : t("Optional")} className={cn("h-14 w-full rounded-2xl border-[1.5px] bg-surface px-4 text-base font-semibold outline-none focus:ring-4", isChallan ? "border-red-200 font-mono focus:border-red-500 focus:ring-red-500/10" : "border-slate-200 focus:border-(--fp-ln-0f5448) focus:ring-(--fp-ln-0f5448)/10")} /></label>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block"><span className="mb-1 block text-[11px] font-semibold text-slate-600">{isFuel ? t("Pump / place") : isChallan ? t("Issued by / place") : t("Paid to / place")}</span><input value={form.vendor} onChange={(e) => set({ vendor: e.target.value })} placeholder={isFuel ? "e.g. PSO Hyderabad" : isChallan ? "e.g. Motorway police, M-9" : "e.g. M-Tag Motorway"} className={inputCls} /></label>
@@ -161,7 +161,7 @@ function ExpenseForm({ onCancel, expense, onSaved }: { onCancel: () => void; exp
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white">
+      <section className="rounded-2xl border border-slate-200 bg-surface">
         <div className="border-b border-slate-100 px-5 py-3.5"><h3 className="text-[15px] font-semibold text-slate-900">{t("Truck & trip")}</h3><p className="text-xs text-slate-500">{t("Linking it puts the cost on the trip's expenses, challan and profit.")}</p></div>
         <div className="grid gap-4 p-5 md:grid-cols-2">
           <CustomSelect label={t("Truck")} placeholder={t("Select the truck (optional)")} value={form.vehicle_id} onValueChange={(vehicle_id) => set({ vehicle_id })} options={[{ value: "", label: t("No truck") }, ...vehicles.map((v) => ({ value: v.id, label: v.registration_number, description: `${v.make} ${v.model}` }))]} />
@@ -169,11 +169,11 @@ function ExpenseForm({ onCancel, expense, onSaved }: { onCancel: () => void; exp
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white">
+      <section className="rounded-2xl border border-slate-200 bg-surface">
         <div className="border-b border-slate-100 px-5 py-3.5"><h3 className="text-[15px] font-semibold text-slate-900">{t("Status & notes")}</h3></div>
         <div className="space-y-4 p-5">
           <div role="radiogroup" className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
-            {((expense ? ["paid", "pending", "rejected"] : ["paid", "pending"]) as Status[]).map((s) => { const on = form.status === s; const ui = STATUS_UI[s]; return <button key={s} type="button" role="radio" aria-checked={on} onClick={() => set({ status: s })} className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-2 transition", on ? (s === "paid" ? "bg-emerald-600 text-white" : s === "pending" ? "bg-amber-500 text-white" : "bg-rose-500 text-white") : "text-slate-600 hover:bg-white")}><ui.icon size={13} />{t(ui.label)}</button>; })}
+            {((expense ? ["paid", "pending", "rejected"] : ["paid", "pending"]) as Status[]).map((s) => { const on = form.status === s; const ui = STATUS_UI[s]; return <button key={s} type="button" role="radio" aria-checked={on} onClick={() => set({ status: s })} className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-2 transition", on ? (s === "paid" ? "bg-emerald-solid text-white" : s === "pending" ? "bg-amber-500 text-white" : "bg-rose-500 text-white") : "text-slate-600 hover:bg-surface")}><ui.icon size={13} />{t(ui.label)}</button>; })}
           </div>
           <FloatingTextarea label={t("Notes")} placeholder={isChallan ? t("e.g. Overspeeding near Jamshoro") : t("e.g. Diesel at Sukkur on the way to Karachi")} rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
         </div>
@@ -181,7 +181,7 @@ function ExpenseForm({ onCancel, expense, onSaved }: { onCancel: () => void; exp
     </div>
 
     <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_3px_rgba(15,23,42,.06)]">
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <CategoryIcon category={form.category} />
           <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-[.08em] text-slate-500">{expense ? expense.expense_number : t("New expense")}</p><p className="truncate text-sm font-bold text-slate-900">{t(c.label)}</p></div>
@@ -194,8 +194,8 @@ function ExpenseForm({ onCancel, expense, onSaved }: { onCancel: () => void; exp
           </dl>
         </div>
         <div className="grid gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-4">
-          <button disabled={saving || !(amount > 0)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{expense ? t("Save changes") : t("Save expense")}</button>
-          <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t("Cancel")}</button>
+          <button disabled={saving || !(amount > 0)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{expense ? t("Save changes") : t("Save expense")}</button>
+          <button type="button" onClick={onCancel} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t("Cancel")}</button>
           <p className="text-center text-[11px] text-slate-400">{t("Saved with your name and the time.")}</p>
         </div>
       </div>
@@ -241,7 +241,7 @@ function ExpenseView({ expense: initial, onEdit, onDelete, onChanged }: { expens
   const slipUrl = (slip: Slip, download = false) => `/api/expenses/${expense.id}/slips/${slip.id}${download ? "?download=1" : ""}`;
 
   return <div className="w-full space-y-5">
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_3px_rgba(15,23,42,.06)]">
       <div className="h-1" style={{ background: c.color }} />
       <div className="flex flex-col gap-5 p-5 sm:p-7 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex min-w-0 items-center gap-4">
@@ -254,10 +254,10 @@ function ExpenseView({ expense: initial, onEdit, onDelete, onChanged }: { expens
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => onDelete(expense)} aria-label={t("Delete")} title={t("Delete")} className="grid size-10 place-items-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={16} /></button>
-          <button type="button" onClick={() => onEdit(expense)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />{t("Edit expense")}</button>
+          <button type="button" onClick={() => onEdit(expense)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-surface px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Pencil size={15} />{t("Edit expense")}</button>
           {expense.status === "pending" && <>
-            <button type="button" disabled={busy} onClick={() => setStatus("rejected")} className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"><Ban size={15} />{t("Reject")}</button>
-            <button type="button" disabled={busy} onClick={() => setStatus("paid")} className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">{busy ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}{t("Mark as paid")}</button>
+            <button type="button" disabled={busy} onClick={() => setStatus("rejected")} className="inline-flex h-10 items-center gap-2 rounded-xl border border-rose-200 bg-surface px-3.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"><Ban size={15} />{t("Reject")}</button>
+            <button type="button" disabled={busy} onClick={() => setStatus("paid")} className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-solid px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-solid-strong disabled:opacity-60">{busy ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}{t("Mark as paid")}</button>
           </>}
           {expense.status !== "pending" && <button type="button" disabled={busy} onClick={() => setStatus("pending")} className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-500 hover:bg-slate-50 disabled:opacity-60"><RotateCcw size={14} />{t("Back to waiting")}</button>}
         </div>
@@ -271,34 +271,34 @@ function ExpenseView({ expense: initial, onEdit, onDelete, onChanged }: { expens
         { icon: Layers, k: "Trip", v: expense.load_number ?? t("No trip"), href: expense.load_id ? `/routes?load=${expense.load_id}` : undefined },
         expense.category === "fuel" ? { icon: Fuel, k: "Fuel", v: expense.liters ? `${Number(expense.liters).toLocaleString("en-PK")} L` : "—", sub: rate ? `Rs ${rate.toFixed(1)} / L` : undefined } : { icon: ReceiptText, k: expense.category === "challan" ? "Challan no." : "Receipt / slip no.", v: expense.receipt_number ?? "—" },
         { icon: FileText, k: "Shipment", v: expense.shipment_number ?? t("No shipment") },
-      ].map((s) => <div key={s.k} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+      ].map((s) => <div key={s.k} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500"><s.icon size={17} /></span>
-        <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-[.08em] text-slate-500">{t(s.k)}</p>{"href" in s && s.href ? <a href={s.href} className="block truncate font-mono text-base font-bold text-slate-900 hover:text-[#0f5448] hover:underline">{s.v}</a> : <p className="truncate text-base font-bold text-slate-900">{s.v}</p>}{"sub" in s && s.sub && <p className="text-[11px] text-slate-400">{s.sub}</p>}</div>
+        <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-[.08em] text-slate-500">{t(s.k)}</p>{"href" in s && s.href ? <a href={s.href} className="block truncate font-mono text-base font-bold text-slate-900 hover:text-(--fp-tx-0f5448) hover:underline">{s.v}</a> : <p className="truncate text-base font-bold text-slate-900">{s.v}</p>}{"sub" in s && s.sub && <p className="text-[11px] text-slate-400">{s.sub}</p>}</div>
       </div>)}
     </div>
 
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-5">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Camera size={16} />{t("Slips")}{slips && slips.length > 0 && <span className="rounded-full bg-slate-100 px-2 text-xs text-slate-600">{slips.length}</span>}</h3>
-            <button type="button" disabled={uploading} onClick={() => fileInput.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60">{uploading ? <RefreshCw size={13} className="animate-spin" /> : <ImagePlus size={13} />}{t("Upload slip")}</button>
+            <button type="button" disabled={uploading} onClick={() => fileInput.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink-900 px-3 text-xs font-semibold text-white hover:bg-ink-800 disabled:opacity-60">{uploading ? <RefreshCw size={13} className="animate-spin" /> : <ImagePlus size={13} />}{t("Upload slip")}</button>
             <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} />
           </div>
           {slips === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><RefreshCw size={14} className="animate-spin" />{t("Loading")}</p>
           : slips.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{slips.map((slip) => <figure key={slip.id} className="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-            <a href={slipUrl(slip)} target="_blank" rel="noreferrer" className="relative block aspect-[4/3] bg-white">
+            <a href={slipUrl(slip)} target="_blank" rel="noreferrer" className="relative block aspect-[4/3] bg-surface">
               {/* eslint-disable-next-line @next/next/no-img-element -- private, logged-in file from our API */}
               {slip.mime_type.startsWith("image/") ? <img src={slipUrl(slip)} alt={slip.file_name} loading="lazy" className="size-full object-cover" /> : <span className="grid size-full place-items-center text-slate-400"><FileText size={28} /></span>}
               <span className="absolute inset-0 grid place-items-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/30 group-hover:opacity-100"><Eye size={20} /></span>
             </a>
             <figcaption className="flex items-center gap-1 px-2 py-1.5"><span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold text-slate-800">{slip.file_name}</span><span className="block truncate text-[10px] text-slate-400">{slip.uploaded_by_name} · {fmtDate(slip.uploaded_at)}</span></span>
-              <a href={slipUrl(slip, true)} aria-label={t("Download")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-white hover:text-slate-800"><Download size={13} /></a>
+              <a href={slipUrl(slip, true)} aria-label={t("Download")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-surface hover:text-slate-800"><Download size={13} /></a>
               <button type="button" onClick={() => removeSlip(slip)} aria-label={t("Remove")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={13} /></button></figcaption>
           </figure>)}</div>
           : <button type="button" onClick={() => fileInput.current?.click()} className="grid w-full place-items-center rounded-xl border-2 border-dashed border-slate-200 py-8 text-center text-slate-400 transition hover:border-slate-400 hover:text-slate-700"><Camera size={22} /><span className="mt-1.5 text-sm font-semibold">{t("No slip yet")}</span><span className="text-xs">{t("Upload a photo of the slip, ticket or challan")}</span></button>}
         </section>
-        {expense.notes && <section className="rounded-2xl border border-slate-200 bg-white p-5"><h3 className="mb-2 text-[15px] font-semibold text-slate-900">{t("Notes")}</h3><p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{expense.notes}</p></section>}
+        {expense.notes && <section className="rounded-2xl border border-slate-200 bg-surface p-5"><h3 className="mb-2 text-[15px] font-semibold text-slate-900">{t("Notes")}</h3><p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{expense.notes}</p></section>}
         <ActivityHistory key={historyKey} entity="expense" id={expense.id} />
       </div>
       <aside className="min-w-0 space-y-3 xl:self-start">
@@ -306,7 +306,7 @@ function ExpenseView({ expense: initial, onEdit, onDelete, onChanged }: { expens
           { icon: Plus, k: "Entered by", name: expense.created_by_name, at: expense.created_at },
           { icon: Pencil, k: "Last edited by", name: expense.updated_by_name, at: expense.updated_at },
           { icon: expense.status === "rejected" ? Ban : CheckCircle2, k: expense.status === "rejected" ? "Rejected by" : "Approved by", name: expense.status === "pending" ? null : expense.approved_by_name, at: expense.status === "pending" ? null : expense.approved_at },
-        ].map((r) => <div key={r.k} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+        ].map((r) => <div key={r.k} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500"><r.icon size={16} /></span>
           <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-[.08em] text-slate-500">{t(r.k)}</p><p className="truncate text-sm font-bold text-slate-900">{r.name || "—"}</p><p className="text-[11px] text-slate-400">{r.at ? fmtDateTime(r.at) : t("Not yet")}</p></div>
         </div>)}
@@ -318,7 +318,7 @@ function ExpenseView({ expense: initial, onEdit, onDelete, onChanged }: { expens
 function KpiCard({ label: title, value, note, icon: Icon, tone, delay, onClick, active }: { label: string; value: string; note: string; icon: typeof Fuel; tone: string; delay: number; onClick?: () => void; active?: boolean }) {
   const Tag = onClick ? motion.button : motion.article;
   return <Tag type={onClick ? "button" : undefined} onClick={onClick} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: .35 }}
-    className={cn("flex items-center gap-3 rounded-2xl border bg-white p-4 text-start transition", onClick && "hover:-translate-y-0.5 hover:shadow-md", active ? "border-slate-900 ring-2 ring-slate-900/10" : "border-slate-200")}>
+    className={cn("flex items-center gap-3 rounded-2xl border bg-surface p-4 text-start transition", onClick && "hover:-translate-y-0.5 hover:shadow-md", active ? "border-slate-900 ring-2 ring-slate-900/10" : "border-slate-200")}>
     <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", tone)}><Icon size={19} /></span>
     <div className="min-w-0"><p className="truncate text-[11px] font-semibold uppercase tracking-[.08em] text-slate-500">{title}</p><p className="truncate text-xl font-bold tracking-tight text-slate-900">{value}</p><p className="truncate text-[11px] text-slate-400">{note}</p></div>
   </Tag>;
@@ -389,7 +389,7 @@ export function ExpensesWorkspace() {
   async function exportCsv() { const all: Expense[] = []; try { for (let p = 1; p <= Math.min(30, Math.ceil(data.total / 200)); p++) { const params = new URLSearchParams({ from: dateRange.from, to: dateRange.to, category, status, sort, page: String(p), pageSize: "200" }); if (query.trim()) params.set("q", query.trim()); all.push(...(await api.get<ExpenseResponse>(`/api/expenses?${params}`)).transactions); } } catch (error) { toast.error(error instanceof Error ? error.message : t("Export failed")); return; } const headers = [t("Expense #"), t("Date"), t("Vendor"), t("Category"), t("Vehicle"), t("Shipment"), t("Load"), t("Status"), t("Amount"), t("Receipt")]; const lines = all.map((row) => [row.expense_number, new Date(row.incurred_at).toISOString().slice(0, 10), row.vendor ?? "", row.category, row.registration_number ?? "", row.shipment_number ?? "", row.load_number ?? "", row.status, row.amount, row.receipt_number ?? ""].map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")); const blob = new Blob([[headers.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" }); const url = URL.createObjectURL(blob); const link = document.createElement("a"); link.href = url; link.download = `fleetpulse-expenses-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url); toast.success(t("Expense CSV downloaded")); }
 
   const backHeader = (title: string, sub: string) => <header className="flex items-center gap-3">
-    <button type="button" onClick={closePage} aria-label={t("Back to expenses")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"><ArrowLeft size={17} className="rtl:rotate-180" /></button>
+    <button type="button" onClick={closePage} aria-label={t("Back to expenses")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-surface text-slate-600 transition hover:bg-slate-50"><ArrowLeft size={17} className="rtl:rotate-180" /></button>
     <div className="min-w-0"><h2 className="truncate text-2xl font-bold tracking-tight text-slate-900">{title}</h2><p className="mt-0.5 truncate text-sm text-slate-500">{sub}</p></div>
   </header>;
 
@@ -402,8 +402,8 @@ export function ExpensesWorkspace() {
       <div><p className="text-[11px] font-semibold uppercase tracking-[.14em] text-slate-500">{t("Accounts")}</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{t("Fuel & Expenses")}</h2><p className="mt-1 text-sm text-slate-500">{t("Track fuel and other costs, and profit per trip.")}</p></div>
       <div className="flex flex-wrap gap-2">
         <DateRangePicker value={dateRange} presets={EXPENSE_DATE_PRESETS} buttonLabel="Dates" title="Expense date range" description="Choose the date range for expenses." onApply={(range) => { setDateRange(range); markFiltersLoading(); }} />
-        <button onClick={exportCsv} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"><Download size={16} />{t("Export CSV")}</button>
-        <button onClick={showCreate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239]"><Plus size={17} />{t("Add expense")}</button>
+        <button onClick={exportCsv} className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"><Download size={16} />{t("Export CSV")}</button>
+        <button onClick={showCreate} className="inline-flex h-11 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239)"><Plus size={17} />{t("Add expense")}</button>
       </div>
     </header>
 
@@ -416,7 +416,7 @@ export function ExpensesWorkspace() {
 
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       {/* spend by month: bars, one series */}
-      <section className="rounded-2xl border border-slate-200 bg-white">
+      <section className="rounded-2xl border border-slate-200 bg-surface">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h3 className="text-[15px] font-semibold text-slate-900">{t("Spend by month")}</h3><p className="text-xs text-slate-500">{t("All expense types in the selected dates")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{rangeText}</span></header>
         <div dir="ltr" className="keep-ltr h-[280px] px-3 py-4">
           {trend.length ? <ResponsiveContainer><BarChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -430,13 +430,13 @@ export function ExpensesWorkspace() {
       </section>
 
       {/* spend by type: ranked bars with labels (no pie) */}
-      <section className="rounded-2xl border border-slate-200 bg-white">
+      <section className="rounded-2xl border border-slate-200 bg-surface">
         <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h3 className="text-[15px] font-semibold text-slate-900">{t("Spend by type")}</h3><p className="text-xs text-slate-500">{t("Click a type to filter the list")}</p></div><p className="text-sm font-bold text-slate-900">{money(totalBreakdown)}</p></header>
         <ul className="space-y-2.5 p-5">
           {data.breakdown.map((item) => { const c = catOf(item.category); const pct = totalBreakdown ? (Number(item.amount) / totalBreakdown) * 100 : 0; const on = category === item.category; return <li key={item.category}>
             <button type="button" onClick={() => { setCategory(on ? "all" : item.category); markFiltersLoading(); }} className={cn("w-full rounded-xl px-2 py-1.5 text-start transition", on ? "bg-slate-100" : "hover:bg-slate-50")} title={money(Number(item.amount))}>
               <span className="flex items-center gap-2 text-xs"><CategoryIcon category={item.category} size="sm" /><span className="min-w-0 flex-1 truncate font-semibold text-slate-700">{t(c.label)}</span><span className="tabular-nums text-slate-500">{compactMoney(Number(item.amount))}</span><b className="w-10 text-end tabular-nums text-slate-900">{pct < 1 && pct > 0 ? "<1" : Math.round(pct)}%</b></span>
-              <span className="ms-9 mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-[#0f766e]" style={{ width: `${Math.max(pct, pct > 0 ? 1.5 : 0)}%` }} /></span>
+              <span className="ms-9 mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-(--fp-bg-0f766e)" style={{ width: `${Math.max(pct, pct > 0 ? 1.5 : 0)}%` }} /></span>
             </button>
           </li>; })}
           {!data.breakdown.length && <li className="py-8 text-center text-sm text-slate-400">{t("No expenses in these dates.")}</li>}
@@ -445,16 +445,16 @@ export function ExpensesWorkspace() {
     </div>
 
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <section className="rounded-2xl border border-slate-200 bg-white">
+      <section className="rounded-2xl border border-slate-200 bg-surface">
         <header className="border-b border-slate-100 px-5 py-4"><h3 className="text-[15px] font-semibold text-slate-900">{t("Trucks that cost the most")}</h3><p className="text-xs text-slate-500">{t("Paid and waiting, in the selected dates")}</p></header>
         {byVehicle.length ? <ul className="grid gap-x-6 gap-y-3 p-5 md:grid-cols-2">{byVehicle.map((v, i) => <li key={v.id}><a href={`/fleet?view=${v.id}`} className="group block">
           <span className="flex items-center gap-2 text-sm"><span className="grid size-6 place-items-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600">{i + 1}</span><span className="min-w-0 flex-1 truncate font-mono font-semibold text-slate-900 group-hover:underline">{v.registration_number}</span><span className="text-xs text-slate-400">{t("{count} entries", { count: v.count })}</span><b className="tabular-nums text-slate-900">{compactMoney(Number(v.amount))}</b></span>
-          <span className="ms-8 mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-indigo-600" style={{ width: `${(Number(v.amount) / vehiclePeak) * 100}%` }} /></span>
+          <span className="ms-8 mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-indigo-solid" style={{ width: `${(Number(v.amount) / vehiclePeak) * 100}%` }} /></span>
         </a></li>)}</ul> : <p className="py-10 text-center text-sm text-slate-400">{t("No truck expenses in these dates.")}</p>}
       </section>
-      <section className="rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="rounded-2xl border border-slate-200 bg-surface p-5">
         <div className="flex items-baseline justify-between"><h3 className="text-[15px] font-semibold text-slate-900">{t("By approval")}</h3><p className="text-sm font-bold text-slate-900">{money(statusSum)}</p></div>
-        {statusSum > 0 && <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100">{statusTotals.filter((s) => s.amount > 0).map((s) => <span key={s.status} className="h-full border-e-2 border-white last:border-e-0" style={{ width: `${(s.amount / statusSum) * 100}%`, background: STATUS_UI[s.status].bar }} title={`${t(STATUS_UI[s.status].label)}: ${money(s.amount)}`} />)}</div>}
+        {statusSum > 0 && <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-slate-100">{statusTotals.filter((s) => s.amount > 0).map((s) => <span key={s.status} className="h-full border-e-2 border-surface last:border-e-0" style={{ width: `${(s.amount / statusSum) * 100}%`, background: STATUS_UI[s.status].bar }} title={`${t(STATUS_UI[s.status].label)}: ${money(s.amount)}`} />)}</div>}
         <ul className="mt-3 space-y-1">{statusTotals.map((s) => { const on = status === s.status; const ui = STATUS_UI[s.status]; return <li key={s.status}><button type="button" onClick={() => { setStatus(on ? "all" : s.status); markFiltersLoading(); }} className={cn("flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition", on ? "bg-slate-100" : "hover:bg-slate-50")}>
           <ui.icon size={14} style={{ color: ui.bar }} /><span className="flex-1 text-start text-slate-700">{t(ui.label)}<span className="text-slate-400"> · {s.count}</span></span><b className="tabular-nums text-slate-900">{money(s.amount)}</b>
         </button></li>; })}</ul>
@@ -462,22 +462,22 @@ export function ExpensesWorkspace() {
     </div>
 
     {/* list */}
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface">
       <header className="space-y-3 border-b border-slate-100 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <div className="me-auto"><h3 className="text-[15px] font-semibold text-slate-900">{t("Expenses")}</h3><p className="text-xs text-slate-500">{t("{count} expenses found", { count: data.total.toLocaleString() })}</p></div>
           <label className="relative min-w-[240px] flex-1 sm:max-w-md">
             <span className="sr-only">{t("Search expenses")}</span>
-            {loading ? <RefreshCw size={16} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-[#0f5448]" /> : <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />}
-            <input value={query} onChange={(event) => { setQuery(event.target.value); markFiltersLoading(); }} placeholder={t("Search expense no., truck, trip or place…")} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 ps-10 pe-3 text-sm outline-none focus:border-slate-400 focus:bg-white" />
+            {loading ? <RefreshCw size={16} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-(--fp-tx-0f5448)" /> : <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />}
+            <input value={query} onChange={(event) => { setQuery(event.target.value); markFiltersLoading(); }} placeholder={t("Search expense no., truck, trip or place…")} className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 ps-10 pe-3 text-sm outline-none focus:border-slate-400 focus:bg-surface" />
           </label>
           <CustomSelect variant="compact" aria-label={t("Sort by")} containerClassName="w-[150px]" className="h-10 min-w-[150px] px-2 text-xs" value={sort} onValueChange={(value) => { setSort(value); markFiltersLoading(); }} options={[{ value: "newest", label: t("Newest first") }, { value: "oldest", label: t("Oldest first") }, { value: "amount_desc", label: t("Highest amount") }, { value: "amount_asc", label: t("Lowest amount") }]} />
           <button type="button" onClick={load} aria-label={t("Refresh expense data")} className="grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
         </div>
         <div className="scrollbar-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
-          {[{ key: "all", label: "All types" }, ...Object.entries(CATEGORIES).map(([key, c]) => ({ key, label: c.label }))].map((c) => { const on = category === c.key; return <button key={c.key} type="button" onClick={() => { setCategory(c.key); markFiltersLoading(); }} className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>{c.key !== "all" && <span className="size-1.5 rounded-full" style={{ background: catOf(c.key).color }} />}{t(c.label)}</button>; })}
+          {[{ key: "all", label: "All types" }, ...Object.entries(CATEGORIES).map(([key, c]) => ({ key, label: c.label }))].map((c) => { const on = category === c.key; return <button key={c.key} type="button" onClick={() => { setCategory(c.key); markFiltersLoading(); }} className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300")}>{c.key !== "all" && <span className="size-1.5 rounded-full" style={{ background: catOf(c.key).color }} />}{t(c.label)}</button>; })}
           <span className="mx-1 w-px shrink-0 bg-slate-200" />
-          {(["all", "paid", "pending", "rejected"] as const).map((s) => { const on = status === s; return <button key={s} type="button" onClick={() => { setStatus(s); markFiltersLoading(); }} className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>{s !== "all" && <span className={cn("size-1.5 rounded-full", STATUS_UI[s].dot)} />}{s === "all" ? t("All statuses") : t(STATUS_UI[s].label)}</button>; })}
+          {(["all", "paid", "pending", "rejected"] as const).map((s) => { const on = status === s; return <button key={s} type="button" onClick={() => { setStatus(s); markFiltersLoading(); }} className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:border-slate-300")}>{s !== "all" && <span className={cn("size-1.5 rounded-full", STATUS_UI[s].dot)} />}{s === "all" ? t("All statuses") : t(STATUS_UI[s].label)}</button>; })}
         </div>
       </header>
       <div className="max-h-[68vh] overflow-auto" onScroll={(event) => { const element = event.currentTarget; if (element.scrollHeight - element.scrollTop - element.clientHeight < 120) void loadMore(); }}>

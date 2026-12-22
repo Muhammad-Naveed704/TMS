@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "dev": "next dev --turbopack",
     "build": "next build",
     "db:setup": "node scripts/setup-db.mjs",
     "db:workshop": "node scripts/setup-db.mjs --workshop",

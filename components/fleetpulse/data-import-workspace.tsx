@@ -25,9 +25,9 @@ const STATUS_UI: Record<RowResult["status"], { label: string; done?: string; chi
   skip: { label: "Already saved · skip", chip: "bg-slate-100 text-slate-600 ring-slate-200", dot: "bg-slate-400" },
   error: { label: "Error", chip: "bg-rose-50 text-rose-700 ring-rose-200", dot: "bg-rose-500" },
 };
-const panel = "min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]";
-const ghostBtn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
-const primaryBtn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-50";
+const panel = "min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]";
+const ghostBtn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
+const primaryBtn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toIsoDate = (value: unknown): unknown => {
@@ -194,7 +194,7 @@ export function DataImportWorkspace() {
         {["Choose type", "Download template", "Upload & check", "Save"].map((label, index) => {
           const n = index + 1; const complete = n < step || (n === 4 && !!done); const current = n === step && !done;
           return <li key={label} className={cn("flex items-center gap-2.5 px-5 py-3", index > 0 && "md:border-s md:border-slate-100")}>
-            <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", complete ? "bg-[#0f5448] text-white" : current ? "bg-white text-[#0f5448] ring-2 ring-[#0f5448]" : "bg-white text-slate-400 ring-1 ring-slate-200")}>{complete ? <Check size={14} /> : n}</span>
+            <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", complete ? "bg-(--fp-bg-0f5448) text-white" : current ? "bg-surface text-(--fp-tx-0f5448) ring-2 ring-(--fp-ln-0f5448)" : "bg-surface text-slate-400 ring-1 ring-slate-200")}>{complete ? <Check size={14} /> : n}</span>
             <span className={cn("text-[13px] font-semibold", complete || current ? "text-slate-900" : "text-slate-400")}>{t(label)}</span>
           </li>;
         })}
@@ -207,8 +207,8 @@ export function DataImportWorkspace() {
         const Icon = icons[s.resource]; const active = s.resource === resource;
         const count = info.counts?.[s.resource] ?? (active ? info.count : undefined);
         return <button key={s.resource} type="button" aria-pressed={active} onClick={() => chooseResource(s.resource)}
-          className={cn(panel, "flex items-start gap-3 p-4 text-start transition", active ? "border-[#0f5448] ring-2 ring-[#0f5448]/15" : "hover:border-slate-300")}>
-          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl transition", active ? "bg-[#0f5448] text-white" : "bg-slate-100 text-slate-600")}><Icon size={20} /></span>
+          className={cn(panel, "flex items-start gap-3 p-4 text-start transition", active ? "border-(--fp-ln-0f5448) ring-2 ring-(--fp-ln-0f5448)/15" : "hover:border-slate-300")}>
+          <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl transition", active ? "bg-(--fp-bg-0f5448) text-white" : "bg-slate-100 text-slate-600")}><Icon size={20} /></span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center justify-between gap-2"><span className="font-semibold text-slate-900">{t(s.label)}</span>{count !== undefined && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600">{t("{count} saved", { count: count.toLocaleString() })}</span>}</span>
             <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">{t(s.description)}</span>
@@ -248,7 +248,7 @@ export function DataImportWorkspace() {
             {!parsed ? (
               <label onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
                 onDrop={(e) => { e.preventDefault(); setDragging(false); void handleFile(e.dataTransfer.files[0]); }}
-                className={cn("flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition", dragging ? "border-[#0f5448] bg-emerald-50/50" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")}>
+                className={cn("flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-12 text-center transition", dragging ? "border-(--fp-ln-0f5448) bg-emerald-50/50" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50")}>
                 <span className="grid size-14 place-items-center rounded-2xl bg-slate-100 text-slate-600">{busy ? <RefreshCw size={24} className="animate-spin" /> : <UploadCloud size={26} />}</span>
                 <p className="mt-3 text-sm font-semibold text-slate-900">{busy ? t("Reading and checking your file…") : t("Drop your filled {item} file here, or click to choose", { item })}</p>
                 <p className="mt-1 text-xs text-slate-500">{t("Excel (.xlsx, .xls) or CSV · up to 5,000 rows")}</p>
@@ -259,12 +259,12 @@ export function DataImportWorkspace() {
                 <span className="grid size-9 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><FileSpreadsheet size={17} /></span>
                 <div className="min-w-0"><p className="truncate font-semibold text-slate-900">{parsed.fileName}</p>
                   <p className="text-xs text-slate-500">{t("{count} rows", { count: parsed.rows.length.toLocaleString() })}{parsed.skippedExample && ` · ${t("example row ignored")}`}{parsed.unknownHeaders.length > 0 && <span className="text-amber-700"> · {t("columns not used: {columns}", { columns: parsed.unknownHeaders.join(", ") })}</span>}</p></div>
-                <button type="button" onClick={reset} className="ms-auto inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-rose-600"><X size={13} />{t("Choose another file")}</button>
+                <button type="button" onClick={reset} className="ms-auto inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-slate-600 hover:bg-surface hover:text-rose-600"><X size={13} />{t("Choose another file")}</button>
               </div>
 
               {preview && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {([["all", "Rows in file", preview.summary.total, "text-slate-900", "bg-slate-400"], ["new", done ? "Created" : "New", preview.summary.created, "text-emerald-700", "bg-emerald-500"], ["update", done ? "Updated" : "Will update", preview.summary.updated, "text-sky-700", "bg-sky-500"], ["skip", "Skipped", preview.summary.skipped, "text-slate-600", "bg-slate-300"], ["error", "Errors", preview.summary.failed, "text-rose-700", "bg-rose-500"]] as const).map(([key, label, value, tone, bar]) =>
-                  <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(1); }} className={cn("relative overflow-hidden rounded-xl border bg-white p-3 text-start transition", filter === key ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300")}>
+                  <button key={key} type="button" aria-pressed={filter === key} onClick={() => { setFilter(key); setPage(1); }} className={cn("relative overflow-hidden rounded-xl border bg-surface p-3 text-start transition", filter === key ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300")}>
                     <span className={cn("absolute inset-x-0 top-0 h-0.5", bar)} />
                     <p className="text-[11px] font-semibold uppercase tracking-[.05em] text-slate-500">{t(label)}</p><p className={cn("mt-1 text-2xl font-bold tabular-nums", tone)}>{value.toLocaleString()}</p>
                   </button>)}
@@ -274,8 +274,8 @@ export function DataImportWorkspace() {
                 <legend className="mb-2 text-sm font-semibold text-slate-900">{t("If this {item} is already saved…", { item: t(spec.singular) })}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {([["skip", "Skip it", "Keep the saved one as it is."], ["update", "Update it", "Replace with values from the file (empty cells stay the same)."]] as const).map(([value, title, text]) =>
-                    <label key={value} className={cn("flex cursor-pointer gap-3 rounded-xl border p-3 transition", duplicates === value ? "border-[#0f5448] bg-emerald-50/40 ring-1 ring-[#0f5448]" : "border-slate-200 hover:bg-slate-50")}>
-                      <input type="radio" name="duplicates" checked={duplicates === value} onChange={() => { setDuplicates(value); void validate(parsed, value); }} className="mt-1 accent-[#0f5448]" />
+                    <label key={value} className={cn("flex cursor-pointer gap-3 rounded-xl border p-3 transition", duplicates === value ? "border-(--fp-ln-0f5448) bg-emerald-50/40 ring-1 ring-(--fp-ln-0f5448)" : "border-slate-200 hover:bg-slate-50")}>
+                      <input type="radio" name="duplicates" checked={duplicates === value} onChange={() => { setDuplicates(value); void validate(parsed, value); }} className="mt-1 accent-(--fp-bg-0f5448)" />
                       <span><span className="block text-sm font-semibold text-slate-900">{t(title)}</span><span className="block text-xs text-slate-500">{t(text)}</span></span>
                     </label>)}
                 </div>

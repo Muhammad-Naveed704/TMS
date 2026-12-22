@@ -47,7 +47,7 @@ type ViewMode = "board" | "list";
 const STATUS: Record<Exclude<StatusKey, "all">, { title: string; short: string; dot: string; pill: string; edge: string; soft: string; icon: typeof Truck }> = {
   waiting: { title: "Shipments waiting for truck", short: "Waiting", dot: "bg-amber-500", pill: "bg-amber-50 text-amber-700 ring-amber-200", edge: "before:bg-amber-400", soft: "bg-amber-50 text-amber-600", icon: Hourglass },
   planned: { title: "Planned loads", short: "Planned", dot: "bg-cyan-500", pill: "bg-cyan-50 text-cyan-700 ring-cyan-200", edge: "before:bg-cyan-500", soft: "bg-cyan-50 text-cyan-600", icon: CalendarClock },
-  in_transit: { title: "On trip", short: "On trip", dot: "bg-[#0f5448]", pill: "bg-[#e8f5f1] text-[#0f5448] ring-[#b9d8ce]", edge: "before:bg-[#0f5448]", soft: "bg-[#e8f5f1] text-[#0f5448]", icon: Truck },
+  in_transit: { title: "On trip", short: "On trip", dot: "bg-(--fp-bg-0f5448)", pill: "bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448) ring-(--fp-ln-b9d8ce)", edge: "before:bg-(--fp-bg-0f5448)", soft: "bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)", icon: Truck },
   completed: { title: "Completed", short: "Completed", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700 ring-emerald-200", edge: "before:bg-emerald-500", soft: "bg-emerald-50 text-emerald-600", icon: CheckCircle2 },
   cancelled: { title: "Cancelled", short: "Cancelled", dot: "bg-rose-400", pill: "bg-rose-50 text-rose-700 ring-rose-200", edge: "before:bg-rose-400", soft: "bg-rose-50 text-rose-500", icon: XCircle },
 };
@@ -141,11 +141,11 @@ export function DispatchBoard() {
   function loadActions(row: Load, size: "md" | "sm" = "md") {
     const h = size === "md" ? "h-9 px-3" : "h-8 px-2.5";
     if (row.status === "planned") return <>
-      <button type="button" onClick={() => setDialog({ mode: "edit", load: row })} className={cn("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dce8e3] bg-white text-xs font-bold text-[#45665d] transition hover:bg-[#f2f7f5]", h)}><Pencil size={13} />{t("Edit")}</button>
-      <button type="button" onClick={() => act(row, "cancel")} className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-xl text-xs font-bold text-[#789088] transition hover:bg-rose-50 hover:text-rose-600", h)}>{t("Cancel")}</button>
-      <button type="button" disabled={busyId === row.id} onClick={() => actAndOpen(row, "start")} className={cn("ms-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#0f5448] text-xs font-bold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-50", h)}>{t("Start trip")}<ChevronRight size={14} className="rtl:rotate-180" /></button>
+      <button type="button" onClick={() => setDialog({ mode: "edit", load: row })} className={cn("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-xs font-bold text-(--fp-tx-45665d) transition hover:bg-(--fp-bg-f2f7f5)", h)}><Pencil size={13} />{t("Edit")}</button>
+      <button type="button" onClick={() => act(row, "cancel")} className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-xl text-xs font-bold text-(--fp-tx-789088) transition hover:bg-rose-50 hover:text-rose-600", h)}>{t("Cancel")}</button>
+      <button type="button" disabled={busyId === row.id} onClick={() => actAndOpen(row, "start")} className={cn("ms-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-(--fp-bg-0f5448) text-xs font-bold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50", h)}>{t("Start trip")}<ChevronRight size={14} className="rtl:rotate-180" /></button>
     </>;
-    if (row.status === "in_transit") return <button type="button" disabled={busyId === row.id} onClick={() => setViewing({ id: row.id, completing: true })} className={cn("ms-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-50", h)}><Check size={14} />{t("Complete load")}</button>;
+    if (row.status === "in_transit") return <button type="button" disabled={busyId === row.id} onClick={() => setViewing({ id: row.id, completing: true })} className={cn("ms-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-solid text-xs font-bold text-white shadow-sm transition hover:bg-emerald-solid-strong disabled:opacity-50", h)}><Check size={14} />{t("Complete load")}</button>;
     return null;
   }
 
@@ -155,14 +155,14 @@ export function DispatchBoard() {
   }
   function moreButton(key: Exclude<StatusKey, "all">) {
     const count = groups[key].length;
-    return count > shown(key) && <button onClick={() => more(key)} className="w-full rounded-xl border border-dashed border-[#b8cec7] bg-white/70 py-2.5 text-xs font-bold text-[#0f5448] transition hover:bg-white">{t("Show {count} more of {total}", { count: Math.min(PAGE, count - shown(key)), total: count - shown(key) })}</button>;
+    return count > shown(key) && <button onClick={() => more(key)} className="w-full rounded-xl border border-dashed border-(--fp-ln-b8cec7) bg-surface/70 py-2.5 text-xs font-bold text-(--fp-tx-0f5448) transition hover:bg-surface">{t("Show {count} more of {total}", { count: Math.min(PAGE, count - shown(key)), total: count - shown(key) })}</button>;
   }
   function emptyState(key: Exclude<StatusKey, "all">) {
     const Icon = STATUS[key].icon;
-    return !loading && groups[key].length === 0 && <div className="grid place-items-center rounded-2xl border border-dashed border-[#cfdcd7] bg-white/50 px-4 py-10 text-center">
+    return !loading && groups[key].length === 0 && <div className="grid place-items-center rounded-2xl border border-dashed border-(--fp-ln-cfdcd7) bg-surface/50 px-4 py-10 text-center">
       <span className={cn("grid size-10 place-items-center rounded-xl", STATUS[key].soft)}><Icon size={18} /></span>
-      <p className="mt-2 text-xs font-bold text-[#6b8a81]">{activeFilters ? t("No matches") : t("Nothing here")}</p>
-      {key === "waiting" && !activeFilters && <p className="mt-0.5 text-[11px] text-[#9aaea8]">{t("New bookings show up here.")}</p>}
+      <p className="mt-2 text-xs font-bold text-(--fp-tx-6b8a81)">{activeFilters ? t("No matches") : t("Nothing here")}</p>
+      {key === "waiting" && !activeFilters && <p className="mt-0.5 text-[11px] text-(--fp-tx-9aaea8)">{t("New bookings show up here.")}</p>}
     </div>;
   }
 
@@ -189,15 +189,15 @@ export function DispatchBoard() {
     {/* title + actions */}
     <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
       <div>
-        <h2 className="text-2xl font-bold tracking-[-.035em] text-[#102d27]">{t("Trip planning")}</h2>
-        <p className="mt-1 text-sm text-[#789088]">{t("Put shipments on a truck, pick a driver, start the trip.")}</p>
+        <h2 className="text-2xl font-bold tracking-[-.035em] text-(--fp-tx-102d27)">{t("Trip planning")}</h2>
+        <p className="mt-1 text-sm text-(--fp-tx-789088)">{t("Put shipments on a truck, pick a driver, start the trip.")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label={t("View")} className="flex rounded-xl border border-[#dce8e3] bg-white p-1">
-          {([["board", LayoutGrid, "Board"], ["list", List, "List"]] as const).map(([key, Icon, text]) => <button key={key} role="tab" aria-selected={view === key} onClick={() => setView(key)} className={cn("inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", view === key ? "bg-[#0f5448] text-white shadow-sm" : "text-[#54736b] hover:bg-[#f2f7f5]")}><Icon size={14} />{t(text)}</button>)}
+        <div role="tablist" aria-label={t("View")} className="flex rounded-xl border border-(--fp-ln-dce8e3) bg-surface p-1">
+          {([["board", LayoutGrid, "Board"], ["list", List, "List"]] as const).map(([key, Icon, text]) => <button key={key} role="tab" aria-selected={view === key} onClick={() => setView(key)} className={cn("inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition", view === key ? "bg-(--fp-bg-0f5448) text-white shadow-sm" : "text-(--fp-tx-54736b) hover:bg-(--fp-bg-f2f7f5)")}><Icon size={14} />{t(text)}</button>)}
         </div>
-        <button onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-11 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#54736b] transition hover:bg-[#f2f7f5]"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
-        <button onClick={() => setDialog({ mode: "create" })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239]"><Plus size={17} />{t("Create load")}</button>
+        <button onClick={load} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-11 place-items-center rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-54736b) transition hover:bg-(--fp-bg-f2f7f5)"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /></button>
+        <button onClick={() => setDialog({ mode: "create" })} className="inline-flex h-11 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239)"><Plus size={17} />{t("Create load")}</button>
       </div>
     </div>
 
@@ -206,35 +206,35 @@ export function DispatchBoard() {
       {kpis.map((k) => {
         const meta = STATUS[k.key]; const on = status === k.key;
         return <button key={k.key} type="button" onClick={() => { setStatus(on ? "all" : k.key); setLimits({}); }} aria-pressed={on}
-          className={cn("group relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-white p-4 text-start transition hover:-translate-y-0.5 hover:shadow-md sm:gap-4", on ? "border-[#0f5448] ring-2 ring-[#0f5448]/15" : "border-[#dce8e3]")}>
+          className={cn("group relative flex items-center gap-3 overflow-hidden rounded-2xl border bg-surface p-4 text-start transition hover:-translate-y-0.5 hover:shadow-md sm:gap-4", on ? "border-(--fp-ln-0f5448) ring-2 ring-(--fp-ln-0f5448)/15" : "border-(--fp-ln-dce8e3)")}>
           <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", meta.soft)}><meta.icon size={20} /></span>
           <span className="min-w-0">
-            <span className="block text-[11px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t(meta.short)}</span>
-            <span className="block text-2xl font-bold leading-tight text-[#102d27]">{k.value}</span>
-            <span className="block truncate text-[11px] text-[#91a49f]">{k.sub}</span>
+            <span className="block text-[11px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t(meta.short)}</span>
+            <span className="block text-2xl font-bold leading-tight text-(--fp-tx-102d27)">{k.value}</span>
+            <span className="block truncate text-[11px] text-(--fp-tx-91a49f)">{k.sub}</span>
           </span>
-          {on && <span className="absolute end-3 top-3 grid size-5 place-items-center rounded-full bg-[#0f5448] text-white"><Check size={12} /></span>}
+          {on && <span className="absolute end-3 top-3 grid size-5 place-items-center rounded-full bg-(--fp-bg-0f5448) text-white"><Check size={12} /></span>}
         </button>;
       })}
     </div>
 
     {/* filters */}
-    <div className="rounded-2xl border border-[#dce8e3] bg-white p-3 shadow-sm">
+    <div className="rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-[220px] flex-1"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={search} onChange={(e) => { setSearch(e.target.value); setLimits({}); }} placeholder={t("Search load, truck, driver, city, client…")} className="h-10 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-8 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white" />{search && <button type="button" onClick={() => setSearch("")} aria-label={t("Clear")} className="absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-[#8ba099] hover:bg-[#eef3f1]"><X size={13} /></button>}</label>
+        <label className="relative min-w-[220px] flex-1"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-(--fp-tx-8ba099)" /><input value={search} onChange={(e) => { setSearch(e.target.value); setLimits({}); }} placeholder={t("Search load, truck, driver, city, client…")} className="h-10 w-full rounded-xl border border-(--fp-ln-dce8e3) bg-(--fp-bg-f7faf9) ps-9 pe-8 text-sm outline-none placeholder:text-(--fp-tx-a9bbb5) focus:border-(--fp-ln-66a595) focus:bg-surface" />{search && <button type="button" onClick={() => setSearch("")} aria-label={t("Clear")} className="absolute end-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-(--fp-tx-8ba099) hover:bg-(--fp-bg-eef3f1)"><X size={13} /></button>}</label>
         <CustomSelect variant="compact" aria-label={t("City")} placeholder={t("All cities")} value={city} onValueChange={(v) => { setCity(v); setLimits({}); }} options={[{ value: "", label: t("All cities") }, ...cities.map((c) => ({ value: c, label: c }))]} className="h-10 text-sm" containerClassName="w-full sm:w-auto sm:min-w-[150px]" />
         <CustomSelect variant="compact" aria-label={t("Driver")} placeholder={t("All drivers")} value={driver} onValueChange={(v) => { setDriver(v); setLimits({}); }} options={[{ value: "", label: t("All drivers") }, ...driverOptions.map(([id, name]) => ({ value: id, label: name }))]} className="h-10 text-sm" containerClassName="w-full sm:w-auto sm:min-w-[150px]" />
         <CustomSelect variant="compact" aria-label={t("Truck")} placeholder={t("All trucks")} value={truck} onValueChange={(v) => { setTruck(v); setLimits({}); }} options={[{ value: "", label: t("All trucks") }, ...truckOptions.map(([id, reg]) => ({ value: id, label: reg }))]} className="h-10 text-sm" containerClassName="w-full sm:w-auto sm:min-w-[140px]" />
         <CustomSelect variant="compact" aria-label={t("Finished loads period")} value={period} onValueChange={(v) => { setPeriod(v); setLimits({}); }} options={PERIODS.map((p) => ({ value: p.value, label: t("Finished: {period}", { period: t(p.label) }) }))} className="h-10 text-sm" containerClassName="w-full sm:w-auto sm:min-w-[170px]" />
         {activeFilters > 0 && <button type="button" onClick={clearFilters} className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-rose-600 transition hover:bg-rose-50"><X size={14} />{t("Clear ({count})", { count: activeFilters })}</button>}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#edf2ef] pt-3">
-        <span className="me-1 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-[#8ba099]"><Filter size={12} />{t("Status")}</span>
-        {tabs.map((key) => <button key={key} type="button" onClick={() => { setStatus(key); setLimits({}); }} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", status === key ? "border-[#0f5448] bg-[#0f5448] text-white" : "border-[#dce8e3] bg-white text-[#54736b] hover:border-[#9ebdb2]")}>
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-(--fp-ln-edf2ef) pt-3">
+        <span className="me-1 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-(--fp-tx-8ba099)"><Filter size={12} />{t("Status")}</span>
+        {tabs.map((key) => <button key={key} type="button" onClick={() => { setStatus(key); setLimits({}); }} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", status === key ? "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448) text-white" : "border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-54736b) hover:border-(--fp-ln-9ebdb2)")}>
           {key !== "all" && <span className={cn("size-1.5 rounded-full", STATUS[key].dot)} />}{key === "all" ? t("All") : t(STATUS[key].short)}
-          <span className={cn("rounded-full px-1.5 text-[10px] font-bold", status === key ? "bg-white/20" : "bg-[#eef3f1] text-[#698078]")}>{countOf(key)}</span>
+          <span className={cn("rounded-full px-1.5 text-[10px] font-bold", status === key ? "bg-white/20" : "bg-(--fp-bg-eef3f1) text-(--fp-tx-698078)")}>{countOf(key)}</span>
         </button>)}
-        <span className="ms-auto hidden items-center gap-3 text-[11px] font-semibold text-[#789088] md:flex">
+        <span className="ms-auto hidden items-center gap-3 text-[11px] font-semibold text-(--fp-tx-789088) md:flex">
           <span className="inline-flex items-center gap-1.5"><UserRound size={13} className="text-emerald-600" />{t("{count} drivers free", { count: board.drivers.length })}</span>
           <span className="inline-flex items-center gap-1.5"><Truck size={13} className="text-sky-600" />{t("{count} trucks free", { count: board.vehicles.length })}</span>
         </span>
@@ -243,11 +243,11 @@ export function DispatchBoard() {
 
     {view === "board" ? (status === "all"
       ? <div className="scrollbar-thin -mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2 xl:mx-0 xl:grid xl:grid-cols-4 xl:overflow-visible xl:px-0">
-        {boardColumns.map((key) => { const meta = STATUS[key]; return <section key={key} className="flex h-[calc(100vh-360px)] min-h-[460px] w-[86vw] max-w-[340px] shrink-0 snap-start flex-col rounded-2xl border border-[#e3ece8] bg-[#f3f7f5] p-3 sm:w-[320px] xl:w-auto xl:max-w-none">
-          <header className="mb-3 flex shrink-0 items-center gap-2 rounded-xl bg-white px-3 py-2.5 shadow-sm">
+        {boardColumns.map((key) => { const meta = STATUS[key]; return <section key={key} className="flex h-[calc(100vh-360px)] min-h-[460px] w-[86vw] max-w-[340px] shrink-0 snap-start flex-col rounded-2xl border border-(--fp-ln-e3ece8) bg-(--fp-bg-f3f7f5) p-3 sm:w-[320px] xl:w-auto xl:max-w-none">
+          <header className="mb-3 flex shrink-0 items-center gap-2 rounded-xl bg-surface px-3 py-2.5 shadow-sm">
             <span className={cn("grid size-7 place-items-center rounded-lg", meta.soft)}><meta.icon size={14} /></span>
-            <h3 className="truncate text-sm font-bold text-[#2a4a42]">{t(meta.title)}</h3>
-            <span className="ms-auto rounded-full bg-[#eef3f1] px-2 py-0.5 text-[11px] font-bold text-[#557269]">{groups[key].length}</span>
+            <h3 className="truncate text-sm font-bold text-(--fp-tx-2a4a42)">{t(meta.title)}</h3>
+            <span className="ms-auto rounded-full bg-(--fp-bg-eef3f1) px-2 py-0.5 text-[11px] font-bold text-(--fp-tx-557269)">{groups[key].length}</span>
           </header>
           <div className="scrollbar-thin -me-1.5 min-h-0 flex-1 space-y-3 overflow-y-auto pe-1.5"
             onScroll={(event) => { const el = event.currentTarget; if (groups[key].length > shown(key) && el.scrollHeight - el.scrollTop - el.clientHeight < 160) more(key); }}>{renderItems(key)}{moreButton(key)}{emptyState(key)}</div>
@@ -263,27 +263,27 @@ export function DispatchBoard() {
 
 /** origin ── truck ──▶ destination */
 function RouteLine({ from, to, className }: { from: string; to: string; className?: string }) {
-  return <div className={cn("flex items-center gap-2 text-xs font-semibold text-[#31584f]", className)}>
-    <span className="flex min-w-0 items-center gap-1.5"><CircleDot size={12} className="shrink-0 text-[#0f5448]" /><span className="truncate">{from}</span></span>
-    <span className="relative h-px min-w-[28px] flex-1 border-t border-dashed border-[#b8cec7]"><Truck size={11} className="absolute start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-0.5 text-[#8aa098] rtl:translate-x-1/2" /></span>
-    <span className="flex min-w-0 items-center gap-1.5"><MapPin size={12} className="shrink-0 text-[#ef6c3b]" /><span className="truncate">{to}</span></span>
+  return <div className={cn("flex items-center gap-2 text-xs font-semibold text-(--fp-tx-31584f)", className)}>
+    <span className="flex min-w-0 items-center gap-1.5"><CircleDot size={12} className="shrink-0 text-(--fp-tx-0f5448)" /><span className="truncate">{from}</span></span>
+    <span className="relative h-px min-w-[28px] flex-1 border-t border-dashed border-(--fp-ln-b8cec7)"><Truck size={11} className="absolute start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-surface px-0.5 text-(--fp-tx-8aa098) rtl:translate-x-1/2" /></span>
+    <span className="flex min-w-0 items-center gap-1.5"><MapPin size={12} className="shrink-0 text-(--fp-tx-ef6c3b)" /><span className="truncate">{to}</span></span>
   </div>;
 }
 
 function ShipmentCard({ shipment, planned, onNew, onAdded }: { shipment: PendingShipment; planned: Load[]; onNew: () => void; onAdded: () => void }) {
   const t = useT();
-  return <article className={cn("relative overflow-hidden rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", "before:absolute before:inset-y-0 before:start-0 before:w-1", STATUS.waiting.edge)}>
+  return <article className={cn("relative overflow-hidden rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md", "before:absolute before:inset-y-0 before:start-0 before:w-1", STATUS.waiting.edge)}>
     <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0"><strong className="block truncate text-sm text-[#153d34]" title={shipment.shipment_number}>{shipment.shipment_number}</strong><p className="mt-0.5 truncate text-xs text-[#789088]">{shipment.client_name}</p></div>
-      <span className="shrink-0 rounded-lg bg-[#f4f8f6] px-2 py-1 text-xs font-bold text-[#153d34]">{money(shipment.freight_amount)}</span>
+      <div className="min-w-0"><strong className="block truncate text-sm text-(--fp-tx-153d34)" title={shipment.shipment_number}>{shipment.shipment_number}</strong><p className="mt-0.5 truncate text-xs text-(--fp-tx-789088)">{shipment.client_name}</p></div>
+      <span className="shrink-0 rounded-lg bg-(--fp-bg-f4f8f6) px-2 py-1 text-xs font-bold text-(--fp-tx-153d34)">{money(shipment.freight_amount)}</span>
     </div>
-    <RouteLine from={shipment.origin_city} to={shipment.destination_city} className="mt-3 rounded-xl bg-[#f8fbfa] px-3 py-2" />
-    <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold text-[#54736b]">
-      <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md bg-[#f4f8f6] px-2 py-0.5"><Package size={12} />{shipment.cargo_description || "—"}</span>
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#f4f8f6] px-2 py-0.5">{tons(shipment.cargo_weight_tons)}</span>
+    <RouteLine from={shipment.origin_city} to={shipment.destination_city} className="mt-3 rounded-xl bg-(--fp-bg-f8fbfa) px-3 py-2" />
+    <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-semibold text-(--fp-tx-54736b)">
+      <span className="inline-flex max-w-full items-center gap-1 truncate rounded-md bg-(--fp-bg-f4f8f6) px-2 py-0.5"><Package size={12} />{shipment.cargo_description || "—"}</span>
+      <span className="inline-flex items-center gap-1 rounded-md bg-(--fp-bg-f4f8f6) px-2 py-0.5">{tons(shipment.cargo_weight_tons)}</span>
     </div>
-    <div className="mt-3 flex items-center gap-2 border-t border-[#edf2ef] pt-3">
-      <button type="button" onClick={onNew} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#e8f5f1] px-3 text-xs font-bold text-[#0f5448] transition hover:bg-[#d7ede6]"><Plus size={14} />{t("New load")}</button>
+    <div className="mt-3 flex items-center gap-2 border-t border-(--fp-ln-edf2ef) pt-3">
+      <button type="button" onClick={onNew} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-(--fp-bg-e8f5f1) px-3 text-xs font-bold text-(--fp-tx-0f5448) transition hover:bg-(--fp-bg-d7ede6)"><Plus size={14} />{t("New load")}</button>
       {planned.length > 0 && <AddToLoadMenu shipment={shipment} loads={planned} onDone={onAdded} />}
     </div>
   </article>;
@@ -299,53 +299,53 @@ function LoadCard({ load, busy, children, compact = false, onOpen }: { load: Loa
   const freight = freightOf(load); const expenses = Number(load.expense_total); const profit = freight - expenses;
   const timeLabel = load.status === "planned" ? when(load.planned_departure_at) && t("Leaves {time}", { time: when(load.planned_departure_at) }) : load.status === "in_transit" ? t("Left {time}", { time: when(load.departed_at) }) : load.status === "completed" ? t("Done {time}", { time: when(load.completed_at) }) : null;
 
-  if (!open) return <button onClick={onOpen} title={t("Open load")} className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-[#dce8e3] bg-white py-2.5 pe-3 ps-4 text-start shadow-sm transition hover:border-[#9ebdb2] hover:shadow", "before:absolute before:inset-y-0 before:start-0 before:w-1", meta.edge)}>
+  if (!open) return <button onClick={onOpen} title={t("Open load")} className={cn("relative flex w-full items-center gap-3 overflow-hidden rounded-xl border border-(--fp-ln-dce8e3) bg-surface py-2.5 pe-3 ps-4 text-start shadow-sm transition hover:border-(--fp-ln-9ebdb2) hover:shadow", "before:absolute before:inset-y-0 before:start-0 before:w-1", meta.edge)}>
     <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", meta.soft)}><meta.icon size={15} /></span>
-    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 truncate text-xs font-bold text-[#153d34]">{load.load_number}<span className="font-semibold text-[#789088]">· {load.registration_number}</span></span><span className="mt-0.5 block truncate text-[11px] text-[#54736b]">{load.origin_city} → {load.destination_city} · {money(freight)}</span></span>
-    <span className="shrink-0 text-end text-[10px] text-[#8ba099]">{when(load.completed_at ?? load.departed_at)}<ChevronRight size={13} className="ms-auto mt-0.5 rtl:rotate-180" /></span>
+    <span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 truncate text-xs font-bold text-(--fp-tx-153d34)">{load.load_number}<span className="font-semibold text-(--fp-tx-789088)">· {load.registration_number}</span></span><span className="mt-0.5 block truncate text-[11px] text-(--fp-tx-54736b)">{load.origin_city} → {load.destination_city} · {money(freight)}</span></span>
+    <span className="shrink-0 text-end text-[10px] text-(--fp-tx-8ba099)">{when(load.completed_at ?? load.departed_at)}<ChevronRight size={13} className="ms-auto mt-0.5 rtl:rotate-180" /></span>
   </button>;
 
-  return <article className={cn("relative overflow-hidden rounded-2xl border border-[#dce8e3] bg-white p-4 ps-5 shadow-sm transition hover:shadow-md", "before:absolute before:inset-y-0 before:start-0 before:w-1", meta.edge, busy && "pointer-events-none opacity-60")}>
+  return <article className={cn("relative overflow-hidden rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-4 ps-5 shadow-sm transition hover:shadow-md", "before:absolute before:inset-y-0 before:start-0 before:w-1", meta.edge, busy && "pointer-events-none opacity-60")}>
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        <button type="button" onClick={onOpen} title={t("Open load")} className="flex max-w-full items-center gap-1.5 truncate text-sm font-bold text-[#153d34] hover:text-[#0f5448] hover:underline"><Layers size={14} className="shrink-0 text-[#9fb2ac]" />{load.load_number}</button>
+        <button type="button" onClick={onOpen} title={t("Open load")} className="flex max-w-full items-center gap-1.5 truncate text-sm font-bold text-(--fp-tx-153d34) hover:text-(--fp-tx-0f5448) hover:underline"><Layers size={14} className="shrink-0 text-(--fp-tx-9fb2ac)" />{load.load_number}</button>
         <span className={cn("mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1", meta.pill)}><span className={cn("size-1.5 rounded-full", meta.dot)} />{t(meta.short)}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <span className="rounded-md bg-[#edf7f4] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5448]">{load.shipments.length === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: load.shipments.length })}</span>
-        <button type="button" onClick={onOpen} className="grid size-6 place-items-center rounded-md text-[#8ba099] hover:bg-[#e8f5f1] hover:text-[#0f5448]" aria-label={t("Open load")} title={t("Open load")}><ChevronRight size={14} className="rtl:rotate-180" /></button>
-        {compact && <button onClick={() => setOpen(false)} className="grid size-6 place-items-center rounded-md text-[#8ba099] hover:bg-[#f2f7f5]" aria-label={t("Collapse")}><ChevronDown size={14} className="rotate-180" /></button>}
+        <span className="rounded-md bg-(--fp-bg-edf7f4) px-1.5 py-0.5 text-[10px] font-bold text-(--fp-tx-0f5448)">{load.shipments.length === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: load.shipments.length })}</span>
+        <button type="button" onClick={onOpen} className="grid size-6 place-items-center rounded-md text-(--fp-tx-8ba099) hover:bg-(--fp-bg-e8f5f1) hover:text-(--fp-tx-0f5448)" aria-label={t("Open load")} title={t("Open load")}><ChevronRight size={14} className="rtl:rotate-180" /></button>
+        {compact && <button onClick={() => setOpen(false)} className="grid size-6 place-items-center rounded-md text-(--fp-tx-8ba099) hover:bg-(--fp-bg-f2f7f5)" aria-label={t("Collapse")}><ChevronDown size={14} className="rotate-180" /></button>}
       </div>
     </div>
 
-    <RouteLine from={load.origin_city} to={load.destination_city} className="mt-3 rounded-xl bg-[#f8fbfa] px-3 py-2" />
+    <RouteLine from={load.origin_city} to={load.destination_city} className="mt-3 rounded-xl bg-(--fp-bg-f8fbfa) px-3 py-2" />
 
     <div className="mt-2.5 grid grid-cols-2 gap-2">
-      <span className="flex min-w-0 items-center gap-2 rounded-xl border border-[#edf2ef] px-2.5 py-1.5"><Truck size={14} className="shrink-0 text-[#0f5448]" /><span className="min-w-0"><span className="block truncate text-[11px] font-bold text-[#153d34]">{load.registration_number}</span><span className="block truncate text-[10px] text-[#8ba099]">{load.vehicle_make} {load.vehicle_model}</span></span></span>
-      <span className="flex min-w-0 items-center gap-2 rounded-xl border border-[#edf2ef] px-2.5 py-1.5"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#e8f5f1] text-[9px] font-black text-[#0f5448]">{initialsOf(load.driver_name)}</span><span className="min-w-0"><span className="block truncate text-[11px] font-bold text-[#153d34]">{load.driver_name}</span>{load.driver_phone && <a href={`tel:${load.driver_phone.replace(/\s/g, "")}`} className="block truncate text-[10px] text-[#8ba099] hover:text-[#0f5448]">{load.driver_phone}</a>}</span></span>
+      <span className="flex min-w-0 items-center gap-2 rounded-xl border border-(--fp-ln-edf2ef) px-2.5 py-1.5"><Truck size={14} className="shrink-0 text-(--fp-tx-0f5448)" /><span className="min-w-0"><span className="block truncate text-[11px] font-bold text-(--fp-tx-153d34)">{load.registration_number}</span><span className="block truncate text-[10px] text-(--fp-tx-8ba099)">{load.vehicle_make} {load.vehicle_model}</span></span></span>
+      <span className="flex min-w-0 items-center gap-2 rounded-xl border border-(--fp-ln-edf2ef) px-2.5 py-1.5"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-(--fp-bg-e8f5f1) text-[9px] font-black text-(--fp-tx-0f5448)">{initialsOf(load.driver_name)}</span><span className="min-w-0"><span className="block truncate text-[11px] font-bold text-(--fp-tx-153d34)">{load.driver_name}</span>{load.driver_phone && <a href={`tel:${load.driver_phone.replace(/\s/g, "")}`} className="block truncate text-[10px] text-(--fp-tx-8ba099) hover:text-(--fp-tx-0f5448)">{load.driver_phone}</a>}</span></span>
     </div>
 
     <div className="mt-3">
-      <div className="flex justify-between text-[10px] font-bold text-[#789088]"><span>{tons(weight)} / {tons(load.capacity_tons)}</span><span className={fill > 90 ? "text-[#df5d2d]" : ""}>{fill}% {t("full")}</span></div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#edf3f1]"><motion.div initial={{ width: 0 }} animate={{ width: `${fill}%` }} transition={{ duration: .6, ease: "easeOut" }} className={cn("h-full rounded-full", fill > 90 ? "bg-gradient-to-r from-[#f59e0b] to-[#ef6c3b]" : "bg-gradient-to-r from-[#14866f] to-[#0f5448]")} /></div>
+      <div className="flex justify-between text-[10px] font-bold text-(--fp-tx-789088)"><span>{tons(weight)} / {tons(load.capacity_tons)}</span><span className={fill > 90 ? "text-(--fp-tx-df5d2d)" : ""}>{fill}% {t("full")}</span></div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)"><motion.div initial={{ width: 0 }} animate={{ width: `${fill}%` }} transition={{ duration: .6, ease: "easeOut" }} className={cn("h-full rounded-full", fill > 90 ? "bg-gradient-to-r from-(--fp-bg-f59e0b) to-(--fp-bg-ef6c3b)" : "bg-gradient-to-r from-(--fp-bg-14866f) to-(--fp-bg-0f5448)")} /></div>
     </div>
 
     {load.shipments.length > 0 && <div className="mt-3">
-      <button type="button" onClick={() => setShowShipments((v) => !v)} className="flex w-full items-center justify-between text-[11px] font-bold text-[#54736b] hover:text-[#0f5448]"><span>{t("Shipments")}</span><ChevronDown size={13} className={cn("transition", showShipments && "rotate-180")} /></button>
+      <button type="button" onClick={() => setShowShipments((v) => !v)} className="flex w-full items-center justify-between text-[11px] font-bold text-(--fp-tx-54736b) hover:text-(--fp-tx-0f5448)"><span>{t("Shipments")}</span><ChevronDown size={13} className={cn("transition", showShipments && "rotate-180")} /></button>
       {showShipments && <ul className="mt-1.5 space-y-1">
-        {load.shipments.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-[#f8fbfa] px-2 py-1.5 text-[11px]"><span className="min-w-0 truncate text-[#54736b]"><b className="text-[#153d34]">{s.shipment_number}</b> · {s.client_name} → {s.destination_city}</span><span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase", s.status === "delivered" ? "bg-emerald-50 text-emerald-700" : s.status === "cancelled" ? "bg-rose-50 text-rose-600" : "bg-white text-slate-500")}>{t(label("shipment", s.status))}</span></li>)}
+        {load.shipments.map((s) => <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-(--fp-bg-f8fbfa) px-2 py-1.5 text-[11px]"><span className="min-w-0 truncate text-(--fp-tx-54736b)"><b className="text-(--fp-tx-153d34)">{s.shipment_number}</b> · {s.client_name} → {s.destination_city}</span><span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase", s.status === "delivered" ? "bg-emerald-50 text-emerald-700" : s.status === "cancelled" ? "bg-rose-50 text-rose-600" : "bg-surface text-slate-500")}>{t(label("shipment", s.status))}</span></li>)}
       </ul>}
     </div>}
 
     <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
-      <div className="rounded-lg bg-[#f8fbfa] px-1 py-1.5"><p className="text-[9px] font-semibold uppercase tracking-[.06em] text-[#8ba099]">{t("Charges")}</p>{freight > 0 ? <p className="truncate text-[11px] font-bold text-[#153d34]">{money(freight)}</p> : <p className="truncate text-[11px] font-bold text-amber-600" title={t("Charges were left empty at booking")}>{t("Not set")}</p>}</div>
-      <div className="rounded-lg bg-[#f8fbfa] px-1 py-1.5"><p className="text-[9px] font-semibold uppercase tracking-[.06em] text-[#8ba099]">{t("Expenses")}</p><p className={cn("truncate text-[11px] font-bold", expenses > 0 ? "text-[#df5d2d]" : "text-[#9aaea8]")}>{expenses > 0 ? money(expenses) : "—"}</p></div>
-      <div className={cn("rounded-lg px-1 py-1.5", expenses > 0 ? (profit < 0 ? "bg-rose-50" : "bg-emerald-50") : "bg-[#f8fbfa]")}><p className="text-[9px] font-semibold uppercase tracking-[.06em] text-[#8ba099]">{expenses > 0 && profit < 0 ? t("Loss") : t("Profit")}</p><p className={cn("truncate text-[11px] font-bold", expenses > 0 ? (profit < 0 ? "text-rose-600" : "text-emerald-700") : "text-[#9aaea8]")}>{expenses > 0 ? money(Math.abs(profit)) : "—"}</p></div>
+      <div className="rounded-lg bg-(--fp-bg-f8fbfa) px-1 py-1.5"><p className="text-[9px] font-semibold uppercase tracking-[.06em] text-(--fp-tx-8ba099)">{t("Charges")}</p>{freight > 0 ? <p className="truncate text-[11px] font-bold text-(--fp-tx-153d34)">{money(freight)}</p> : <p className="truncate text-[11px] font-bold text-amber-600" title={t("Charges were left empty at booking")}>{t("Not set")}</p>}</div>
+      <div className="rounded-lg bg-(--fp-bg-f8fbfa) px-1 py-1.5"><p className="text-[9px] font-semibold uppercase tracking-[.06em] text-(--fp-tx-8ba099)">{t("Expenses")}</p><p className={cn("truncate text-[11px] font-bold", expenses > 0 ? "text-(--fp-tx-df5d2d)" : "text-(--fp-tx-9aaea8)")}>{expenses > 0 ? money(expenses) : "—"}</p></div>
+      <div className={cn("rounded-lg px-1 py-1.5", expenses > 0 ? (profit < 0 ? "bg-rose-50" : "bg-emerald-50") : "bg-(--fp-bg-f8fbfa)")}><p className="text-[9px] font-semibold uppercase tracking-[.06em] text-(--fp-tx-8ba099)">{expenses > 0 && profit < 0 ? t("Loss") : t("Profit")}</p><p className={cn("truncate text-[11px] font-bold", expenses > 0 ? (profit < 0 ? "text-rose-600" : "text-emerald-700") : "text-(--fp-tx-9aaea8)")}>{expenses > 0 ? money(Math.abs(profit)) : "—"}</p></div>
     </div>
-    {timeLabel && <p className="mt-2 flex items-center gap-1 text-[10px] font-semibold text-[#8ba099]"><Clock3 size={11} />{timeLabel}</p>}
-    <div className="mt-3 flex items-center gap-1.5 border-t border-[#edf2ef] pt-3">
+    {timeLabel && <p className="mt-2 flex items-center gap-1 text-[10px] font-semibold text-(--fp-tx-8ba099)"><Clock3 size={11} />{timeLabel}</p>}
+    <div className="mt-3 flex items-center gap-1.5 border-t border-(--fp-ln-edf2ef) pt-3">
       {children}
-      {!children && <button type="button" onClick={onOpen} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#dce8e3] px-3 text-xs font-bold text-[#0f5448] hover:bg-[#f2f7f5]">{t("Documents")}<ChevronRight size={14} className="rtl:rotate-180" /></button>}
+      {!children && <button type="button" onClick={onOpen} className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-(--fp-ln-dce8e3) px-3 text-xs font-bold text-(--fp-tx-0f5448) hover:bg-(--fp-bg-f2f7f5)">{t("Documents")}<ChevronRight size={14} className="rtl:rotate-180" /></button>}
     </div>
   </article>;
 }
@@ -361,45 +361,45 @@ function ListView({ status, groups, shown, more, loadActions, onNew, onOpen, loa
   const rows: ListRow[] = keys.flatMap((key): ListRow[] => key === "waiting" ? groups.waiting.map((s) => ({ key, shipment: s })) : groups[key].map((l) => ({ key, load: l })));
   const visible = rows.slice(0, shown(listKey) * 2);
   const hasMore = rows.length > visible.length;
-  return <div className="overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-sm">
+  return <div className="overflow-hidden rounded-2xl border border-(--fp-ln-dce8e3) bg-surface shadow-sm">
     {/* Scroll-based paging: reaching the bottom shows the next rows. */}
     <div className="scrollbar-thin max-h-[calc(100vh-320px)] min-h-[360px] overflow-auto"
       onScroll={(event) => { const el = event.currentTarget; if (hasMore && el.scrollHeight - el.scrollTop - el.clientHeight < 160) more(listKey); }}>
       <table className="w-full min-w-[980px] text-sm">
-        <thead className="sticky top-0 z-10"><tr className="border-b border-[#edf2ef] bg-[#f8fbfa] text-start text-[11px] font-semibold uppercase tracking-[.06em] text-[#89a099] shadow-[0_1px_0_#edf2ef]">
+        <thead className="sticky top-0 z-10"><tr className="border-b border-(--fp-ln-edf2ef) bg-(--fp-bg-f8fbfa) text-start text-[11px] font-semibold uppercase tracking-[.06em] text-(--fp-tx-89a099) shadow-[0_1px_0_#edf2ef]">
           {["Load / shipment", "Status", "Route", "Truck · driver", "Weight", "Charges", "Time", ""].map((h) => <th key={h} className="px-4 py-3 text-start font-semibold">{t(h)}</th>)}
         </tr></thead>
         <tbody>
           {visible.map((row) => {
             const meta = STATUS[row.key];
-            if ("shipment" in row) { const s = row.shipment; return <tr key={s.id} className="border-b border-[#f1f5f3] transition hover:bg-[#fafcfb]">
-              <td className="px-4 py-3"><p className="font-bold text-[#153d34]">{s.shipment_number}</p><p className="text-xs text-[#789088]">{s.client_name}</p></td>
+            if ("shipment" in row) { const s = row.shipment; return <tr key={s.id} className="border-b border-(--fp-ln-f1f5f3) transition hover:bg-(--fp-bg-fafcfb)">
+              <td className="px-4 py-3"><p className="font-bold text-(--fp-tx-153d34)">{s.shipment_number}</p><p className="text-xs text-(--fp-tx-789088)">{s.client_name}</p></td>
               <td className="px-4 py-3"><span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1", meta.pill)}><span className={cn("size-1.5 rounded-full", meta.dot)} />{t(meta.short)}</span></td>
               <td className="px-4 py-3"><RouteLine from={s.origin_city} to={s.destination_city} className="max-w-[260px]" /></td>
-              <td className="px-4 py-3 text-xs text-[#9aaea8]">{t("Not assigned")}</td>
-              <td className="px-4 py-3 text-xs font-bold text-[#46675e]">{tons(s.cargo_weight_tons)}</td>
-              <td className="px-4 py-3 text-xs font-bold text-[#153d34]">{money(s.freight_amount)}</td>
-              <td className="px-4 py-3 text-xs text-[#9aaea8]">—</td>
-              <td className="px-4 py-3 text-end"><button type="button" onClick={() => onNew(s.id)} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#e8f5f1] px-3 text-xs font-bold text-[#0f5448] hover:bg-[#d7ede6]"><Plus size={13} />{t("New load")}</button></td>
+              <td className="px-4 py-3 text-xs text-(--fp-tx-9aaea8)">{t("Not assigned")}</td>
+              <td className="px-4 py-3 text-xs font-bold text-(--fp-tx-46675e)">{tons(s.cargo_weight_tons)}</td>
+              <td className="px-4 py-3 text-xs font-bold text-(--fp-tx-153d34)">{money(s.freight_amount)}</td>
+              <td className="px-4 py-3 text-xs text-(--fp-tx-9aaea8)">—</td>
+              <td className="px-4 py-3 text-end"><button type="button" onClick={() => onNew(s.id)} className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-(--fp-bg-e8f5f1) px-3 text-xs font-bold text-(--fp-tx-0f5448) hover:bg-(--fp-bg-d7ede6)"><Plus size={13} />{t("New load")}</button></td>
             </tr>; }
             const l = row.load; const w = loadWeight(l); const fill = Math.min(100, Math.round((w / Math.max(Number(l.capacity_tons), 0.01)) * 100));
-            return <tr key={l.id} onClick={() => onOpen(l.id)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(l.id); }} tabIndex={0} title={t("Open load")} className="cursor-pointer border-b border-[#f1f5f3] transition hover:bg-[#f4faf8] focus:bg-[#f4faf8] focus:outline-none">
-              <td className="px-4 py-3"><p className="font-bold text-[#153d34]">{l.load_number}</p><p className="text-xs text-[#789088]">{l.shipments.length === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: l.shipments.length })}</p></td>
+            return <tr key={l.id} onClick={() => onOpen(l.id)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(l.id); }} tabIndex={0} title={t("Open load")} className="cursor-pointer border-b border-(--fp-ln-f1f5f3) transition hover:bg-(--fp-bg-f4faf8) focus:bg-(--fp-bg-f4faf8) focus:outline-none">
+              <td className="px-4 py-3"><p className="font-bold text-(--fp-tx-153d34)">{l.load_number}</p><p className="text-xs text-(--fp-tx-789088)">{l.shipments.length === 1 ? t("{count} shipment", { count: 1 }) : t("{count} shipments", { count: l.shipments.length })}</p></td>
               <td className="px-4 py-3"><span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1", meta.pill)}><span className={cn("size-1.5 rounded-full", meta.dot)} />{t(meta.short)}</span></td>
               <td className="px-4 py-3"><RouteLine from={l.origin_city} to={l.destination_city} className="max-w-[260px]" /></td>
-              <td className="px-4 py-3"><p className="text-xs font-bold text-[#153d34]">{l.registration_number}</p><p className="text-xs text-[#789088]">{l.driver_name}</p></td>
-              <td className="px-4 py-3"><p className="text-xs font-bold text-[#46675e]">{tons(w)} / {tons(l.capacity_tons)}</p><div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", fill > 90 ? "bg-[#ef6c3b]" : "bg-[#0f5448]")} style={{ width: `${fill}%` }} /></div></td>
-              <td className="px-4 py-3"><p className="text-xs font-bold text-[#153d34]">{money(freightOf(l))}</p>{Number(l.expense_total) > 0 && <p className="text-[11px] text-[#df5d2d]">−{money(l.expense_total)}</p>}</td>
-              <td className="px-4 py-3 text-xs text-[#789088]">{when(l.completed_at ?? l.departed_at ?? l.planned_departure_at) ?? "—"}</td>
-              <td className="px-4 py-3"><div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1.5">{loadActions(l, "sm")}<ChevronRight size={15} className="shrink-0 text-[#9fb2ac] rtl:rotate-180" /></div></td>
+              <td className="px-4 py-3"><p className="text-xs font-bold text-(--fp-tx-153d34)">{l.registration_number}</p><p className="text-xs text-(--fp-tx-789088)">{l.driver_name}</p></td>
+              <td className="px-4 py-3"><p className="text-xs font-bold text-(--fp-tx-46675e)">{tons(w)} / {tons(l.capacity_tons)}</p><div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)"><div className={cn("h-full rounded-full", fill > 90 ? "bg-(--fp-bg-ef6c3b)" : "bg-(--fp-bg-0f5448)")} style={{ width: `${fill}%` }} /></div></td>
+              <td className="px-4 py-3"><p className="text-xs font-bold text-(--fp-tx-153d34)">{money(freightOf(l))}</p>{Number(l.expense_total) > 0 && <p className="text-[11px] text-(--fp-tx-df5d2d)">−{money(l.expense_total)}</p>}</td>
+              <td className="px-4 py-3 text-xs text-(--fp-tx-789088)">{when(l.completed_at ?? l.departed_at ?? l.planned_departure_at) ?? "—"}</td>
+              <td className="px-4 py-3"><div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1.5">{loadActions(l, "sm")}<ChevronRight size={15} className="shrink-0 text-(--fp-tx-9fb2ac) rtl:rotate-180" /></div></td>
             </tr>;
           })}
-          {!loading && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-14 text-center"><Route size={26} className="mx-auto text-[#b3c6c0]" /><p className="mt-2 text-sm font-bold text-[#6b8a81]">{filtered ? t("No matches") : t("Nothing here")}</p></td></tr>}
-          {hasMore && <tr><td colSpan={8} className="py-3 text-center text-xs font-semibold text-[#8ba099]"><span className="inline-flex items-center gap-2"><RefreshCw size={13} className="animate-spin" />{t("Scroll to load more")}</span></td></tr>}
+          {!loading && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-14 text-center"><Route size={26} className="mx-auto text-(--fp-tx-b3c6c0)" /><p className="mt-2 text-sm font-bold text-(--fp-tx-6b8a81)">{filtered ? t("No matches") : t("Nothing here")}</p></td></tr>}
+          {hasMore && <tr><td colSpan={8} className="py-3 text-center text-xs font-semibold text-(--fp-tx-8ba099)"><span className="inline-flex items-center gap-2"><RefreshCw size={13} className="animate-spin" />{t("Scroll to load more")}</span></td></tr>}
         </tbody>
       </table>
     </div>
-    <div className="flex items-center justify-between gap-2 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088]">
+    <div className="flex items-center justify-between gap-2 border-t border-(--fp-ln-edf2ef) px-4 py-3 text-xs text-(--fp-tx-789088)">
       <span>{t("Showing {shown} of {total}", { shown: visible.length, total: rows.length })}</span>
       <span>{hasMore ? t("Scroll down for more") : rows.length ? t("All entries loaded") : ""}</span>
     </div>
@@ -419,15 +419,15 @@ function AddToLoadMenu({ shipment, loads, onDone }: { shipment: PendingShipment;
     const used = loadWeight(row);
     const fits = used + Number(shipment.cargo_weight_tons) <= Number(row.capacity_tons);
     return { value: row.id, label: `${row.load_number} · ${row.registration_number}`, description: fits ? t("{used} / {capacity} used", { used: tons(used), capacity: tons(row.capacity_tons) }) : t("No space: {used} / {capacity} used", { used: tons(used), capacity: tons(row.capacity_tons) }), disabled: !fits };
-  })} className="h-8 max-w-[160px] bg-[#f7faf9] text-[#0f5448]" containerClassName="ms-auto w-auto" />;
+  })} className="h-8 max-w-[160px] bg-(--fp-bg-f7faf9) text-(--fp-tx-0f5448)" containerClassName="ms-auto w-auto" />;
 }
 
 function Step({ n, icon: Icon, title, hint, children, aside }: { n: number; icon: typeof Truck; title: string; hint: string; children: React.ReactNode; aside?: React.ReactNode }) {
-  return <section className="min-w-0 rounded-2xl border border-[#dce8e3] bg-white p-4 shadow-[0_1px_2px_rgba(16,45,39,.04)] sm:p-6">
+  return <section className="min-w-0 rounded-2xl border border-(--fp-ln-dce8e3) bg-surface p-4 shadow-[0_1px_2px_rgba(16,45,39,.04)] sm:p-6">
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f5f1] text-[#0f5448]"><Icon size={18} /><span className="absolute -end-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-[#0f5448] text-[10px] font-bold text-white ring-2 ring-white">{n}</span></span>
-        <div><h3 className="text-[15px] font-bold text-[#102d27]">{title}</h3><p className="mt-0.5 text-xs text-[#789088]">{hint}</p></div>
+        <span className="relative grid size-10 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)"><Icon size={18} /><span className="absolute -end-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-(--fp-bg-0f5448) text-[10px] font-bold text-white ring-2 ring-surface">{n}</span></span>
+        <div><h3 className="text-[15px] font-bold text-(--fp-tx-102d27)">{title}</h3><p className="mt-0.5 text-xs text-(--fp-tx-789088)">{hint}</p></div>
       </div>
       {aside}
     </div>
@@ -503,12 +503,12 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
   // Opens as its own page (like New booking / Add vehicle), with a Back button.
   return <div className="space-y-6">
     <header className="flex items-center gap-3">
-      <button type="button" onClick={onClose} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]">
+      <button type="button" onClick={onClose} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-45665d) transition hover:bg-(--fp-bg-f2f7f5)">
         <ArrowLeft size={17} className="rtl:rotate-180" />
       </button>
       <div className="min-w-0">
-        <h2 className="truncate text-2xl font-bold tracking-[-.035em] text-[#102d27]">{editing ? t("Edit {load}", { load: editing.load_number }) : t("Create load")}</h2>
-        <p className="mt-1 text-sm text-[#789088]">{t("Pick a truck and driver, then choose the shipments that travel together.")}</p>
+        <h2 className="truncate text-2xl font-bold tracking-[-.035em] text-(--fp-tx-102d27)">{editing ? t("Edit {load}", { load: editing.load_number }) : t("Create load")}</h2>
+        <p className="mt-1 text-sm text-(--fp-tx-789088)">{t("Pick a truck and driver, then choose the shipments that travel together.")}</p>
       </div>
     </header>
 
@@ -516,25 +516,25 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
       <div className="grid content-start gap-5">
         <Step n={1} icon={Package} title={t("Shipments on this load")} hint={t("Tick the shipments that travel together on one truck.")}
           aside={candidates.length > 0 && <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="rounded-full bg-[#e8f5f1] px-2.5 py-1 text-[#0f5448]">{t("{count} selected", { count: selected.length })}</span>
-            {selected.length > 0 && <button type="button" onClick={() => setSelected([])} className="text-[#789088] hover:text-rose-600">{t("Clear")}</button>}
+            <span className="rounded-full bg-(--fp-bg-e8f5f1) px-2.5 py-1 text-(--fp-tx-0f5448)">{t("{count} selected", { count: selected.length })}</span>
+            {selected.length > 0 && <button type="button" onClick={() => setSelected([])} className="text-(--fp-tx-789088) hover:text-rose-600">{t("Clear")}</button>}
           </div>}>
-          {!candidates.length ? <div className="grid place-items-center rounded-xl border border-dashed border-[#cfdcd7] p-8 text-center"><Package size={24} className="text-[#b3c6c0]" /><p className="mt-2 text-sm font-semibold text-[#6b8a81]">{t("No pending shipments. Create a booking on the Shipments page first.")}</p></div>
+          {!candidates.length ? <div className="grid place-items-center rounded-xl border border-dashed border-(--fp-ln-cfdcd7) p-8 text-center"><Package size={24} className="text-(--fp-tx-b3c6c0)" /><p className="mt-2 text-sm font-semibold text-(--fp-tx-6b8a81)">{t("No pending shipments. Create a booking on the Shipments page first.")}</p></div>
           : <>
-            {candidates.length > 4 && <label className="relative mb-3 block"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("Find shipment, client or city…")} className="h-10 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595] focus:bg-white" /></label>}
+            {candidates.length > 4 && <label className="relative mb-3 block"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-(--fp-tx-8ba099)" /><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("Find shipment, client or city…")} className="h-10 w-full rounded-xl border border-(--fp-ln-dce8e3) bg-(--fp-bg-f7faf9) ps-9 pe-3 text-sm outline-none placeholder:text-(--fp-tx-a9bbb5) focus:border-(--fp-ln-66a595) focus:bg-surface" /></label>}
             <div className="scrollbar-thin grid max-h-[460px] gap-2.5 overflow-y-auto pe-1 2xl:grid-cols-2">
               {list.map((s) => { const on = selected.includes(s.id); const wouldOver = !on && capacity > 0 && weight + Number(s.cargo_weight_tons) > capacity;
-                return <label key={s.id} className={cn("relative flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] p-3.5 transition", on ? "border-[#0f5448] bg-[#f0f8f5] shadow-sm" : "border-[#e1ebe7] bg-white hover:border-[#9ebdb2]")}>
+                return <label key={s.id} className={cn("relative flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] p-3.5 transition", on ? "border-(--fp-ln-0f5448) bg-(--fp-bg-f0f8f5) shadow-sm" : "border-(--fp-ln-e1ebe7) bg-surface hover:border-(--fp-ln-9ebdb2)")}>
                   <input type="checkbox" checked={on} onChange={() => toggle(s.id)} className="peer sr-only" />
-                  <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] transition peer-focus-visible:ring-4 peer-focus-visible:ring-[#0f5448]/15", on ? "border-[#0f5448] bg-[#0f5448] text-white" : "border-[#c5d6d0] bg-white")}>{on && <Check size={13} strokeWidth={3} />}</span>
+                  <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] transition peer-focus-visible:ring-4 peer-focus-visible:ring-(--fp-ln-0f5448)/15", on ? "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448) text-white" : "border-(--fp-ln-c5d6d0) bg-surface")}>{on && <Check size={13} strokeWidth={3} />}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-sm font-bold text-[#153d34]">{s.shipment_number}</span><span className="block truncate text-xs text-[#789088]">{s.client_name}</span></span><span className="shrink-0 text-end"><span className="block text-sm font-bold text-[#153d34]">{tons(s.cargo_weight_tons)}</span><span className="block text-[11px] font-semibold text-[#8ba099]">{money(s.freight_amount)}</span></span></span>
+                    <span className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-sm font-bold text-(--fp-tx-153d34)">{s.shipment_number}</span><span className="block truncate text-xs text-(--fp-tx-789088)">{s.client_name}</span></span><span className="shrink-0 text-end"><span className="block text-sm font-bold text-(--fp-tx-153d34)">{tons(s.cargo_weight_tons)}</span><span className="block text-[11px] font-semibold text-(--fp-tx-8ba099)">{money(s.freight_amount)}</span></span></span>
                     <RouteLine from={s.origin_city} to={s.destination_city} className="mt-2" />
-                    {s.cargo_description && <span className="mt-1.5 flex items-center gap-1 truncate text-[11px] text-[#8ba099]"><Package size={11} />{s.cargo_description}</span>}
+                    {s.cargo_description && <span className="mt-1.5 flex items-center gap-1 truncate text-[11px] text-(--fp-tx-8ba099)"><Package size={11} />{s.cargo_description}</span>}
                     {wouldOver && <span className="mt-1.5 block text-[11px] font-semibold text-amber-700">{t("Will not fit on this truck")}</span>}
                   </span>
                 </label>; })}
-              {!list.length && <p className="rounded-xl border border-dashed border-[#cfdcd7] p-4 text-center text-xs text-[#789088] 2xl:col-span-2">{t("No matches")}</p>}
+              {!list.length && <p className="rounded-xl border border-dashed border-(--fp-ln-cfdcd7) p-4 text-center text-xs text-(--fp-tx-789088) 2xl:col-span-2">{t("No matches")}</p>}
             </div>
           </>}
         </Step>
@@ -544,9 +544,9 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
             <CustomSelect required label={t("Vehicle")} placeholder={t("Select a truck that can carry the weight")} value={vehicleId} onValueChange={setVehicleId} options={vehicles.map((v) => ({ value: v.id, label: `${v.registration_number} · ${v.make} ${v.model}`, description: `${tons(v.capacity_tons)}${weight > 0 ? (Number(v.capacity_tons) >= weight ? ` · ${t("fits")}` : ` · ${t("too small")}`) : ""}` }))} />
             <CustomSelect required label={t("Driver")} placeholder={t("Select an available driver")} value={driverId} onValueChange={setDriverId} options={drivers.map((d) => ({ value: d.id, label: d.name, description: d.employee_code === "current" ? t("Current driver") : d.employee_code }))} />
           </div>
-          {suggestion && suggestion.id !== vehicleId && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white px-4 py-3 text-xs text-emerald-800">
+          {suggestion && suggestion.id !== vehicleId && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-surface px-4 py-3 text-xs text-emerald-800">
             <span className="flex items-center gap-2"><Sparkles size={15} className="shrink-0 text-emerald-600" /><span>{rich(t("Best truck for {weight}: {truck} ({capacity})"), { weight: tons(weight), truck: suggestion.registration_number, capacity: tons(suggestion.capacity_tons) })}</span></span>
-            <button type="button" onClick={() => setVehicleId(suggestion.id)} className="rounded-lg bg-[#0f5448] px-3 py-1.5 font-bold text-white hover:bg-[#0b4239]">{t("Use this truck")}</button>
+            <button type="button" onClick={() => setVehicleId(suggestion.id)} className="rounded-lg bg-(--fp-bg-0f5448) px-3 py-1.5 font-bold text-white hover:bg-(--fp-bg-0b4239)">{t("Use this truck")}</button>
           </div>}
           {(!board.vehicles.length || !board.drivers.length) && !editing && <p className="mt-3 text-xs font-semibold text-amber-700">{!board.vehicles.length ? t("No free truck right now.") : t("No free driver right now.")}</p>}
         </Step>
@@ -556,8 +556,8 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
             <div>
               <FloatingInput type="datetime-local" label={t("Leaving time")} value={departure} onChange={(event) => setDeparture(event.target.value)} />
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {([["now", "Now"], ["2h", "In 2 hours"], ["tomorrow", "Tomorrow 8 AM"]] as const).map(([k, text]) => <button key={k} type="button" onClick={() => quickTime(k)} className="rounded-full border border-[#dce8e3] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#54736b] transition hover:border-[#9ebdb2] hover:text-[#0f5448]">{t(text)}</button>)}
-                {departure && <button type="button" onClick={() => setDeparture("")} className="rounded-full px-2 py-1 text-[11px] font-semibold text-[#9aaea8] hover:text-rose-600">{t("Clear")}</button>}
+                {([["now", "Now"], ["2h", "In 2 hours"], ["tomorrow", "Tomorrow 8 AM"]] as const).map(([k, text]) => <button key={k} type="button" onClick={() => quickTime(k)} className="rounded-full border border-(--fp-ln-dce8e3) bg-surface px-2.5 py-1 text-[11px] font-semibold text-(--fp-tx-54736b) transition hover:border-(--fp-ln-9ebdb2) hover:text-(--fp-tx-0f5448)">{t(text)}</button>)}
+                {departure && <button type="button" onClick={() => setDeparture("")} className="rounded-full px-2 py-1 text-[11px] font-semibold text-(--fp-tx-9aaea8) hover:text-rose-600">{t("Clear")}</button>}
               </div>
             </div>
             <FloatingTextarea label={t("Notes for driver / office")} placeholder={t("e.g. Loading at Gate 3, call client 30 min before arrival")} value={notes} onChange={(event) => setNotes(event.target.value)} />
@@ -567,8 +567,8 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
 
       {/* live summary */}
       <aside className="lg:sticky lg:top-24 lg:self-start">
-        <div className="overflow-hidden rounded-2xl border border-[#dce8e3] bg-white shadow-[0_8px_30px_rgba(16,45,39,.06)]">
-          <div className="relative bg-gradient-to-br from-[#0f5448] to-[#0b3d34] p-5 text-white">
+        <div className="overflow-hidden rounded-2xl border border-(--fp-ln-dce8e3) bg-surface shadow-[0_8px_30px_rgba(16,45,39,.06)]">
+          <div className="relative bg-gradient-to-br from-(--fp-bg-0f5448) to-(--fp-bg-0b3d34) p-5 text-white">
             <Truck size={96} strokeWidth={1} className="absolute -bottom-4 -end-3 text-white/10" />
             <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-white/60">{t("Load summary")}</p>
             <div className="mt-3 flex items-end justify-between gap-3">
@@ -576,21 +576,21 @@ function LoadDialog({ state, board, onClose, onSaved }: { state: { mode: "create
               <span className={cn("rounded-full px-2.5 py-1 text-xs font-bold", over ? "bg-rose-500 text-white" : "bg-white/15")}>{capacity ? `${fill}%` : "—"}</span>
             </div>
             <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white/15"><motion.div animate={{ width: `${capacity ? Math.min(100, (weight / capacity) * 100) : 0}%` }} transition={{ type: "spring", stiffness: 140, damping: 20 }} className={cn("h-full rounded-full", over ? "bg-rose-400" : fill > 90 ? "bg-amber-300" : "bg-emerald-300")} /></div>
-            {over && <p className="mt-2 text-xs font-bold text-rose-200">{t("Too heavy by {weight}. Remove a shipment or pick a bigger truck.", { weight: tons(weight - capacity) })}</p>}
+            {over && <p className="mt-2 text-xs font-bold text-fixed-rose-200">{t("Too heavy by {weight}. Remove a shipment or pick a bigger truck.", { weight: tons(weight - capacity) })}</p>}
           </div>
           <div className="space-y-3 p-5 text-sm">
-            <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e8f5f1] text-[#0f5448]"><Truck size={16} /></span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t("Truck")}</p><p className="truncate font-bold text-[#153d34]">{vehicle ? `${vehicle.registration_number} · ${vehicle.make} ${vehicle.model}` : <span className="text-[#a9bbb5]">{t("Not picked")}</span>}</p></div></div>
-            <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e8f5f1] text-xs font-black text-[#0f5448]">{driver ? initialsOf(driver.name) : <UserRound size={16} />}</span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t("Driver")}</p><p className="truncate font-bold text-[#153d34]">{driver?.name ?? <span className="text-[#a9bbb5]">{t("Not picked")}</span>}</p></div></div>
-            <div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e8f5f1] text-[#0f5448]"><Route size={16} /></span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t("Route")}</p>{origin ? <p className="text-xs font-bold leading-relaxed text-[#153d34]">{[origin, ...stops].join(" → ")}</p> : <p className="font-bold text-[#a9bbb5]">{t("Pick shipments")}</p>}</div></div>
+            <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)"><Truck size={16} /></span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t("Truck")}</p><p className="truncate font-bold text-(--fp-tx-153d34)">{vehicle ? `${vehicle.registration_number} · ${vehicle.make} ${vehicle.model}` : <span className="text-(--fp-tx-a9bbb5)">{t("Not picked")}</span>}</p></div></div>
+            <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e8f5f1) text-xs font-black text-(--fp-tx-0f5448)">{driver ? initialsOf(driver.name) : <UserRound size={16} />}</span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t("Driver")}</p><p className="truncate font-bold text-(--fp-tx-153d34)">{driver?.name ?? <span className="text-(--fp-tx-a9bbb5)">{t("Not picked")}</span>}</p></div></div>
+            <div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)"><Route size={16} /></span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t("Route")}</p>{origin ? <p className="text-xs font-bold leading-relaxed text-(--fp-tx-153d34)">{[origin, ...stops].join(" → ")}</p> : <p className="font-bold text-(--fp-tx-a9bbb5)">{t("Pick shipments")}</p>}</div></div>
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <div className="rounded-xl bg-[#f8fbfa] p-3"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t("Shipments")}</p><p className="mt-0.5 text-lg font-bold text-[#153d34]">{selected.length}</p></div>
-              <div className="rounded-xl bg-[#f8fbfa] p-3"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t("Charges")}</p><p className="mt-0.5 truncate text-lg font-bold text-[#153d34]">{money(freight)}</p></div>
+              <div className="rounded-xl bg-(--fp-bg-f8fbfa) p-3"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t("Shipments")}</p><p className="mt-0.5 text-lg font-bold text-(--fp-tx-153d34)">{selected.length}</p></div>
+              <div className="rounded-xl bg-(--fp-bg-f8fbfa) p-3"><p className="text-[10px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t("Charges")}</p><p className="mt-0.5 truncate text-lg font-bold text-(--fp-tx-153d34)">{money(freight)}</p></div>
             </div>
-            {departure && <p className="flex items-center gap-1.5 text-xs font-semibold text-[#54736b]"><Clock3 size={13} />{t("Leaves {time}", { time: when(new Date(departure).toISOString()) })}</p>}
-            <div className="grid gap-2 border-t border-[#edf2ef] pt-4">
-              <button disabled={!canSave} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#0f5448] px-5 text-sm font-semibold text-white transition hover:bg-[#0b4239] disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{editing ? t("Save load") : t("Create load")}</button>
-              <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-xl border border-[#dce8e3] px-4 text-sm font-bold text-[#45665d] hover:bg-[#f2f7f5]">{t("Cancel")}</button>
-              {!canSave && !saving && <p className="text-center text-[11px] text-[#9aaea8]">{!editing && !selected.length ? t("Tick at least one shipment") : !vehicleId ? t("Pick a truck") : !driverId ? t("Pick a driver") : over ? t("Load is too heavy for this truck") : ""}</p>}
+            {departure && <p className="flex items-center gap-1.5 text-xs font-semibold text-(--fp-tx-54736b)"><Clock3 size={13} />{t("Leaves {time}", { time: when(new Date(departure).toISOString()) })}</p>}
+            <div className="grid gap-2 border-t border-(--fp-ln-edf2ef) pt-4">
+              <button disabled={!canSave} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-5 text-sm font-semibold text-white transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50">{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{editing ? t("Save load") : t("Create load")}</button>
+              <button type="button" onClick={onClose} className="inline-flex h-11 items-center justify-center rounded-xl border border-(--fp-ln-dce8e3) px-4 text-sm font-bold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5)">{t("Cancel")}</button>
+              {!canSave && !saving && <p className="text-center text-[11px] text-(--fp-tx-9aaea8)">{!editing && !selected.length ? t("Tick at least one shipment") : !vehicleId ? t("Pick a truck") : !driverId ? t("Pick a driver") : over ? t("Load is too heavy for this truck") : ""}</p>}
             </div>
           </div>
         </div>

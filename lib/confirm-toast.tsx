@@ -24,26 +24,26 @@ export function confirmToast(title: string, { description, confirmLabel = tr("Ye
     toast.custom((id) => {
       const close = (value: boolean) => { done(value); toast.dismiss(id); };
       return (
-        <div role="alertdialog" aria-label={title} className="w-[min(340px,calc(100vw-32px))] rounded-xl border border-[#dce8e3] bg-white p-3 text-start shadow-[0_12px_32px_rgba(16,45,39,.16)]">
+        <div role="alertdialog" aria-label={title} className="w-[min(340px,calc(100vw-32px))] rounded-xl border border-(--fp-ln-dce8e3) bg-surface p-3 text-start shadow-[0_12px_32px_rgba(16,45,39,.16)]">
           <div className="flex gap-2.5">
             <span className={danger ? "grid size-8 shrink-0 place-items-center rounded-lg bg-rose-50 text-rose-600" : "grid size-8 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-600"}>
               <Icon size={16} strokeWidth={2.3} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-black leading-5 text-[#102d27]">{title}</p>
-              {description && <p className="mt-0.5 text-xs leading-[1.45] text-[#5f7a72]">{description}</p>}
+              <p className="text-[13px] font-black leading-5 text-(--fp-tx-102d27)">{title}</p>
+              {description && <p className="mt-0.5 text-xs leading-[1.45] text-(--fp-tx-5f7a72)">{description}</p>}
             </div>
-            <button type="button" onClick={() => close(false)} aria-label={tr("Close")} className="-me-1 -mt-1 grid size-6 shrink-0 place-items-center rounded-md text-[#89a099] transition-colors hover:bg-[#f2f7f5] hover:text-[#45665d]">
+            <button type="button" onClick={() => close(false)} aria-label={tr("Close")} className="-me-1 -mt-1 grid size-6 shrink-0 place-items-center rounded-md text-(--fp-tx-89a099) transition-colors hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-45665d)">
               <X size={14} />
             </button>
           </div>
           <div className="mt-2.5 flex justify-end gap-1.5">
-            <button type="button" onClick={() => close(false)} className="inline-flex h-8 items-center rounded-lg border border-[#dce8e3] bg-white px-3 text-xs font-bold text-[#45665d] transition-colors hover:bg-[#f2f7f5]">
+            <button type="button" onClick={() => close(false)} className="inline-flex h-8 items-center rounded-lg border border-(--fp-ln-dce8e3) bg-surface px-3 text-xs font-bold text-(--fp-tx-45665d) transition-colors hover:bg-(--fp-bg-f2f7f5)">
               {cancelLabel}
             </button>
             <button type="button" autoFocus onClick={() => close(true)} className={danger
-              ? "inline-flex h-8 items-center rounded-lg bg-rose-600 px-3 text-xs font-extrabold text-white transition-colors hover:bg-rose-700"
-              : "inline-flex h-8 items-center rounded-lg bg-[#0f5448] px-3 text-xs font-extrabold text-white transition-colors hover:bg-[#0b4239]"}>
+              ? "inline-flex h-8 items-center rounded-lg bg-rose-solid px-3 text-xs font-extrabold text-white transition-colors hover:bg-rose-solid-strong"
+              : "inline-flex h-8 items-center rounded-lg bg-(--fp-bg-0f5448) px-3 text-xs font-extrabold text-white transition-colors hover:bg-(--fp-bg-0b4239)"}>
               {confirmLabel}
             </button>
           </div>

@@ -26,6 +26,8 @@ export type WorkshopJob = {
 export type WorkshopRequestLine = {
   id?: string; line_no: number; line_type: LineType; system: string; description: string; part_number: string | null;
   quantity: number; unit: string | null; unit_price: number; amount: number;
+  /** Last time someone added or changed this line after the bill was sent. */
+  changed?: { action: string; at: string; by: string | null } | null;
 };
 export type WorkshopRequest = {
   id: string; number: number; category: (typeof requestCategories)[number]; description: string; vendor: string | null;
@@ -40,7 +42,7 @@ export type WorkshopDetail = {
   job: WorkshopJob;
   requests: WorkshopRequest[];
   costs: CostBreakdown;
-  history: { id: string; action: string; created_at: string; actor: string | null; metadata: { number?: number; note?: string } }[];
+  history: { id: string; action: string; created_at: string; actor: string | null; metadata: { number?: number; note?: string; description?: string; bill_total?: { from: number; to: number } } }[];
   company: { name: string; address: string | null; phone: string | null };
   /** Other active users who can approve MRERs. 0 means the viewer may self-approve (flagged). */
   other_approvers: number;

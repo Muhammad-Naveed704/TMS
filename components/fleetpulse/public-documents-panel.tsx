@@ -18,8 +18,8 @@ const KINDS: { key: Kind; label: string; help: string; icon: typeof Truck }[] = 
 
 function Toggle({ on, label, disabled, onChange, small }: { on: boolean; label: string; disabled?: boolean; onChange: (value: boolean) => void; small?: boolean }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-    className={cn("relative shrink-0 rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50", small ? "h-5 w-9" : "h-6 w-11", on ? "border-[#0f5448] bg-[#0f5448]" : "border-[#cbdad5] bg-[#dfe9e6]")}>
-    <span className={cn("absolute top-0.5 rounded-full bg-white shadow transition-all", small ? "size-[14px]" : "size-[18px]", on ? (small ? "start-[18px]" : "start-[22px]") : "start-0.5")} />
+    className={cn("relative shrink-0 rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50", small ? "h-5 w-9" : "h-6 w-11", on ? "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448)" : "border-(--fp-ln-cbdad5) bg-(--fp-bg-dfe9e6)")}>
+    <span className={cn("absolute top-0.5 rounded-full bg-surface shadow transition-all", small ? "size-[14px]" : "size-[18px]", on ? (small ? "start-[18px]" : "start-[22px]") : "start-0.5")} />
   </button>;
 }
 
@@ -70,67 +70,67 @@ export function PublicDocumentsPanel() {
   const on = Boolean(status?.enabled);
   const kinds = status?.kinds ?? ALL_ON;
   const shownCount = KINDS.filter((k) => kinds[k.key]).length;
-  return <section className="overflow-hidden rounded-[16px] border border-[#d8e5e0] bg-white">
-    <header className="flex items-start justify-between gap-4 border-b border-[#e8f0ed] px-5 py-4">
+  return <section className="overflow-hidden rounded-[16px] border border-(--fp-ln-d8e5e0) bg-surface">
+    <header className="flex items-start justify-between gap-4 border-b border-(--fp-ln-e8f0ed) px-5 py-4">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f5f1] text-[#0f5448]"><QrCode size={18} /></span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)"><QrCode size={18} /></span>
         <div>
-          <h3 className="font-semibold text-[#153d34]">Open documents by QR scan</h3>
-          <p className="mt-1 text-xs text-[#789088]">Scanning the QR on a bilty, invoice or payment receipt opens it on the web, with all linked documents.</p>
+          <h3 className="font-semibold text-(--fp-tx-153d34)">Open documents by QR scan</h3>
+          <p className="mt-1 text-xs text-(--fp-tx-789088)">Scanning the QR on a bilty, invoice or payment receipt opens it on the web, with all linked documents.</p>
         </div>
       </div>
       <div className="mt-1"><Toggle on={on} label="Open documents by QR scan" disabled={!status || saving} onChange={(value) => save(value)} /></div>
     </header>
 
     {/* one switch per document type */}
-    <div className="border-b border-[#e8f0ed] px-5 py-4">
+    <div className="border-b border-(--fp-ln-e8f0ed) px-5 py-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold text-[#31584f]">Which documents to show</p>
-        <p className="text-[11px] text-[#91a49f]">{on ? `${shownCount} of ${KINDS.length} shown` : "Turn on the main switch first"}</p>
+        <p className="text-sm font-semibold text-(--fp-tx-31584f)">Which documents to show</p>
+        <p className="text-[11px] text-(--fp-tx-91a49f)">{on ? `${shownCount} of ${KINDS.length} shown` : "Turn on the main switch first"}</p>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {KINDS.map(({ key, label, help, icon: Icon }) => {
           const shown = on && kinds[key];
-          return <div key={key} className={cn("flex items-start gap-3 rounded-xl border p-3.5 transition", shown ? "border-[#bfe0d6] bg-[#f3faf7]" : "border-[#e3ece8] bg-white", !on && "opacity-60")}>
-            <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", shown ? "bg-[#0f5448] text-white" : "bg-[#eef3f1] text-[#789088]")}><Icon size={16} /></span>
+          return <div key={key} className={cn("flex items-start gap-3 rounded-xl border p-3.5 transition", shown ? "border-(--fp-ln-bfe0d6) bg-(--fp-bg-f3faf7)" : "border-(--fp-ln-e3ece8) bg-surface", !on && "opacity-60")}>
+            <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", shown ? "bg-(--fp-bg-0f5448) text-white" : "bg-(--fp-bg-eef3f1) text-(--fp-tx-789088)")}><Icon size={16} /></span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-[#153d34]">{label}</p>
-              <p className="mt-0.5 text-[11px] leading-snug text-[#789088]">{help}</p>
-              <p className={cn("mt-1.5 text-[10px] font-bold uppercase tracking-wider", shown ? "text-emerald-700" : "text-[#91a49f]")}>{shown ? "Shown when scanned" : "Hidden"}</p>
+              <p className="text-sm font-semibold text-(--fp-tx-153d34)">{label}</p>
+              <p className="mt-0.5 text-[11px] leading-snug text-(--fp-tx-789088)">{help}</p>
+              <p className={cn("mt-1.5 text-[10px] font-bold uppercase tracking-wider", shown ? "text-emerald-700" : "text-(--fp-tx-91a49f)")}>{shown ? "Shown when scanned" : "Hidden"}</p>
             </div>
             <Toggle small on={kinds[key]} label={`Show ${label}`} disabled={!on || saving} onChange={(value) => void saveKind(key, value)} />
           </div>;
         })}
       </div>
       {on && shownCount === 0 && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">All document types are hidden, so every QR shows text only.</p>}
-      {on && kinds.receipt && !kinds.invoice && <p className="mt-3 text-[11px] text-[#91a49f]">The receipt QR still works with invoices hidden: it shows only the receipt.</p>}
+      {on && kinds.receipt && !kinds.invoice && <p className="mt-3 text-[11px] text-(--fp-tx-91a49f)">The receipt QR still works with invoices hidden: it shows only the receipt.</p>}
     </div>
 
     <div className="grid gap-4 p-5 md:grid-cols-2">
-      <div className="rounded-xl border border-[#e3ece8] bg-[#f8fbfa] p-4">
-        <p className="flex items-center gap-2 text-sm font-semibold text-[#31584f]"><Globe2 size={15} className="text-[#0f5448]" />What the person who scans sees</p>
-        <ul className="mt-2.5 space-y-1.5 text-xs text-[#54736b]">
+      <div className="rounded-xl border border-(--fp-ln-e3ece8) bg-(--fp-bg-f8fbfa) p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-(--fp-tx-31584f)"><Globe2 size={15} className="text-(--fp-tx-0f5448)" />What the person who scans sees</p>
+        <ul className="mt-2.5 space-y-1.5 text-xs text-(--fp-tx-54736b)">
           {["The scanned document, if its type is shown", "Linked documents of the shown types (invoices of a bilty, bilties of an invoice, receipts)", "Payment receipts with amount received and amount left", "Print or save each one as PDF"].map((line) => <li key={line} className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-emerald-600" />{line}</li>)}
         </ul>
       </div>
-      <div className="rounded-xl border border-[#e3ece8] bg-[#f8fbfa] p-4">
-        <p className="flex items-center gap-2 text-sm font-semibold text-[#31584f]"><EyeOff size={15} className="text-[#0f5448]" />Kept private</p>
-        <ul className="mt-2.5 space-y-1.5 text-xs text-[#54736b]">
+      <div className="rounded-xl border border-(--fp-ln-e3ece8) bg-(--fp-bg-f8fbfa) p-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-(--fp-tx-31584f)"><EyeOff size={15} className="text-(--fp-tx-0f5448)" />Kept private</p>
+        <ul className="mt-2.5 space-y-1.5 text-xs text-(--fp-tx-54736b)">
           {["Bank account, IBAN and payment reference: only the last 4 digits", "Driver licence number: only the last 4 digits", "Payment proof images (cheque / slip) are never shown", "Links cannot be guessed; each QR works for its own documents only"].map((line) => <li key={line} className="flex gap-2"><Check size={13} className="mt-0.5 shrink-0 text-emerald-600" />{line}</li>)}
         </ul>
       </div>
     </div>
 
-    <footer className="flex flex-wrap items-center gap-3 border-t border-[#e8f0ed] px-5 py-4">
+    <footer className="flex flex-wrap items-center gap-3 border-t border-(--fp-ln-e8f0ed) px-5 py-4">
       <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>
         <span className={cn("size-1.5 rounded-full", on ? "bg-emerald-500" : "bg-slate-400")} />{!status ? "Loading…" : on ? (shownCount ? `On: ${KINDS.filter((k) => kinds[k.key]).map((k) => k.label.toLowerCase()).join(", ")} open online` : "On, but all types hidden") : "Off: QR codes show text only"}
       </span>
-      {status?.changed_at && <span className="text-[11px] text-[#91a49f]">Changed {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(status.changed_at))}</span>}
+      {status?.changed_at && <span className="text-[11px] text-(--fp-tx-91a49f)">Changed {new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(status.changed_at))}</span>}
       <span className="flex-1" />
-      {on && <button type="button" disabled={saving} onClick={() => save(true, true)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[#dce8e3] px-3 text-xs font-semibold text-[#45665d] hover:bg-[#f2f7f5] disabled:opacity-60">
+      {on && <button type="button" disabled={saving} onClick={() => save(true, true)} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-(--fp-ln-dce8e3) px-3 text-xs font-semibold text-(--fp-tx-45665d) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-60">
         {saving ? <RefreshCw size={14} className="animate-spin" /> : <ShieldAlert size={14} />}Make new links (old QR codes stop working)
       </button>}
     </footer>
-    <p className="border-t border-[#e8f0ed] bg-[#fbfcfc] px-5 py-3 text-[11px] text-[#91a49f]">The QR uses this website address. Print documents from your live website (not localhost) so customers can open them on their phones.</p>
+    <p className="border-t border-(--fp-ln-e8f0ed) bg-(--fp-bg-fbfcfc) px-5 py-3 text-[11px] text-(--fp-tx-91a49f)">The QR uses this website address. Print documents from your live website (not localhost) so customers can open them on their phones.</p>
   </section>;
 }

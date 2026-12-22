@@ -101,7 +101,7 @@ function MarginCell({ row }: { row: ProfitRow }) {
   const width = Math.max(0, Math.min(100, row.margin));
   return (
     <div className="flex items-center justify-end gap-2">
-      <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-slate-100 lg:block"><span className={cn("block h-full rounded-full", row.margin < 0 ? "bg-rose-500" : "bg-slate-700")} style={{ width: `${row.margin < 0 ? 100 : width}%` }} /></span>
+      <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-slate-100 lg:block"><span className={cn("block h-full rounded-full", row.margin < 0 ? "bg-rose-500" : "bg-ink-700")} style={{ width: `${row.margin < 0 ? 100 : width}%` }} /></span>
       <span className={cn("w-12 text-end text-sm font-semibold tabular-nums", profitTone(row.profit))}>{percent(row.margin)}</span>
     </div>
   );
@@ -258,7 +258,7 @@ export function ProfitReport() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.05 }}
-            className={cn("min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,.04)] transition-opacity", loading && "opacity-60")}
+            className={cn("min-w-0 rounded-2xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,.04)] transition-opacity", loading && "opacity-60")}
           >
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-xs font-semibold uppercase tracking-[.06em] text-slate-500">{t(title)}</p>
@@ -281,7 +281,7 @@ export function ProfitReport() {
         </div>
       )}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]">
         <div className="flex flex-col gap-3 border-b border-slate-100 p-3 sm:p-4 xl:flex-row xl:items-center">
           {/* Group switch */}
           <div role="radiogroup" aria-label={t("Show profit by")} className="grid h-10 shrink-0 grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 xl:w-[400px]">
@@ -292,7 +292,7 @@ export function ProfitReport() {
                 role="radio"
                 aria-checked={group === item.value}
                 onClick={() => { if (group !== item.value) { setGroup(item.value); setLoading(true); } }}
-                className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold transition", group === item.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}
+                className={cn("inline-flex items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold transition", group === item.value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}
               >
                 <item.icon size={14} className="hidden sm:block" />
                 {t(item.label)}

@@ -58,10 +58,10 @@ const TYPE_UI: Record<string, { icon: typeof Car; color: string; chip: string; h
 };
 const typeUi = (type: string) => TYPE_UI[type] ?? TYPE_UI.other;
 const SEVERITY_UI: Record<string, { chip: string; on: string; dot: string }> = {
-  low: { chip: "bg-slate-100 text-slate-700 ring-slate-200", on: "border-slate-700 bg-slate-700 text-white", dot: "bg-slate-400" },
+  low: { chip: "bg-slate-100 text-slate-700 ring-slate-200", on: "border-slate-700 bg-ink-700 text-white", dot: "bg-slate-400" },
   medium: { chip: "bg-amber-50 text-amber-800 ring-amber-200", on: "border-amber-500 bg-amber-500 text-white", dot: "bg-amber-500" },
-  high: { chip: "bg-orange-50 text-orange-700 ring-orange-200", on: "border-orange-600 bg-orange-600 text-white", dot: "bg-orange-600" },
-  critical: { chip: "bg-rose-50 text-rose-700 ring-rose-200", on: "border-rose-600 bg-rose-600 text-white", dot: "bg-rose-600" },
+  high: { chip: "bg-orange-50 text-orange-700 ring-orange-200", on: "border-orange-600 bg-orange-solid text-white", dot: "bg-orange-solid" },
+  critical: { chip: "bg-rose-50 text-rose-700 ring-rose-200", on: "border-rose-600 bg-rose-solid text-white", dot: "bg-rose-solid" },
 };
 const STATUS_UI: Record<IncidentStatus, { chip: string; icon: typeof Car }> = {
   open: { chip: "bg-amber-50 text-amber-800 ring-amber-200", icon: AlertTriangle },
@@ -125,7 +125,7 @@ function DaysLeft({ doc }: { doc: DocumentRow }) {
   return <span className={cn("font-semibold", STATE_UI[doc.state].text)}>{t("{count} days left", { count: doc.days_left })}</span>;
 }
 function Panel({ title, subtitle, aside, children, className }: { title: string; subtitle?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)}>
+  return <section className={cn("min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)}>
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
       <div className="min-w-0"><h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>{subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}</div>
       {aside}
@@ -134,9 +134,9 @@ function Panel({ title, subtitle, aside, children, className }: { title: string;
   </section>;
 }
 function Block({ n, icon: Icon, title, hint, children }: { n: number; icon: typeof Car; title: string; hint: string; children: ReactNode }) {
-  return <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+  return <section className="min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]">
     <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5">
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17} /><span className="absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-slate-900 text-[9px] font-bold text-white ring-2 ring-white">{n}</span></span>
+      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17} /><span className="absolute -end-1 -top-1 grid size-4 place-items-center rounded-full bg-ink-900 text-[9px] font-bold text-white ring-2 ring-surface">{n}</span></span>
       <div className="min-w-0"><h3 className="text-[15px] font-semibold text-slate-900">{title}</h3><p className="text-xs text-slate-500">{hint}</p></div>
     </div>
     <div className="p-5">{children}</div>
@@ -148,8 +148,8 @@ function Fact({ icon: Icon, label, children }: { icon: typeof Car; label: string
     <div className="min-w-0"><dt className="text-[11px] font-semibold uppercase tracking-[.06em] text-slate-400">{label}</dt><dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{children}</dd></div>
   </div>;
 }
-const ghostBtn = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
-const primaryBtn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-50";
+const ghostBtn = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
+const primaryBtn = "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50";
 const nearEnd = (element: HTMLDivElement) => element.scrollHeight - element.scrollTop - element.clientHeight < 100;
 
 // ======================================================================
@@ -331,7 +331,7 @@ export function ComplianceWorkspace() {
   return <div className="space-y-5">
     {/* KPIs */}
     <div className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-5 transition-opacity", loading && "opacity-60")}>
-      {kpis.map(({ label: title, value, note, icon: Icon, iconClass, meter, valueClass }) => <div key={title} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+      {kpis.map(({ label: title, value, note, icon: Icon, iconClass, meter, valueClass }) => <div key={title} className="min-w-0 rounded-2xl border border-slate-200 bg-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,.04)]">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-xs font-semibold uppercase tracking-[.06em] text-slate-500">{t(title)}</p>
           <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", iconClass)}><Icon size={16} /></span>
@@ -346,13 +346,13 @@ export function ComplianceWorkspace() {
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div role="tablist" aria-label={t("Safety & documents")} className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:inline-grid sm:w-auto">
         {tabs.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => setTab(item.key)}
-          className={cn("inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition sm:px-4", tab === item.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
+          className={cn("inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition sm:px-4", tab === item.key ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
           {t(item.label)}
           {item.count > 0 && <span className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold", item.alert ? "bg-rose-100 text-rose-700" : "bg-slate-200 text-slate-700")}>{item.count}</span>}
         </button>)}
       </div>
       <div className="flex gap-2">
-        <button type="button" onClick={refreshAll} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><RefreshCw size={15} className={loading || incLoading ? "animate-spin" : ""} /></button>
+        <button type="button" onClick={refreshAll} aria-label={t("Refresh")} title={t("Refresh")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-surface text-slate-600 hover:bg-slate-50"><RefreshCw size={15} className={loading || incLoading ? "animate-spin" : ""} /></button>
         <button type="button" onClick={() => openPage(() => setCreating(true))} className={cn(primaryBtn, "flex-1 sm:flex-none")}><ShieldAlert size={16} />{t("Report a problem")}</button>
       </div>
     </div>
@@ -362,7 +362,7 @@ export function ComplianceWorkspace() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {typeSummary.map((item) => { const on = docType === item.name; return (
           <button key={item.name} type="button" aria-pressed={on} onClick={() => { setDocType(on ? "all" : item.name); resetDocScroll(); }}
-            className={cn("flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-3.5 text-start transition", on ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300")}>
+            className={cn("flex min-w-0 items-center gap-3 rounded-2xl border bg-surface p-3.5 text-start transition", on ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300")}>
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><DocIcon type={item.name} size={18} /></span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-slate-900">{t(item.name === "Scheduled service" ? "Service due" : item.name)}</span>
@@ -381,13 +381,13 @@ export function ComplianceWorkspace() {
         <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 lg:flex-row lg:items-center">
           <div className="flex flex-wrap gap-1.5">
             {(["all", "expired", "expiring", "valid"] as const).map((item) => <button key={item} type="button" aria-pressed={docState === item} onClick={() => { setDocState(item); resetDocScroll(); }}
-              className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", docState === item ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+              className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", docState === item ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:bg-slate-50")}>
               {item !== "all" && <span className={cn("size-1.5 rounded-full", STATE_UI[item].bar)} />}
               {t(item === "all" ? "All" : STATE_UI[item].label)} <span className="opacity-70">{stateCounts[item]}</span>
             </button>)}
           </div>
           <div className="flex flex-1 flex-wrap gap-2 lg:justify-end">
-            <label className="relative min-w-0 flex-1 sm:max-w-xs"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" value={docQuery} onChange={(e) => { setDocQuery(e.target.value); resetDocScroll(); }} placeholder={t("Search truck, driver or code")} aria-label={t("Search truck, driver or code")} className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" /></label>
+            <label className="relative min-w-0 flex-1 sm:max-w-xs"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" value={docQuery} onChange={(e) => { setDocQuery(e.target.value); resetDocScroll(); }} placeholder={t("Search truck, driver or code")} aria-label={t("Search truck, driver or code")} className="h-9 w-full rounded-lg border border-slate-200 bg-surface ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" /></label>
             <CustomSelect variant="compact" aria-label={t("Truck or driver")} value={docEntity} onValueChange={(v) => { setDocEntity(v as typeof docEntity); resetDocScroll(); }} options={[{ value: "all", label: t("Trucks & drivers") }, { value: "vehicle", label: t("Trucks only") }, { value: "driver", label: t("Drivers only") }]} containerClassName="w-auto" className="h-9 min-w-[150px] text-sm" />
           </div>
         </div>
@@ -456,7 +456,7 @@ export function ComplianceWorkspace() {
 
       <Panel title={t("Accidents & problems")} subtitle={t("Accidents, breakdowns, challans, goods damage and theft")}>
         <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 lg:flex-row lg:items-center">
-          <label className="relative min-w-0 flex-1 lg:max-w-sm"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" aria-label={t("Search number, truck, driver, location...")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search number, truck, driver, location...")} className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" /></label>
+          <label className="relative min-w-0 flex-1 lg:max-w-sm"><Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" /><input type="search" aria-label={t("Search number, truck, driver, location...")} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search number, truck, driver, location...")} className="h-9 w-full rounded-lg border border-slate-200 bg-surface ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" /></label>
           <div className="flex flex-wrap gap-2 lg:ms-auto">
             {[
               { value: status, set: setStatus, label: t("Status"), all: t("All statuses"), options: STATUSES.map((v) => ({ value: v, label: t(codeLabel("incidentStatus", v)) })) },
@@ -530,7 +530,7 @@ function DocumentView({ doc, all, onBack, onRenew, onOpen }: { doc: DocumentRow;
     </div>
 
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]">
         <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 p-5">
           <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-600"><DocIcon type={doc.document_type} size={26} /></span>
           <div className="min-w-0 flex-1">
@@ -603,8 +603,8 @@ function RenewDialog({ document, onClose, onSaved }: { document: DocumentRow; on
 
   return <Dialog.Root open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px]" />
-      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/50 backdrop-blur-[2px]" />
+      <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-2xl">
         <div className="flex items-start gap-3 border-b border-slate-100 p-5">
           <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><DocIcon type={document.document_type} size={20} /></span>
           <div className="min-w-0 flex-1">
@@ -622,8 +622,8 @@ function RenewDialog({ document, onClose, onSaved }: { document: DocumentRow; on
             <p className="mb-2 text-xs font-semibold text-slate-500">{t("Quick renew from {date}", { date: fmtDate(base) })}</p>
             <div className="grid grid-cols-3 gap-2">
               {quick.map(([text, months]) => { const value = addMonths(base, months); const on = expiresOn === value; return <button key={text} type="button" onClick={() => setExpiresOn(value)}
-                className={cn("rounded-xl border px-2 py-2 text-center transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
-                <span className="block text-sm font-semibold">{t(text)}</span><span className={cn("block text-[10px]", on ? "text-slate-300" : "text-slate-500")}>{fmtDate(value)}</span>
+                className={cn("rounded-xl border px-2 py-2 text-center transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                <span className="block text-sm font-semibold">{t(text)}</span><span className={cn("block text-[10px]", on ? "text-fixed-slate-300" : "text-slate-500")}>{fmtDate(value)}</span>
               </button>; })}
             </div>
           </div>
@@ -654,7 +654,7 @@ function IncidentView({ incident, onBack, onEdit, onStatus, onDelete }: { incide
       </div>
     </div>
 
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]">
       <div className="flex flex-wrap items-center gap-4 p-5">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl text-white" style={{ background: ui.color }}><ui.icon size={26} /></span>
         <div className="min-w-0 flex-1">
@@ -671,7 +671,7 @@ function IncidentView({ incident, onBack, onEdit, onStatus, onDelete }: { incide
         <span className="me-1 text-xs font-semibold text-slate-500">{t("Status")}:</span>
         {STATUSES.map((value) => { const on = incident.status === value; const S = STATUS_UI[value]; return <button key={value} type="button" disabled={busy || on} aria-pressed={on}
           onClick={async () => { setBusy(true); try { await onStatus(value); } finally { setBusy(false); } }}
-          className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-60")}>
+          className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:bg-slate-100 disabled:opacity-60")}>
           <S.icon size={12} />{t(codeLabel("incidentStatus", value))}
         </button>; })}
         {incident.resolved_at && <span className="ms-auto text-xs text-slate-500">{t("Closed on {date}", { date: fmtDateTime(incident.resolved_at) })}</span>}
@@ -781,7 +781,7 @@ function IncidentForm({ incident, onClose, onSaved }: { incident?: Incident; onC
 
   return <div className="space-y-5">
     <header className="flex items-center gap-3">
-      <button type="button" onClick={onClose} disabled={saving} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><ArrowLeft size={17} className="rtl:rotate-180" /></button>
+      <button type="button" onClick={onClose} disabled={saving} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-surface text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"><ArrowLeft size={17} className="rtl:rotate-180" /></button>
       <div className="min-w-0">
         <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{t(incident ? "Edit problem" : "Report a problem")}</h2>
         <p className="text-sm text-slate-500">{incident ? <span className="font-mono">{incident.incident_number}</span> : t("Enter an accident, breakdown, challan or goods damage.")}</p>
@@ -793,7 +793,7 @@ function IncidentForm({ incident, onClose, onSaved }: { incident?: Incident; onC
         <Block n={1} icon={ShieldAlert} title={t("What happened")} hint={t("Pick the type and how serious it is.")}>
           <div role="radiogroup" aria-label={t("Type of problem")} className="grid grid-cols-2 gap-2 md:grid-cols-3">
             {TYPES.map((value) => { const ui = typeUi(value); const on = form.incident_type === value; return <button key={value} type="button" role="radio" aria-checked={on} onClick={() => set({ incident_type: value })}
-              className={cn("flex min-w-0 items-start gap-2.5 rounded-xl border p-3 text-start transition", on ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 bg-white hover:border-slate-300")}>
+              className={cn("flex min-w-0 items-start gap-2.5 rounded-xl border p-3 text-start transition", on ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "border-slate-200 bg-surface hover:border-slate-300")}>
               <span className="grid size-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: ui.color }}><ui.icon size={15} /></span>
               <span className="min-w-0"><span className="block text-sm font-semibold text-slate-900">{t(codeLabel("incidentType", value))}</span><span className="block text-[11px] leading-snug text-slate-500">{t(ui.hint)}</span></span>
             </button>; })}
@@ -801,7 +801,7 @@ function IncidentForm({ incident, onClose, onSaved }: { incident?: Incident; onC
           <p className="mb-2 mt-5 text-xs font-semibold text-slate-600">{t("How serious")} <span className="text-rose-500">*</span></p>
           <div role="radiogroup" aria-label={t("How serious")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {SEVERITIES.map((value) => { const on = form.severity === value; const ui = SEVERITY_UI[value]; return <button key={value} type="button" role="radio" aria-checked={on} onClick={() => set({ severity: value })}
-              className={cn("inline-flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition", on ? ui.on : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
+              className={cn("inline-flex h-10 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition", on ? ui.on : "border-slate-200 bg-surface text-slate-700 hover:bg-slate-50")}>
               {!on && <span className={cn("size-2 rounded-full", ui.dot)} />}{t(codeLabel("severity", value))}
             </button>; })}
           </div>
@@ -824,7 +824,7 @@ function IncidentForm({ incident, onClose, onSaved }: { incident?: Incident; onC
           <p className="mb-2 mt-5 text-xs font-semibold text-slate-600">{t("Status")}</p>
           <div role="radiogroup" aria-label={t("Status")} className="grid grid-cols-3 gap-2">
             {STATUSES.map((value) => { const on = form.status === value; const S = STATUS_UI[value]; return <button key={value} type="button" role="radio" aria-checked={on} onClick={() => set({ status: value })}
-              className={cn("inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
+              className={cn("inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-700 hover:bg-slate-50")}>
               <S.icon size={14} />{t(codeLabel("incidentStatus", value))}
             </button>; })}
           </div>
@@ -837,7 +837,7 @@ function IncidentForm({ incident, onClose, onSaved }: { incident?: Incident; onC
       </div>
 
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_3px_rgba(15,23,42,.06)]">
           <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl text-white" style={{ background: tui?.color ?? "#cbd5e1" }}>{tui ? <tui.icon size={20} /> : <ShieldAlert size={20} />}</span>
             <div className="min-w-0">
@@ -856,7 +856,7 @@ function IncidentForm({ incident, onClose, onSaved }: { incident?: Incident; onC
           </dl>
           <div className="grid gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-4">
             <button type="submit" disabled={saving || !valid} className={cn(primaryBtn, "h-11")}>{saving ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}{t(incident ? "Save changes" : "Report problem")}</button>
-            <button type="button" onClick={onClose} disabled={saving} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t("Cancel")}</button>
+            <button type="button" onClick={onClose} disabled={saving} className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-surface px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t("Cancel")}</button>
             {!valid && <p className="text-center text-[11px] text-slate-400">{!form.incident_type ? t("Pick what happened to continue.") : t("Write at least 5 letters about what happened.")}</p>}
           </div>
         </div>

@@ -180,15 +180,15 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
 
   if (!ready) return <PageSkeleton message={t("Loading bookings")} />;
   const statCards = [
-    { label: "Open orders", value: stats.active, icon: PackageCheck, tone: "bg-[#e8f5f1] text-[#0f5448]", filter: "" },
+    { label: "Open orders", value: stats.active, icon: PackageCheck, tone: "bg-(--fp-bg-e8f5f1) text-(--fp-tx-0f5448)", filter: "" },
     { label: "Waiting for truck", value: stats.pending, icon: Hourglass, tone: "bg-amber-50 text-amber-600", filter: "pending" },
     { label: "On the way", value: stats.transit, icon: Truck, tone: "bg-sky-50 text-sky-600", filter: "in_transit" },
     { label: "Booked this month", value: money(stats.month_value), icon: Route, tone: "bg-violet-50 text-violet-600", filter: null },
   ];
 
-  const iconButton = "grid size-9 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:border-[#9ebdb2] hover:bg-[#f2f7f5] hover:text-[#0f5448] disabled:opacity-60";
-  const primaryButton = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f5448] px-3 text-xs font-bold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-50";
-  const softButton = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#cfe0da] bg-white px-3 text-xs font-bold text-[#0f5448] transition hover:border-[#0f5448] hover:bg-[#f2f7f5] disabled:opacity-50";
+  const iconButton = "grid size-9 shrink-0 place-items-center rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-45665d) transition hover:border-(--fp-ln-9ebdb2) hover:bg-(--fp-bg-f2f7f5) hover:text-(--fp-tx-0f5448) disabled:opacity-60";
+  const primaryButton = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-(--fp-bg-0f5448) px-3 text-xs font-bold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50";
+  const softButton = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-(--fp-ln-cfe0da) bg-surface px-3 text-xs font-bold text-(--fp-tx-0f5448) transition hover:border-(--fp-ln-0f5448) hover:bg-(--fp-bg-f2f7f5) disabled:opacity-50";
   /** Same rule as the details page: grouped bookings can only change while still waiting for a truck. */
   const canEditRow = (shipment: Shipment) => ["pending", "assigned"].includes(shipment.status) && (!shipment.shipment_group_id || shipment.status === "pending");
 
@@ -259,16 +259,16 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
                 else closeShipment();
               }}
               aria-label={t("Back to bookings")}
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dce8e3] bg-white text-[#45665d] transition hover:bg-[#f2f7f5]"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-45665d) transition hover:bg-(--fp-bg-f2f7f5)"
             >
               <ArrowLeft size={17} className="rtl:rotate-180" />
             </button>
           )}
           <div>
-            <h2 className="text-2xl font-bold tracking-[-.025em] text-[#102d27]">
+            <h2 className="text-2xl font-bold tracking-[-.025em] text-(--fp-tx-102d27)">
               {invoiceShipment ? t("Add invoice") : editing ? t("Edit booking") : creating ? t("Create shipment") : viewingId ? t("Shipment details") : t("Bookings")}
             </h2>
-            <p className="mt-1 max-w-xl text-sm text-[#789088]">
+            <p className="mt-1 max-w-xl text-sm text-(--fp-tx-789088)">
               {invoiceShipment ? invoiceShipment.consignment_number
                 : editing
                 ? editing.shipment_number ?? t("Update booking details")
@@ -284,7 +284,7 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
           <button
             type="button"
             onClick={() => showCreate(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0b4239]"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white transition-colors hover:bg-(--fp-bg-0b4239)"
           >
             <Plus size={17} />
             {t("New booking")}
@@ -338,7 +338,7 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
             advancing={busyId === detail.id}
           />
         ) : (
-          <div className="grid min-h-64 place-items-center rounded-[24px] border border-[#dce8e3] bg-white text-sm font-semibold text-[#789088]">
+          <div className="grid min-h-64 place-items-center rounded-[24px] border border-(--fp-ln-dce8e3) bg-surface text-sm font-semibold text-(--fp-tx-789088)">
             <span className="flex items-center gap-2"><RefreshCw size={17} className="animate-spin" />{t("Loading shipment details…")}</span>
           </div>
         )
@@ -349,38 +349,38 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
               const on = filter !== null && statusFilter === filter && (filter !== "" || !statusFilter);
               const Tag = filter === null ? "div" : "button";
               return <Tag key={title} {...(filter === null ? {} : { type: "button" as const, onClick: () => { setStatusFilter(filter); setLoading(true); } })}
-                className={cn("flex min-w-0 items-center gap-3 rounded-[18px] border bg-white p-3 text-start transition sm:p-4", filter !== null && "hover:-translate-y-0.5 hover:shadow-md", on && filter !== "" ? "border-[#0f5448] ring-2 ring-[#0f5448]/15" : "border-[#dce8e3]")}>
+                className={cn("flex min-w-0 items-center gap-3 rounded-[18px] border bg-surface p-3 text-start transition sm:p-4", filter !== null && "hover:-translate-y-0.5 hover:shadow-md", on && filter !== "" ? "border-(--fp-ln-0f5448) ring-2 ring-(--fp-ln-0f5448)/15" : "border-(--fp-ln-dce8e3)")}>
                 <div className={cn("grid size-11 shrink-0 place-items-center rounded-xl", iconTone)}><Icon size={20} /></div>
                 <div className="min-w-0">
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[.08em] text-[#89a099]">{t(title)}</p>
-                  <p className="mt-0.5 truncate text-lg font-bold tracking-tight text-[#153d34] tabular-nums sm:text-2xl">{value}</p>
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[.08em] text-(--fp-tx-89a099)">{t(title)}</p>
+                  <p className="mt-0.5 truncate text-lg font-bold tracking-tight text-(--fp-tx-153d34) tabular-nums sm:text-2xl">{value}</p>
                 </div>
               </Tag>;
             })}
           </div>
 
-          <Card className="overflow-hidden border-[#dce8e3]">
-            <div className="space-y-3 border-b border-[#edf2ef] p-3 sm:p-4">
+          <Card className="overflow-hidden border-(--fp-ln-dce8e3)">
+            <div className="space-y-3 border-b border-(--fp-ln-edf2ef) p-3 sm:p-4">
               <div className="flex gap-2 sm:gap-3">
                 <label className="relative min-w-0 flex-1">
                   {loading
-                    ? <RefreshCw size={17} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-[#0f5448]" />
-                    : <Search size={17} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" />}
+                    ? <RefreshCw size={17} className="absolute start-3 top-1/2 -translate-y-1/2 animate-spin text-(--fp-tx-0f5448)" />
+                    : <Search size={17} className="absolute start-3 top-1/2 -translate-y-1/2 text-(--fp-tx-8ba099)" />}
                   <input
                     value={query}
                     onChange={(event) => { setQuery(event.target.value); setLoading(true); }}
                     placeholder={t("Search order, bilty no., customer or route...")}
-                    className="h-11 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-10 pe-9 text-sm outline-none transition focus:border-[#66a595] focus:bg-white focus:ring-4 focus:ring-emerald-50"
+                    className="h-11 w-full rounded-xl border border-(--fp-ln-dce8e3) bg-(--fp-bg-f7faf9) ps-10 pe-9 text-sm outline-none transition focus:border-(--fp-ln-66a595) focus:bg-surface focus:ring-4 focus:ring-emerald-50"
                   />
-                  {query && <button type="button" onClick={() => { setQuery(""); setLoading(true); }} aria-label={t("Clear")} className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-[#8ba099] hover:bg-[#eef3f1]"><X size={14} /></button>}
+                  {query && <button type="button" onClick={() => { setQuery(""); setLoading(true); }} aria-label={t("Clear")} className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-(--fp-tx-8ba099) hover:bg-(--fp-bg-eef3f1)"><X size={14} /></button>}
                 </label>
-                <button type="button" onClick={load} aria-label={t("Refresh shipments")} title={t("Refresh")} className="grid size-11 shrink-0 place-items-center rounded-xl border border-[#dce8e3] text-[#54736b] transition hover:bg-[#f2f7f5]">
+                <button type="button" onClick={load} aria-label={t("Refresh shipments")} title={t("Refresh")} className="grid size-11 shrink-0 place-items-center rounded-xl border border-(--fp-ln-dce8e3) text-(--fp-tx-54736b) transition hover:bg-(--fp-bg-f2f7f5)">
                   <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
                 </button>
               </div>
               <div className="scrollbar-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
                 {statusChips.map((status) => { const on = statusFilter === status; return <button key={status || "all"} type="button" onClick={() => { setStatusFilter(status); setLoading(true); }}
-                  className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-[#0f5448] bg-[#0f5448] text-white" : "border-[#dce8e3] bg-white text-[#54736b] hover:border-[#9ebdb2]")}>
+                  className={cn("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-(--fp-ln-0f5448) bg-(--fp-bg-0f5448) text-white" : "border-(--fp-ln-dce8e3) bg-surface text-(--fp-tx-54736b) hover:border-(--fp-ln-9ebdb2)")}>
                   {status && <span className={cn("size-1.5 rounded-full", STATUS_UI[status]?.dot)} />}{status ? t(label("shipment", status)) : t("All")}
                   {on && status !== "" && <span className="rounded-full bg-white/20 px-1.5 text-[10px] font-bold">{total}</span>}
                 </button>; })}
@@ -399,32 +399,32 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
               {/* Compact screens: one card per booking */}
               <ul className="space-y-2.5 p-3 xl:hidden">
                 {rows.map((shipment) => { const ui = STATUS_UI[shipment.status] ?? STATUS_UI.assigned; return (
-                  <li key={shipment.id} {...rowOpen(shipment)} className="relative cursor-pointer space-y-3 overflow-hidden rounded-2xl border border-[#e3ece8] bg-white p-4 ps-5 outline-none transition hover:border-[#9ebdb2] hover:shadow-sm focus-visible:ring-2 focus-visible:ring-[#0f5448]/30">
+                  <li key={shipment.id} {...rowOpen(shipment)} className="relative cursor-pointer space-y-3 overflow-hidden rounded-2xl border border-(--fp-ln-e3ece8) bg-surface p-4 ps-5 outline-none transition hover:border-(--fp-ln-9ebdb2) hover:shadow-sm focus-visible:ring-2 focus-visible:ring-(--fp-ln-0f5448)/30">
                     <span className={cn("absolute inset-y-0 start-0 w-1", ui.edge)} />
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1 truncate text-sm font-bold text-[#153d34]">{shipment.shipment_number}<CopyButton value={shipment.shipment_number} label={t("Order no. copied")} className="opacity-100" />{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin text-[#0f5448]" />}</p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-[#89a099]"><span className="truncate">{shipment.consignment_number}{shipment.group_number ? ` · ${shipment.group_number}` : ""}</span><CopyButton value={shipment.consignment_number} label={t("Bilty no. copied")} className="opacity-100" /></p>
+                        <p className="flex items-center gap-1 truncate text-sm font-bold text-(--fp-tx-153d34)">{shipment.shipment_number}<CopyButton value={shipment.shipment_number} label={t("Order no. copied")} className="opacity-100" />{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin text-(--fp-tx-0f5448)" />}</p>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-(--fp-tx-89a099)"><span className="truncate">{shipment.consignment_number}{shipment.group_number ? ` · ${shipment.group_number}` : ""}</span><CopyButton value={shipment.consignment_number} label={t("Bilty no. copied")} className="opacity-100" /></p>
                       </div>
                       <Badge tone={tone(shipment.status)}>{t(label("shipment", shipment.status))}</Badge>
                     </div>
-                    <div className="rounded-xl bg-[#f8fbfa] px-3 py-2">
-                      <p className="truncate text-[13px] font-semibold text-[#31584f]">{shipment.client_name}</p>
-                      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#54736b]"><CircleDot size={12} className="shrink-0 text-[#0f5448]" /><span className="truncate">{shipment.origin_city}</span><span className="text-[#b8cec7]">→</span><MapPin size={12} className="shrink-0 text-[#ef6c3b]" /><span className="truncate">{shipment.destination_city}</span></p>
+                    <div className="rounded-xl bg-(--fp-bg-f8fbfa) px-3 py-2">
+                      <p className="truncate text-[13px] font-semibold text-(--fp-tx-31584f)">{shipment.client_name}</p>
+                      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-(--fp-tx-54736b)"><CircleDot size={12} className="shrink-0 text-(--fp-tx-0f5448)" /><span className="truncate">{shipment.origin_city}</span><span className="text-(--fp-tx-b8cec7)">→</span><MapPin size={12} className="shrink-0 text-(--fp-tx-ef6c3b)" /><span className="truncate">{shipment.destination_city}</span></p>
                     </div>
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="flex min-w-0 items-center gap-1.5 text-[#54736b]"><Truck size={13} className="shrink-0" /><span className="truncate">{shipment.registration_number ?? t("No truck yet")} · {shipment.driver_name ?? t("No driver")}</span></span>
-                      {Number(shipment.freight_amount) > 0 ? <span className="shrink-0 text-sm font-bold text-[#153d34] tabular-nums">{money(shipment.freight_amount)}</span> : <span className="shrink-0 text-xs font-bold text-amber-600">{t("Charges not set")}</span>}
+                      <span className="flex min-w-0 items-center gap-1.5 text-(--fp-tx-54736b)"><Truck size={13} className="shrink-0" /><span className="truncate">{shipment.registration_number ?? t("No truck yet")} · {shipment.driver_name ?? t("No driver")}</span></span>
+                      {Number(shipment.freight_amount) > 0 ? <span className="shrink-0 text-sm font-bold text-(--fp-tx-153d34) tabular-nums">{money(shipment.freight_amount)}</span> : <span className="shrink-0 text-xs font-bold text-amber-600">{t("Charges not set")}</span>}
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", ui.bar)} style={{ width: `${shipment.progress}%` }} /></div>
-                      <span className="w-9 text-end text-xs font-semibold text-[#6b847c] tabular-nums">{shipment.progress}%</span>
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)"><div className={cn("h-full rounded-full", ui.bar)} style={{ width: `${shipment.progress}%` }} /></div>
+                      <span className="w-9 text-end text-xs font-semibold text-(--fp-tx-6b847c) tabular-nums">{shipment.progress}%</span>
                     </div>
                     {renderActions(shipment, true)}
                   </li>
                 ); })}
-                {!loading && !rows.length && <li className="grid place-items-center py-16 text-center"><PackageCheck size={26} className="text-[#b3c6c0]" /><p className="mt-2 text-sm font-semibold text-[#789088]">{t("No shipments found.")}</p></li>}
-                {loadingMore && <li className="py-4 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more shipments…")}</span></li>}
+                {!loading && !rows.length && <li className="grid place-items-center py-16 text-center"><PackageCheck size={26} className="text-(--fp-tx-b3c6c0)" /><p className="mt-2 text-sm font-semibold text-(--fp-tx-789088)">{t("No shipments found.")}</p></li>}
+                {loadingMore && <li className="py-4 text-center text-xs font-semibold text-(--fp-tx-789088)"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more shipments…")}</span></li>}
               </ul>
 
               {/* Wide screens: fixed columns so every row lines up */}
@@ -439,7 +439,7 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
                   <col className="w-[19%]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10">
-                  <tr className="border-b border-[#e6eeeb] bg-[#f9fbfa] text-[11px] font-semibold uppercase tracking-[.06em] text-[#89a099]">
+                  <tr className="border-b border-(--fp-ln-e6eeeb) bg-(--fp-bg-f9fbfa) text-[11px] font-semibold uppercase tracking-[.06em] text-(--fp-tx-89a099)">
                     <th className="py-3.5 pe-3 ps-6 text-start align-middle">{t("Order & bilty")}</th>
                     <th className="px-3 py-3.5 text-start align-middle">{t("Customer & route")}</th>
                     <th className="px-3 py-3.5 text-start align-middle">{t("Truck & driver")}</th>
@@ -449,50 +449,50 @@ function ShipmentsView({ initialQuery, initialStatus, initialCreate, restore }: 
                     <th className="px-4 py-3.5 text-start align-middle">{t("Action")}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#edf2ef]">
+                <tbody className="divide-y divide-(--fp-ln-edf2ef)">
                   {rows.map((shipment) => { const ui = STATUS_UI[shipment.status] ?? STATUS_UI.assigned; return (
-                    <tr key={shipment.id} {...rowOpen(shipment)} className="group cursor-pointer outline-none transition hover:bg-[#f6faf8] focus-visible:bg-[#f2f7f5]">
+                    <tr key={shipment.id} {...rowOpen(shipment)} className="group cursor-pointer outline-none transition hover:bg-(--fp-bg-f6faf8) focus-visible:bg-(--fp-bg-f2f7f5)">
                       <td className="relative py-3.5 pe-3 ps-6 align-middle">
                         <span className={cn("absolute inset-y-2 start-2 w-1 rounded-full", ui.edge)} />
-                        <p className="flex items-center gap-1 text-sm font-bold text-[#153d34] group-hover:text-[#0f5448]" title={shipment.shipment_number}><span className="truncate group-hover:underline">{shipment.shipment_number}</span><CopyButton value={shipment.shipment_number} label={t("Order no. copied")} />{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin" />}</p>
-                        <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#89a099]" title={shipment.consignment_number}><span className="truncate">{shipment.consignment_number}{shipment.group_number ? ` · ${shipment.group_number}` : ""}</span><CopyButton value={shipment.consignment_number} label={t("Bilty no. copied")} /></p>
+                        <p className="flex items-center gap-1 text-sm font-bold text-(--fp-tx-153d34) group-hover:text-(--fp-tx-0f5448)" title={shipment.shipment_number}><span className="truncate group-hover:underline">{shipment.shipment_number}</span><CopyButton value={shipment.shipment_number} label={t("Order no. copied")} />{detailLoadingId === shipment.id && <RefreshCw size={13} className="shrink-0 animate-spin" />}</p>
+                        <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-(--fp-tx-89a099)" title={shipment.consignment_number}><span className="truncate">{shipment.consignment_number}{shipment.group_number ? ` · ${shipment.group_number}` : ""}</span><CopyButton value={shipment.consignment_number} label={t("Bilty no. copied")} /></p>
                       </td>
                       <td className="px-3 py-3.5 align-middle">
-                        <p className="truncate text-[13px] font-semibold text-[#31584f]" title={shipment.client_name}>{shipment.client_name}</p>
-                        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#6b847c]" title={`${shipment.origin_city} → ${shipment.destination_city}`}>
-                          <CircleDot size={12} className="shrink-0 text-[#0f5448]" /><span className="truncate">{shipment.origin_city}</span><span className="shrink-0 text-[#b8cec7]">→</span><MapPin size={12} className="shrink-0 text-[#ef6c3b]" /><span className="truncate">{shipment.destination_city}</span>
+                        <p className="truncate text-[13px] font-semibold text-(--fp-tx-31584f)" title={shipment.client_name}>{shipment.client_name}</p>
+                        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-semibold text-(--fp-tx-6b847c)" title={`${shipment.origin_city} → ${shipment.destination_city}`}>
+                          <CircleDot size={12} className="shrink-0 text-(--fp-tx-0f5448)" /><span className="truncate">{shipment.origin_city}</span><span className="shrink-0 text-(--fp-tx-b8cec7)">→</span><MapPin size={12} className="shrink-0 text-(--fp-tx-ef6c3b)" /><span className="truncate">{shipment.destination_city}</span>
                         </p>
                       </td>
                       <td className="px-3 py-3.5 align-middle">
                         {shipment.registration_number ? <>
-                          <p className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md bg-[#f2f7f5] px-2 py-0.5 font-mono text-xs font-bold text-[#31584f]"><Truck size={12} className="shrink-0" />{shipment.registration_number}</p>
-                          <p className="mt-1 truncate text-xs text-[#849b94]">{shipment.driver_name ?? t("No driver")}{shipment.load_number ? ` · ${shipment.load_number}` : ""}</p>
+                          <p className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md bg-(--fp-bg-f2f7f5) px-2 py-0.5 font-mono text-xs font-bold text-(--fp-tx-31584f)"><Truck size={12} className="shrink-0" />{shipment.registration_number}</p>
+                          <p className="mt-1 truncate text-xs text-(--fp-tx-849b94)">{shipment.driver_name ?? t("No driver")}{shipment.load_number ? ` · ${shipment.load_number}` : ""}</p>
                         </> : <p className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700"><Hourglass size={12} />{t("No truck yet")}</p>}
                       </td>
                       <td className="px-3 py-3.5 align-middle">
                         <div className="flex items-center gap-2">
-                          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#edf3f1]"><div className={cn("h-full rounded-full", ui.bar)} style={{ width: `${shipment.progress}%` }} /></div>
-                          <span className="w-9 shrink-0 text-end text-xs font-semibold text-[#6b847c] tabular-nums">{shipment.progress}%</span>
+                          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-(--fp-bg-edf3f1)"><div className={cn("h-full rounded-full", ui.bar)} style={{ width: `${shipment.progress}%` }} /></div>
+                          <span className="w-9 shrink-0 text-end text-xs font-semibold text-(--fp-tx-6b847c) tabular-nums">{shipment.progress}%</span>
                         </div>
                       </td>
                       <td className="px-3 py-3.5 align-middle">
-                        {Number(shipment.freight_amount) > 0 ? <p className="whitespace-nowrap text-sm font-bold text-[#153d34] tabular-nums">{money(shipment.freight_amount)}</p> : <p className="whitespace-nowrap text-xs font-bold text-amber-600">{t("Not set")}</p>}
-                        {shipment.payment_mode && <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wide text-[#9aaea8]">{t(label("payment", shipment.payment_mode))}</p>}
+                        {Number(shipment.freight_amount) > 0 ? <p className="whitespace-nowrap text-sm font-bold text-(--fp-tx-153d34) tabular-nums">{money(shipment.freight_amount)}</p> : <p className="whitespace-nowrap text-xs font-bold text-amber-600">{t("Not set")}</p>}
+                        {shipment.payment_mode && <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-wide text-(--fp-tx-9aaea8)">{t(label("payment", shipment.payment_mode))}</p>}
                       </td>
                       <td className="px-3 py-3.5 align-middle"><Badge tone={tone(shipment.status)}>{t(label("shipment", shipment.status))}</Badge></td>
                       <td className="px-4 py-3.5 align-middle">{renderActions(shipment)}</td>
                     </tr>
                   ); })}
                   {!loading && !rows.length && (
-                    <tr><td colSpan={7} className="py-16 text-center"><PackageCheck size={26} className="mx-auto text-[#b3c6c0]" /><p className="mt-2 text-sm font-semibold text-[#789088]">{t("No shipments found.")}</p></td></tr>
+                    <tr><td colSpan={7} className="py-16 text-center"><PackageCheck size={26} className="mx-auto text-(--fp-tx-b3c6c0)" /><p className="mt-2 text-sm font-semibold text-(--fp-tx-789088)">{t("No shipments found.")}</p></td></tr>
                   )}
                   {loadingMore && (
-                    <tr><td colSpan={7} className="py-4 text-center text-xs font-semibold text-[#789088]"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more shipments…")}</span></td></tr>
+                    <tr><td colSpan={7} className="py-4 text-center text-xs font-semibold text-(--fp-tx-789088)"><span className="inline-flex items-center gap-2"><RefreshCw size={14} className="animate-spin" />{t("Loading more shipments…")}</span></td></tr>
                   )}
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#edf2ef] px-4 py-3 text-xs text-[#789088] sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-(--fp-ln-edf2ef) px-4 py-3 text-xs text-(--fp-tx-789088) sm:px-5">
               <span>{t("Showing {count} of {total} shipments", { count: rows.length, total })}</span>
               {rows.length < total && <span>{t("Scroll to load more")}</span>}
             </div>
@@ -524,7 +524,7 @@ const initialsOf = (name: string | null | undefined) => (name ?? "?").trim().spl
 /** Neutral card with a small heading, used for each block of the shipment page. */
 function DetailPanel({ title, children, aside, className }: { title: string; children: React.ReactNode; aside?: React.ReactNode; className?: string }) {
   const t = useT();
-  return <section className={cn("min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)}>
+  return <section className={cn("min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)}>
     <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5"><h3 className="min-w-0 flex-1 text-[13px] font-semibold uppercase tracking-[.08em] text-slate-500">{t(title)}</h3>{aside}</div>
     <div className="p-5">{children}</div>
   </section>;
@@ -586,12 +586,12 @@ export function ShipmentDetailPage({
     : ["in_transit", "delayed"].includes(status) && onAdvance ? { label: t("Mark delivered"), icon: CheckCircle2, run: onAdvance }
     : status === "delivered" && onInvoice ? { label: t(invoiceExists ? "Print invoice" : "Create invoice"), icon: invoiceExists ? Printer : FilePlus2, run: onInvoice }
     : null;
-  const ghost = "inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50";
+  const ghost = "inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-surface px-3.5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50";
 
   return (
     <div className="space-y-5">
       {/* header */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,.06)]">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_3px_rgba(15,23,42,.06)]">
         <div className={cn("h-1", theme.bar)} />
         <div className="p-5 sm:p-7">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
@@ -622,7 +622,7 @@ export function ShipmentDetailPage({
               {onEdit && editable && <button type="button" onClick={onEdit} className={ghost}><Pencil size={15} />{t("Edit")}</button>}
               <button type="button" onClick={onPrint} className={ghost}><Printer size={16} />{t("Bilty")}</button>
               {status === "delivered" && onInvoice && nextStep?.run !== onInvoice && <button type="button" onClick={onInvoice} className={ghost}>{invoiceExists ? <Printer size={16} /> : <FilePlus2 size={16} />}{t(invoiceExists ? "Invoice" : "Create invoice")}</button>}
-              {nextStep && <button type="button" disabled={advancing} onClick={nextStep.run} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-60">{advancing ? <RefreshCw size={16} className="animate-spin" /> : <nextStep.icon size={16} />}{nextStep.label}</button>}
+              {nextStep && <button type="button" disabled={advancing} onClick={nextStep.run} className="inline-flex h-10 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-60">{advancing ? <RefreshCw size={16} className="animate-spin" /> : <nextStep.icon size={16} />}{nextStep.label}</button>}
             </div>
           </div>
 
@@ -632,7 +632,7 @@ export function ShipmentDetailPage({
             <div className="relative mx-5 h-1 rounded-full bg-slate-100 sm:mx-6"><div className={cn("absolute inset-y-0 start-0 rounded-full transition-all", theme.bar)} style={{ width: `${Math.max(0, reached) / (steps.length - 1) * 100}%` }} /></div>
             <ol className="-mt-[22px] grid grid-cols-4">
               {steps.map((s, i) => { const done = i <= reached; const current = i === reached && status !== "delivered"; return <li key={s.title} className={cn("flex flex-col items-center text-center", i === 0 && "items-start text-start", i === steps.length - 1 && "items-end text-end")}>
-                <span className={cn("grid size-10 place-items-center rounded-full border-4 border-white transition", done ? cn(theme.bar, "text-white") : "bg-slate-100 text-slate-400", current && "shadow-[0_0_0_4px_rgba(15,23,42,.06)]")}><s.icon size={16} /></span>
+                <span className={cn("grid size-10 place-items-center rounded-full border-4 border-surface transition", done ? cn(theme.bar, "text-white") : "bg-slate-100 text-slate-400", current && "shadow-[0_0_0_4px_rgba(15,23,42,.06)]")}><s.icon size={16} /></span>
                 <p className={cn("mt-2 text-xs font-semibold sm:text-sm", done ? "text-slate-900" : "text-slate-400")}>{t(s.title)}</p>
                 <p className="text-[11px] text-slate-400">{done ? (s.time ? dateTime(s.time) : t("Done")) : t("Not yet")}</p>
               </li>; })}
@@ -652,7 +652,7 @@ export function ShipmentDetailPage({
                 { kind: "to", city: shipment.destination_city, address: shipment.destination_address, label: status === "delivered" ? t("Delivered") : t("Delivery"), time: status === "delivered" ? shipment.delivered_at : shipment.eta, who: shipment.consignee_name },
               ].map((p, i, all) => <li key={`${p.city}-${i}`} className="relative flex gap-4 pb-6 last:pb-0">
                 {i < all.length - 1 && <span className="absolute start-[15px] top-9 bottom-0 w-px border-s-2 border-dashed border-slate-200" />}
-                <span className={cn("relative z-10 grid size-8 shrink-0 place-items-center rounded-full ring-4 ring-white", p.kind === "from" ? "bg-indigo-600 text-white" : p.kind === "to" ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-600")}>{p.kind === "from" ? <CircleDot size={15} /> : p.kind === "to" ? <MapPin size={15} /> : <span className="text-[11px] font-bold">{i}</span>}</span>
+                <span className={cn("relative z-10 grid size-8 shrink-0 place-items-center rounded-full ring-4 ring-surface", p.kind === "from" ? "bg-indigo-solid text-white" : p.kind === "to" ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-600")}>{p.kind === "from" ? <CircleDot size={15} /> : p.kind === "to" ? <MapPin size={15} /> : <span className="text-[11px] font-bold">{i}</span>}</span>
                 <div className="min-w-0 flex-1 rounded-xl border border-slate-200 p-3.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-[11px] font-semibold uppercase tracking-[.08em] text-slate-400">{p.label}</p>
@@ -711,7 +711,7 @@ export function ShipmentDetailPage({
             {shipment.events.length ? <ol className="space-y-0">
               {shipment.events.map((event, i) => <li key={event.id} className="relative flex gap-3 pb-5 last:pb-0">
                 {i < shipment.events.length - 1 && <span className="absolute start-[5px] top-4 bottom-0 w-px bg-slate-200" />}
-                <span className={cn("relative mt-1.5 size-[11px] shrink-0 rounded-full ring-4 ring-white", i === 0 ? theme.dot : "bg-slate-300")} />
+                <span className={cn("relative mt-1.5 size-[11px] shrink-0 rounded-full ring-4 ring-surface", i === 0 ? theme.dot : "bg-slate-300")} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-col justify-between gap-0.5 sm:flex-row sm:items-baseline"><p className="text-sm font-semibold text-slate-900">{event.title}</p><time className="text-xs text-slate-400">{dateTime(event.occurred_at)}</time></div>
                   {event.description && <p className="mt-0.5 text-sm text-slate-500">{event.description}</p>}
@@ -725,7 +725,7 @@ export function ShipmentDetailPage({
         {/* side */}
         <aside className="min-w-0 space-y-5 xl:sticky xl:top-24 xl:self-start">
           {/* money summary */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]">
             <div className="px-5 pb-4 pt-5">
               <p className="text-[13px] font-semibold uppercase tracking-[.08em] text-slate-500">{t("Charges")}</p>
               <p className={cn("mt-1 text-3xl font-bold tracking-tight", charges > 0 ? "text-slate-900" : "text-amber-600")}>{charges > 0 ? money(charges) : t("Not set")}</p>
@@ -752,7 +752,7 @@ export function ShipmentDetailPage({
               <span className="mx-auto grid size-12 place-items-center rounded-full bg-amber-50 text-amber-600"><Hourglass size={20} /></span>
               <p className="mt-3 text-sm font-semibold text-slate-900">{t("No truck yet")}</p>
               <p className="mt-0.5 text-xs text-slate-500">{t("Assign a free truck and driver to send this booking.")}</p>
-              {onAssign && status === "pending" && <button type="button" onClick={onAssign} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#0f5448] text-sm font-semibold text-white hover:bg-[#0b4239]"><Truck size={15} />{t("Assign truck")}</button>}
+              {onAssign && status === "pending" && <button type="button" onClick={onAssign} className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-(--fp-bg-0f5448) text-sm font-semibold text-white hover:bg-(--fp-bg-0b4239)"><Truck size={15} />{t("Assign truck")}</button>}
             </div>}
           </DetailPanel>
 

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import * as Dialog from "@radix-ui/react-dialog";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   AlertTriangle, ArrowLeft, Ban, CalendarClock, Car, Check, CheckCircle2, CircleDollarSign, ClipboardList, Clock3, Cog, Droplets, Fan, Fuel,
-  Gauge, Hammer, Info, Lightbulb, Package, Play, Plus, Printer, ReceiptText, RefreshCw, Search, Settings2, ShieldCheck, Snowflake, Trash2,
+  Gauge, Hammer, Info, Lightbulb, Package, Pencil, Play, Plus, Printer, ReceiptText, RefreshCw, Search, Settings2, ShieldCheck, Snowflake, Trash2,
   Truck, UserRound, Wind, Wrench, X, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -14,12 +15,13 @@ import { useT } from "@/components/i18n/language-provider";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { FloatingInput, FloatingTextarea } from "@/components/ui/floating-input";
 import { api } from "@/lib/api-client";
+import { confirmToast } from "@/lib/confirm-toast";
 import { printNode } from "@/lib/print-node";
 import { readUrlParam, useUrlSync } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 import {
   categoryLineType, jobKinds, jobNumber, jobPriorities, jobStatuses, lineTypes, requestNumber, vehicleSystems,
-  type LineType, type ServiceVehicle, type WorkshopDetail, type WorkshopIndex, type WorkshopJob, type WorkshopRequest,
+  type LineType, type ServiceVehicle, type WorkshopDetail, type WorkshopIndex, type WorkshopJob, type WorkshopRequest, type WorkshopRequestLine,
 } from "@/lib/workshop";
 
 // ---------- words, colours, formatting ----------
@@ -52,14 +54,14 @@ const PRIORITY_UI: Record<string, { label: string; chip: string }> = {
   critical: { label: "Critical", chip: "bg-rose-50 text-rose-700 ring-rose-200" },
 };
 const KIND_LABEL: Record<string, string> = { corrective: "Repair (breakdown / fault)", preventive: "Preventive service" };
-/** Line types of an MRER bill: colour follows the type everywhere. */
+/** Line types of an MRER bill: colour follows the type everywhere. The colours are theme vars (hex = light value). */
 const TYPE_UI: Record<LineType, { label: string; icon: typeof Car; color: string; unit: string }> = {
-  part: { label: "Parts", icon: Package, color: "#4f46e5", unit: "pcs" },
-  labour: { label: "Labour", icon: Hammer, color: "#0f766e", unit: "hrs" },
-  outside: { label: "Outside work", icon: Wrench, color: "#ea580c", unit: "job" },
-  consumable: { label: "Oil & consumables", icon: Droplets, color: "#ca8a04", unit: "ltr" },
-  tyre: { label: "Tyres", icon: Gauge, color: "#0284c7", unit: "pcs" },
-  other: { label: "Other", icon: Info, color: "#64748b", unit: "" },
+  part: { label: "Parts", icon: Package, color: "var(--color-indigo-600, #4f46e5)", unit: "pcs" },
+  labour: { label: "Labour", icon: Hammer, color: "var(--color-teal-700, #0f766e)", unit: "hrs" },
+  outside: { label: "Outside work", icon: Wrench, color: "var(--color-orange-600, #ea580c)", unit: "job" },
+  consumable: { label: "Oil & consumables", icon: Droplets, color: "var(--color-yellow-600, #ca8a04)", unit: "ltr" },
+  tyre: { label: "Tyres", icon: Gauge, color: "var(--color-sky-600, #0284c7)", unit: "pcs" },
+  other: { label: "Other", icon: Info, color: "var(--color-slate-500, #64748b)", unit: "" },
 };
 const SYSTEM_UI: Record<string, { label: string; icon: typeof Car }> = {
   engine: { label: "Engine", icon: Cog }, transmission: { label: "Gearbox", icon: Settings2 }, clutch: { label: "Clutch", icon: Settings2 },
@@ -71,9 +73,9 @@ const SYSTEM_UI: Record<string, { label: string; icon: typeof Car }> = {
 };
 const sys = (key: string) => SYSTEM_UI[key] ?? SYSTEM_UI.other;
 
-const panel = "min-w-0 rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,.04)]";
-const ghostBtn = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
-const primaryBtn = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0f5448] px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#0b4239] disabled:opacity-50";
+const panel = "min-w-0 rounded-2xl border border-slate-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]";
+const ghostBtn = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-surface px-3 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
+const primaryBtn = "inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-(--fp-bg-0f5448) px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-(--fp-bg-0b4239) disabled:opacity-50";
 
 function Chip({ className, children }: { className: string; children: ReactNode }) {
   return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1", className)}>{children}</span>;
@@ -204,20 +206,21 @@ export function WorkshopWorkspace() {
           <div role="tablist" className="inline-grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
             {([{ value: "jobs", text: "Job cards", icon: ClipboardList }, { value: "service", text: "Preventive service", icon: CalendarClock }] as const).map(({ value, text, icon: Icon }) => (
               <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-                className={cn("inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition", tab === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
+                className={cn("inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition", tab === value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
                 <Icon size={15} />{t(text)}{value === "service" && due.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">{due.length}</span>}
               </button>
             ))}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-label={t("Refresh")} title={t("Refresh")} onClick={() => setRevision((value) => value + 1)} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><RefreshCw size={15} /></button>
+          <button type="button" aria-label={t("Refresh")} title={t("Refresh")} onClick={() => setRevision((value) => value + 1)} className="grid size-9 place-items-center rounded-lg border border-slate-200 bg-surface text-slate-600 hover:bg-slate-50"><RefreshCw size={15} /></button>
           {!selected && <button type="button" className={primaryBtn} onClick={() => setEditor({ kind: "create" })}><Plus size={15} />{t("New job card")}</button>}
         </div>
       </div>
 
       {selected ? (
         detail?.data ? <JobDetail detail={detail.data} reviewer={can("workshop.approve")} userId={user?.id} saving={saving}
+          onLine={(payload, success) => save({ ...payload, job_id: selected }, success)}
           onEdit={setEditor} onAddMrer={() => { setMrerFor(selected); window.scrollTo({ top: 0, behavior: "instant" }); }} />
           : <Message error={detail?.error} />
       ) : tab === "service" ? (
@@ -241,7 +244,7 @@ export function WorkshopWorkspace() {
               <label className="relative min-w-0 flex-1 sm:max-w-xs">
                 <Search size={15} aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input type="search" maxLength={120} aria-label={t("Search job cards")} placeholder={t("Search job no, truck, workshop, mechanic")} value={query}
-                  onChange={(event) => { setPageFailed(false); setQuery(event.target.value); }} className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" />
+                  onChange={(event) => { setPageFailed(false); setQuery(event.target.value); }} className="h-9 w-full rounded-lg border border-slate-200 bg-surface ps-9 pe-3 text-sm outline-none focus:border-slate-400 focus:ring-4 focus:ring-slate-100" />
               </label>
               <CustomSelect variant="compact" aria-label={t("Status filter")} value={filter} onValueChange={(value) => { setPageFailed(false); setFilter(value); }}
                 options={[{ value: "all", label: t("All statuses") }, { value: "review", label: t("MRERs to approve") }, ...jobStatuses.map((status) => ({ value: status, label: t(STATUS_UI[status].label) }))]} containerClassName="w-auto" className="h-9 min-w-[150px] text-sm" />
@@ -309,7 +312,7 @@ function ServiceQueue({ vehicles, error, onPlan, onOpenJob }: { vehicles?: Servi
   return (
     <div className="space-y-5">
       <section className={cn(panel, "flex flex-wrap items-start gap-4 p-5")}>
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#0f766e] text-white"><CalendarClock size={20} /></span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-(--fp-bg-0f766e) text-white"><CalendarClock size={20} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold text-slate-900">{t("Preventive service (PM)")}</h2>
           <p className="mt-0.5 max-w-3xl text-sm leading-relaxed text-slate-600">{t("Regular service by date (oil, filters, grease, brake and tyre check) before a truck breaks down on the road. Open a job card before the due date. When you close it, set the next service date so the cycle continues.")}</p>
@@ -333,8 +336,8 @@ function ServiceQueue({ vehicles, error, onPlan, onOpenJob }: { vehicles?: Servi
         <header className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
           <div role="tablist" className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
             {views.map((item) => <button key={item.value} type="button" role="tab" aria-selected={view === item.value} onClick={() => setView(item.value)}
-              className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition", view === item.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
-              {t(item.label)}<span className={cn("rounded-full px-1.5 text-[10px] tabular-nums", view === item.value ? "bg-slate-900 text-white" : "bg-white text-slate-500")}>{item.count}</span>
+              className={cn("inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition", view === item.value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
+              {t(item.label)}<span className={cn("rounded-full px-1.5 text-[10px] tabular-nums", view === item.value ? "bg-ink-900 text-white" : "bg-surface text-slate-500")}>{item.count}</span>
             </button>)}
           </div>
         </header>
@@ -380,8 +383,9 @@ function Message({ error, text }: { error?: string; text?: string }) {
 // ---------- job card page ----------
 const STEPS = ["planned", "in_progress", "completed"] as const;
 
-function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
+function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer, onLine }: {
   detail: WorkshopDetail; reviewer: boolean; userId?: string; saving: boolean; onEdit: (editor: Editor) => void; onAddMrer: () => void;
+  onLine: LineSave;
 }) {
   const t = useT();
   const { job, requests, history, costs } = detail;
@@ -392,6 +396,7 @@ function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
     "job.created": "Job card created", "job.edited": "Job card edited", "job.started": "Work started",
     "job.completed": "Job closed", "job.cancelled": "Job cancelled", "job.expense_recorded": "Cost sent to Expenses",
     "mrer.submitted": "MRER submitted", "mrer.approved": "MRER approved", "mrer.rejected": "MRER rejected", "mrer.withdrawn": "MRER withdrawn",
+    "mrer.line_added": "MRER line added", "mrer.line_edited": "MRER line changed", "mrer.line_deleted": "MRER line removed",
   };
   const typeRows = lineTypes.map((type) => ({ type, amount: costs.by_type[type] ?? 0 })).filter((row) => row.amount > 0);
   const systemRows = Object.entries(costs.by_system).map(([system, amount]) => ({ system, amount })).filter((row) => row.amount > 0).sort((a, b) => b.amount - a.amount);
@@ -403,7 +408,7 @@ function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
       {/* header */}
       <section className={cn(panel, "overflow-hidden")}>
         <div className="flex flex-wrap items-start gap-4 p-5">
-          <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl text-white", job.kind === "preventive" ? "bg-[#0f766e]" : "bg-[#ea580c]")}>{job.kind === "preventive" ? <CalendarClock size={26} /> : <Wrench size={26} />}</span>
+          <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl text-white", job.kind === "preventive" ? "bg-(--fp-bg-0f766e)" : "bg-(--fp-bg-ea580c)")}>{job.kind === "preventive" ? <CalendarClock size={26} /> : <Wrench size={26} />}</span>
           <div className="min-w-0 flex-1">
             <p className="font-mono text-xs font-semibold text-slate-500">{jobNumber(job.number)} · {t(KIND_LABEL[job.kind])}</p>
             <h2 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">{job.title}</h2>
@@ -423,7 +428,7 @@ function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
             const done = stepIndex >= index; const current = stepIndex === index;
             const when = step === "planned" ? job.created_at ?? null : step === "in_progress" ? job.started_at ?? null : job.closed_at;
             return <li key={step} className={cn("flex items-center gap-2.5 px-4 py-3", index > 0 && "border-s border-slate-100")}>
-              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", done ? "bg-[#0f5448] text-white" : "bg-white text-slate-400 ring-1 ring-slate-200", current && "ring-4 ring-[#0f5448]/15")}>{done ? <Check size={14} /> : index + 1}</span>
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", done ? "bg-(--fp-bg-0f5448) text-white" : "bg-surface text-slate-400 ring-1 ring-slate-200", current && "ring-4 ring-(--fp-ln-0f5448)/15")}>{done ? <Check size={14} /> : index + 1}</span>
               <span className="min-w-0"><span className={cn("block text-[13px] font-semibold", done ? "text-slate-900" : "text-slate-400")}>{t(step === "planned" ? "Job card opened" : step === "in_progress" ? "Work in workshop" : "Closed & costed")}</span><span className="block truncate text-[11px] text-slate-500">{done && when ? fmtDateTime(when) : step === "planned" ? fmtDate(job.scheduled_on) : "—"}</span></span>
             </li>;
           })}
@@ -468,7 +473,7 @@ function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
               </div>
             ) : (
               <ul className="divide-y divide-slate-100">
-                {requests.map((request) => <MrerCard key={request.id} request={request} job={job} open={open} own={userId === request.requested_by} reviewer={reviewer} soleApprover={detail.other_approvers === 0} onEdit={onEdit} />)}
+                {requests.map((request) => <MrerCard key={request.id} request={request} job={job} open={open} own={userId === request.requested_by} reviewer={reviewer} soleApprover={detail.other_approvers === 0} saving={saving} onEdit={onEdit} onLine={onLine} />)}
               </ul>
             )}
           </section>
@@ -495,7 +500,7 @@ function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
               <p className="mb-2 text-xs font-semibold uppercase tracking-[.06em] text-slate-500">{t("By part of the truck")}</p>
               <ul className="space-y-2">{systemRows.map((row) => <li key={row.system} className="text-sm">
                 <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-1.5 text-slate-700"><span className="text-slate-400"><SystemIcon system={row.system} /></span>{t(sys(row.system).label)}</span><span className="font-semibold tabular-nums text-slate-900">{money(row.amount)}</span></div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-700" style={{ width: `${(row.amount / (systemRows[0]?.amount || 1)) * 100}%` }} /></div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-ink-700" style={{ width: `${(row.amount / (systemRows[0]?.amount || 1)) * 100}%` }} /></div>
               </li>)}</ul>
             </div>}
           </section>
@@ -503,7 +508,7 @@ function JobDetail({ detail, reviewer, userId, saving, onEdit, onAddMrer }: {
           <section className={cn(panel, "overflow-hidden")}>
             <header className="border-b border-slate-100 px-5 py-3.5"><h3 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Clock3 size={15} />{t("Activity history")}</h3></header>
             <ol className="max-h-[24rem] divide-y divide-slate-100 overflow-auto">
-              {history.map((event) => <li key={event.id} className="px-5 py-3"><p className="text-sm font-semibold text-slate-800">{t(timelineLabels[event.action] ?? event.action)}{event.metadata.number ? ` · ${requestNumber(event.metadata.number)}` : ""}</p><p className="mt-0.5 text-xs text-slate-500">{event.actor ? `${event.actor} · ` : ""}{fmtDateTime(event.created_at)}</p></li>)}
+              {history.map((event) => <li key={event.id} className="px-5 py-3"><p className="text-sm font-semibold text-slate-800">{t(timelineLabels[event.action] ?? event.action)}{event.metadata.number ? ` · ${requestNumber(event.metadata.number)}` : ""}</p>{event.metadata.description && <p className="mt-0.5 truncate text-xs text-slate-600" title={event.metadata.description}>{event.metadata.description}{event.metadata.bill_total ? ` · ${t("Bill")} ${money(event.metadata.bill_total.from)} → ${money(event.metadata.bill_total.to)}` : ""}</p>}<p className="mt-0.5 text-xs text-slate-500">{event.actor ? `${event.actor} · ` : ""}{fmtDateTime(event.created_at)}</p></li>)}
             </ol>
           </section>
         </aside>
@@ -522,8 +527,34 @@ function Fact({ icon: Icon, label, children }: { icon: typeof Car; label: string
   </div>;
 }
 
-function MrerCard({ request, job, open, own, reviewer, soleApprover, onEdit }: { request: WorkshopRequest; job: WorkshopJob; open: boolean; own: boolean; reviewer: boolean; soleApprover: boolean; onEdit: (editor: Editor) => void }) {
+type LineSave = (payload: Record<string, unknown>, success: string) => Promise<boolean>;
+
+function MrerCard({ request, job, open, own, reviewer, soleApprover, saving, onEdit, onLine }: { request: WorkshopRequest; job: WorkshopJob; open: boolean; own: boolean; reviewer: boolean; soleApprover: boolean; saving: boolean; onEdit: (editor: Editor) => void; onLine: LineSave }) {
   const t = useT();
+  // A bill waiting for approval can be corrected by its sender or an approver. Decided bills are locked.
+  const editable = open && request.status === "pending" && (own || reviewer);
+  const [editing, setEditing] = useState<string | null>(null); // line id, or "new"
+  const [draft, setDraft] = useState<LineDraft | null>(null);
+  const startEdit = (line: WorkshopRequestLine) => { setEditing(line.id ?? null); setDraft({ key: ++lineKey, line_type: line.line_type, system: line.system, description: line.description, part_number: line.part_number ?? "", quantity: String(Number(line.quantity)), unit: line.unit ?? "", unit_price: String(Number(line.unit_price)) }); };
+  const startAdd = () => { const last = request.lines.at(-1); setEditing("new"); setDraft(newLine(last?.line_type ?? "part", last?.system ?? job.systems?.[0] ?? "other")); };
+  const cancelEdit = () => { setEditing(null); setDraft(null); };
+  async function saveLine() {
+    if (!draft || !editing) return;
+    const line = { line_type: draft.line_type, system: draft.system, description: draft.description.trim(), part_number: draft.part_number.trim() || undefined, quantity: Number(draft.quantity), unit: draft.unit.trim() || undefined, unit_price: Number(draft.unit_price) };
+    const ok = editing === "new"
+      ? await onLine({ action: "line_add", request_id: request.id, line }, "Line added to the bill")
+      : await onLine({ action: "line_edit", request_id: request.id, line_id: editing, line }, "Bill line updated");
+    if (ok) cancelEdit();
+  }
+  async function deleteLine(line: WorkshopRequestLine) {
+    if (!line.id) return;
+    const sure = await confirmToast(t("Remove this line?"), {
+      description: t("\"{item}\" ({amount}) will be removed from {bill}. The bill total changes.", { item: line.description, amount: money2(Number(line.amount)), bill: requestNumber(request.number) }),
+      confirmLabel: t("Remove line"), cancelLabel: t("Keep"), danger: true,
+    });
+    if (!sure) return;
+    await onLine({ action: "line_delete", request_id: request.id, line_id: line.id }, "Line removed from the bill");
+  }
   const canDecide = open && request.status === "pending";
   // Own bills are decided by another approver; a company with only one approver may self-approve (flagged).
   const mayDecide = reviewer && (!own || soleApprover);
@@ -545,25 +576,31 @@ function MrerCard({ request, job, open, own, reviewer, soleApprover, onEdit }: {
         <div className="mt-3 overflow-x-auto rounded-xl ring-1 ring-slate-100">
           <table className="w-full min-w-[620px] text-sm">
             <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-[.08em] text-slate-500">
-              <tr><th className="px-3 py-2 text-start">#</th><th className="px-3 py-2 text-start">{t("Item")}</th><th className="px-3 py-2 text-start">{t("Part of truck")}</th><th className="px-3 py-2 text-end">{t("Qty")}</th><th className="px-3 py-2 text-end">{t("Rate")}</th><th className="px-3 py-2 text-end">{t("Amount")}</th></tr>
+              <tr><th className="px-3 py-2 text-start">#</th><th className="px-3 py-2 text-start">{t("Item")}</th><th className="px-3 py-2 text-start">{t("Part of truck")}</th><th className="px-3 py-2 text-end">{t("Qty")}</th><th className="px-3 py-2 text-end">{t("Rate")}</th><th className="px-3 py-2 text-end">{t("Amount")}</th>{editable && <th className="w-[76px] px-2 py-2"><span className="sr-only">{t("Actions")}</span></th>}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {request.lines.map((line) => <tr key={line.line_no}>
+              {request.lines.map((line) => editing && editing === line.id && draft ? <LineEditorRow key={line.line_no} n={line.line_no} isNew={false} draft={draft} saving={saving} onChange={setDraft} onSave={saveLine} onCancel={cancelEdit} /> : <tr key={line.line_no} className="group">
                 <td className="px-3 py-2 text-xs text-slate-400">{line.line_no}</td>
-                <td className="px-3 py-2"><p className="font-medium text-slate-800">{line.description}</p><p className="mt-0.5 flex items-center gap-1 text-[11px]" style={{ color: TYPE_UI[line.line_type]?.color }}><TypeIcon type={line.line_type} size={11} />{t(TYPE_UI[line.line_type]?.label ?? line.line_type)}{line.part_number && <span className="text-slate-400"> · {line.part_number}</span>}</p></td>
+                <td className="px-3 py-2"><p className="flex flex-wrap items-center gap-1.5 font-medium text-slate-800">{line.description}{line.changed && <ChangedChip changed={line.changed} />}</p><p className="mt-0.5 flex items-center gap-1 text-[11px]" style={{ color: TYPE_UI[line.line_type]?.color }}><TypeIcon type={line.line_type} size={11} />{t(TYPE_UI[line.line_type]?.label ?? line.line_type)}{line.part_number && <span className="text-slate-400"> · {line.part_number}</span>}</p></td>
                 <td className="px-3 py-2 text-xs text-slate-600"><span className="inline-flex items-center gap-1"><SystemIcon system={line.system} size={11} />{t(sys(line.system).label)}</span></td>
                 <td className="px-3 py-2 text-end tabular-nums text-slate-700">{Number(line.quantity)} {line.unit ?? ""}</td>
                 <td className="px-3 py-2 text-end tabular-nums text-slate-700">{money2(Number(line.unit_price))}</td>
                 <td className="px-3 py-2 text-end font-semibold tabular-nums text-slate-900">{money2(Number(line.amount))}</td>
+                {editable && <td className="px-2 py-2"><div className="flex justify-end gap-0.5">
+                  <button type="button" disabled={saving || !!editing} onClick={() => startEdit(line)} title={t("Edit line")} aria-label={t("Edit line")} className="grid size-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30"><Pencil size={14} /></button>
+                  <button type="button" disabled={saving || !!editing || request.lines.length === 1} onClick={() => void deleteLine(line)} title={request.lines.length === 1 ? t("A bill needs at least one line. Withdraw the bill instead.") : t("Remove line")} aria-label={t("Remove line")} className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"><Trash2 size={14} /></button>
+                </div></td>}
               </tr>)}
+              {editing === "new" && draft && <LineEditorRow n={request.lines.length + 1} isNew draft={draft} saving={saving} onChange={setDraft} onSave={saveLine} onCancel={cancelEdit} />}
             </tbody>
             <tfoot className="bg-slate-50/60 text-sm">
-              <tr><td colSpan={5} className="px-3 py-1.5 text-end text-slate-500">{t("Subtotal")}</td><td className="px-3 py-1.5 text-end font-semibold tabular-nums">{money2(Number(request.subtotal ?? request.amount))}</td></tr>
-              {Number(request.tax_amount) > 0 && <tr><td colSpan={5} className="px-3 py-1 text-end text-slate-500">{t("Tax")}</td><td className="px-3 py-1 text-end tabular-nums">+ {money2(Number(request.tax_amount))}</td></tr>}
-              {Number(request.discount_amount) > 0 && <tr><td colSpan={5} className="px-3 py-1 text-end text-slate-500">{t("Discount")}</td><td className="px-3 py-1 text-end tabular-nums text-emerald-700">− {money2(Number(request.discount_amount))}</td></tr>}
-              <tr className="border-t border-slate-200"><td colSpan={5} className="px-3 py-2 text-end font-semibold text-slate-700">{t("Bill total")}</td><td className="px-3 py-2 text-end font-bold tabular-nums text-slate-900">{money2(Number(request.amount))}</td></tr>
+              <tr><td colSpan={5} className="px-3 py-1.5 text-end text-slate-500">{t("Subtotal")}</td><td className="px-3 py-1.5 text-end font-semibold tabular-nums">{money2(Number(request.subtotal ?? request.amount))}</td>{editable && <td />}</tr>
+              {Number(request.tax_amount) > 0 && <tr><td colSpan={5} className="px-3 py-1 text-end text-slate-500">{t("Tax")}</td><td className="px-3 py-1 text-end tabular-nums">+ {money2(Number(request.tax_amount))}</td>{editable && <td />}</tr>}
+              {Number(request.discount_amount) > 0 && <tr><td colSpan={5} className="px-3 py-1 text-end text-slate-500">{t("Discount")}</td><td className="px-3 py-1 text-end tabular-nums text-emerald-700">− {money2(Number(request.discount_amount))}</td>{editable && <td />}</tr>}
+              <tr className="border-t border-slate-200"><td colSpan={5} className="px-3 py-2 text-end font-semibold text-slate-700">{t("Bill total")}</td><td className="px-3 py-2 text-end font-bold tabular-nums text-slate-900">{money2(Number(request.amount))}</td>{editable && <td />}</tr>
             </tfoot>
           </table>
+          {editable && !editing && <div className="border-t border-slate-100 bg-surface px-3 py-2"><button type="button" disabled={saving} onClick={startAdd} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-(--fp-tx-0f5448) transition hover:bg-(--fp-bg-edf7f4) disabled:opacity-50"><Plus size={14} />{t("Add line")}</button><span className="ms-2 text-[11px] text-slate-400">{t("You can correct this bill until it is approved.")}</span></div>}
         </div>
       )}
       {request.decision_note && <p className={cn("mt-2 rounded-lg px-3 py-2 text-xs", request.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-slate-50 text-slate-600")}><b>{request.reviewer ?? t("Reviewer")}:</b> {request.decision_note}</p>}
@@ -580,6 +617,83 @@ function MrerCard({ request, job, open, own, reviewer, soleApprover, onEdit }: {
         </div>
       )}
     </li>
+  );
+}
+
+/** "Edited" / "Added" mark on a bill line; hover shows who and when. */
+function ChangedChip({ changed }: { changed: NonNullable<WorkshopRequestLine["changed"]> }) {
+  const t = useT();
+  const added = changed.action === "mrer.line_added";
+  const text = t(added ? "Added by {name}" : "Edited by {name}", { name: changed.by ?? t("someone") });
+  return (
+    <Tooltip.Provider delayDuration={150}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <span tabIndex={0} aria-label={`${text} · ${fmtDateTime(changed.at)}`} className={cn("inline-flex cursor-help items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold ring-1", added ? "bg-sky-50 text-sky-700 ring-sky-200" : "bg-amber-50 text-amber-800 ring-amber-200")}>
+            <Pencil size={9} />{t(added ? "Added" : "Edited")}
+          </span>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content side="top" sideOffset={6} className="z-[80] rounded-lg bg-ink-900 px-2.5 py-1.5 text-xs text-white shadow-lg">
+            <p className="font-semibold">{text}</p>
+            <p className="text-fixed-slate-300">{fmtDateTime(changed.at)}</p>
+            <Tooltip.Arrow className="fill-ink-900" />
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
+  );
+}
+
+/** Inline editor for one bill line (inside the MRER table). */
+function LineEditorRow({ n, isNew, draft, saving, onChange, onSave, onCancel }: { n: number; isNew: boolean; draft: LineDraft; saving: boolean; onChange: (draft: LineDraft) => void; onSave: () => void; onCancel: () => void }) {
+  const t = useT();
+  const set = (patch: Partial<LineDraft>) => onChange({ ...draft, ...patch });
+  const valid = draft.description.trim().length >= 2 && Number(draft.quantity) > 0 && draft.unit_price !== "" && Number(draft.unit_price) >= 0;
+  const input = "h-9 w-full rounded-lg border border-slate-200 bg-surface px-2.5 text-[13px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-(--fp-ln-0f5448) focus:ring-4 focus:ring-(--fp-ln-0f5448)/10";
+  const label = "mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-500";
+  const keys = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && valid && !saving) { event.preventDefault(); onSave(); }
+    if (event.key === "Escape") { event.preventDefault(); onCancel(); }
+  };
+  return (
+    <tr onKeyDown={keys}>
+      <td colSpan={7} className="p-2">
+        <div className="rounded-xl border border-(--fp-ln-0f5448)/25 bg-(--fp-bg-f3faf7) p-3 shadow-sm">
+          <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-(--fp-tx-0f5448)">
+            <span className="grid size-6 place-items-center rounded-md bg-(--fp-bg-0f5448) text-[11px] text-white">{n}</span>
+            {isNew ? t("New line") : t("Editing line")}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[140px_150px_minmax(0,1fr)_110px_80px_70px_120px_110px]">
+            <label><span className={label}>{t("Type")}</span>
+              <select value={draft.line_type} onChange={(e) => { const type = e.target.value as LineType; set({ line_type: type, unit: draft.unit && draft.unit !== TYPE_UI[draft.line_type].unit ? draft.unit : TYPE_UI[type].unit }); }} className={input} style={{ color: TYPE_UI[draft.line_type].color }}>
+                {lineTypes.map((type) => <option key={type} value={type}>{t(TYPE_UI[type].label)}</option>)}
+              </select></label>
+            <label><span className={label}>{t("Part of truck")}</span>
+              <select value={draft.system} onChange={(e) => set({ system: e.target.value })} className={input}>
+                {vehicleSystems.map((system) => <option key={system} value={system}>{t(sys(system).label)}</option>)}
+              </select></label>
+            <label className="sm:col-span-2 lg:col-span-1"><span className={label}>{t("Item / work done")}</span>
+              <input autoFocus placeholder={t(draft.line_type === "labour" ? "e.g. Engine overhaul labour" : draft.line_type === "tyre" ? "e.g. 11R22.5 tyre" : "e.g. Clutch plate")} value={draft.description} onChange={(e) => set({ description: e.target.value })} className={input} /></label>
+            <label><span className={label}>{t("Part no.")}</span>
+              <input placeholder={t("Optional")} value={draft.part_number} onChange={(e) => set({ part_number: e.target.value })} className={input} /></label>
+            <label><span className={label}>{t("Qty")}</span>
+              <input type="number" min="0.01" step="0.01" value={draft.quantity} onChange={(e) => set({ quantity: e.target.value })} className={cn(input, "text-end")} /></label>
+            <label><span className={label}>{t("Unit")}</span>
+              <input placeholder={t("Unit")} value={draft.unit} onChange={(e) => set({ unit: e.target.value })} className={input} /></label>
+            <label><span className={label}>{t("Rate (PKR)")}</span>
+              <input type="number" min="0" step="0.01" placeholder="0" value={draft.unit_price} onChange={(e) => set({ unit_price: e.target.value })} className={cn(input, "text-end")} /></label>
+            <div><span className={label}>{t("Amount")}</span>
+              <span className="flex h-9 items-center justify-end rounded-lg bg-surface/70 px-2.5 text-sm font-bold tabular-nums text-slate-900">{money2(lineAmount(draft))}</span></div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+            <span className="me-auto text-[11px] text-slate-500">{t("Press Enter to save, Esc to cancel.")}</span>
+            <button type="button" disabled={saving} onClick={onCancel} className={ghostBtn}><X size={14} />{t("Cancel")}</button>
+            <button type="button" disabled={!valid || saving} onClick={onSave} className={cn(primaryBtn, "disabled:opacity-40")}>{saving ? <RefreshCw size={14} className="animate-spin" /> : <Check size={14} />}{isNew ? t("Add line") : t("Save changes")}</button>
+          </div>
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -616,11 +730,11 @@ function MrerForm({ job, saving, onClose, onSave }: { job: WorkshopJob; saving: 
     });
   }
 
-  const input = "h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-4 focus:ring-slate-100";
+  const input = "h-9 w-full rounded-lg border border-slate-200 bg-surface px-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-4 focus:ring-slate-100";
   return (
     <form onSubmit={submit} className="space-y-5">
       <header className="flex items-center gap-3">
-        <button type="button" onClick={onClose} disabled={saving} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><ArrowLeft size={17} className="rtl:rotate-180" /></button>
+        <button type="button" onClick={onClose} disabled={saving} aria-label={t("Back")} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-surface text-slate-600 hover:bg-slate-50"><ArrowLeft size={17} className="rtl:rotate-180" /></button>
         <div className="min-w-0"><h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{t("New MRER bill")}</h2><p className="text-sm text-slate-500"><span className="font-mono">{jobNumber(job.number)}</span> · {job.registration_number} · {job.title}</p></div>
       </header>
 
@@ -639,7 +753,7 @@ function MrerForm({ job, saving, onClose, onSave }: { job: WorkshopJob; saving: 
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
               <div className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-600"><ClipboardList size={17} /></span><div><h3 className="text-[15px] font-semibold text-slate-900">{t("Items")}</h3><p className="text-xs text-slate-500">{t("One line per part, labour or service. Amount = qty × rate.")}</p></div></div>
               <div className="flex flex-wrap gap-1.5">
-                {lineTypes.map((type) => <button key={type} type="button" onClick={() => setLines((current) => [...current, newLine(type, current.at(-1)?.system ?? firstSystem)])} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                {lineTypes.map((type) => <button key={type} type="button" onClick={() => setLines((current) => [...current, newLine(type, current.at(-1)?.system ?? firstSystem)])} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-surface px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
                   <span style={{ color: TYPE_UI[type].color }}><TypeIcon type={type} size={13} /></span>+ {t(TYPE_UI[type].label)}
                 </button>)}
               </div>
@@ -742,8 +856,8 @@ function WorkshopEditor({ editor, vehicles, vehicleError, saving, costs, request
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px]" />
-        <Dialog.Content className={cn("fixed left-1/2 top-1/2 z-50 max-h-[92dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-slate-200 bg-white shadow-2xl", jobForm ? "max-w-3xl" : "max-w-lg")}>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-scrim/50 backdrop-blur-[2px]" />
+        <Dialog.Content className={cn("fixed left-1/2 top-1/2 z-50 max-h-[92dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-slate-200 bg-surface shadow-2xl", jobForm ? "max-w-3xl" : "max-w-lg")}>
           <header className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
             <div><Dialog.Title className="text-lg font-semibold text-slate-900">{t(heading)}</Dialog.Title>
               <Dialog.Description className="mt-0.5 text-sm text-slate-500">{job ? `${jobNumber(job.number)} · ${job.registration_number}` : t("Open a job card when a truck goes to the workshop.")}</Dialog.Description>
@@ -775,7 +889,7 @@ function WorkshopEditor({ editor, vehicles, vehicleError, saving, costs, request
                 <p className="mb-2 text-xs font-semibold text-slate-600">{t("Parts of the truck to work on")}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {vehicleSystems.map((system) => { const on = systems.includes(system); return <button key={system} type="button" aria-pressed={on} onClick={() => setSystems((current) => on ? current.filter((s) => s !== system) : [...current, system])}
-                    className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+                    className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition", on ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:bg-slate-50")}>
                     <SystemIcon system={system} size={12} />{t(sys(system).label)}
                   </button>; })}
                 </div>
@@ -810,7 +924,7 @@ function WorkshopEditor({ editor, vehicles, vehicleError, saving, costs, request
               </label>}
               {job?.kind === "preventive" && <div>
                 <FloatingInput name="next_service_on" type="date" min={karachiToday()} label={t("Next service date")} value={nextService} onChange={(e) => setNextService(e.target.value)} hint={t("Sets the truck's next due date, so the service cycle continues.")} />
-                <div className="mt-2 flex flex-wrap gap-1.5">{[30, 60, 90, 120].map((days) => <button key={days} type="button" onClick={() => setNextService(addDays(karachiToday(), days))} className={cn("h-7 rounded-full border px-2.5 text-xs font-semibold transition", nextService === addDays(karachiToday(), days) ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>+{days} {t("days")}</button>)}</div>
+                <div className="mt-2 flex flex-wrap gap-1.5">{[30, 60, 90, 120].map((days) => <button key={days} type="button" onClick={() => setNextService(addDays(karachiToday(), days))} className={cn("h-7 rounded-full border px-2.5 text-xs font-semibold transition", nextService === addDays(karachiToday(), days) ? "border-slate-900 bg-ink-900 text-white" : "border-slate-200 bg-surface text-slate-600 hover:bg-slate-50")}>+{days} {t("days")}</button>)}</div>
               </div>}
               {Number(actual) > 0 && <p className="flex items-start gap-2 text-xs text-slate-500"><Info size={13} className="mt-px shrink-0" />{t("{amount} will be added to Fuel & expenses as a maintenance cost of {truck}.", { amount: money(Number(actual)), truck: job?.registration_number ?? "" })}</p>}
             </>}
@@ -823,7 +937,7 @@ function WorkshopEditor({ editor, vehicles, vehicleError, saving, costs, request
             </>}
             <footer className="flex justify-end gap-2 border-t border-slate-100 pt-4">
               <Dialog.Close asChild><button type="button" disabled={saving} className={cn(ghostBtn, "h-10 px-4")}>{t("Back")}</button></Dialog.Close>
-              <button type="submit" className={cn(primaryBtn, "h-10 px-4", editor.kind === "decide" && editor.decision === "rejected" && "bg-rose-600 hover:bg-rose-700", editor.kind === "cancel" && "bg-rose-600 hover:bg-rose-700")} disabled={saving || (editor.kind === "create" && !vehicleId) || (zeroClose && !zeroConfirmed)}>
+              <button type="submit" className={cn(primaryBtn, "h-10 px-4", editor.kind === "decide" && editor.decision === "rejected" && "bg-rose-solid hover:bg-rose-solid-strong", editor.kind === "cancel" && "bg-rose-solid hover:bg-rose-solid-strong")} disabled={saving || (editor.kind === "create" && !vehicleId) || (zeroClose && !zeroConfirmed)}>
                 {saving ? <RefreshCw size={15} className="animate-spin" /> : <Check size={15} />}
                 {t(editor.kind === "create" ? "Open job card" : editor.kind === "start" ? "Start work" : editor.kind === "complete" ? "Close job" : editor.kind === "cancel" ? "Cancel job" : editor.kind === "decide" ? (editor.decision === "approved" ? "Approve" : editor.decision === "rejected" ? "Reject" : "Withdraw") : "Save changes")}
               </button>
@@ -841,7 +955,7 @@ function JobCardSheet({ detail }: { detail: WorkshopDetail }) {
   const approved = requests.filter((r) => r.status === "approved");
   const cell = "border border-slate-300 px-2 py-1";
   return (
-    <div className="print-sheet mx-auto w-[190mm] bg-white p-2 text-[11px] text-slate-900">
+    <div className="print-sheet mx-auto w-[190mm] bg-surface p-2 text-[11px] text-slate-900">
       <div className="flex items-start justify-between border-b-2 border-slate-900 pb-2">
         <div><p className="text-lg font-black uppercase">{company.name}</p><p className="text-[10px] text-slate-600">{[company.address, company.phone].filter(Boolean).join(" · ")}</p></div>
         <div className="text-end"><p className="text-base font-bold">JOB CARD &amp; MRER BOOK</p><p className="font-mono">{jobNumber(job.number)}</p><p>{STATUS_UI[job.status]?.label}</p></div>

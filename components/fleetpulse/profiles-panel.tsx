@@ -86,45 +86,45 @@ export function ProfilesPanel({ initialUserId }: { initialUserId?: string | null
     finally { setSaving(false); }
   }
 
-  return <div dir="ltr" lang="en" className="leading-normal overflow-hidden rounded-[18px] border border-[#dce8e3] bg-white">
-    <div className="border-b border-[#e8f0ed] px-5 py-4">
-      <h3 className="font-semibold text-[#153d34]">{t("User profiles")}</h3>
-      <p className="mt-1 text-xs text-[#789088]">{t("Everyone in your company. You can edit your own profile, and profiles below your level ({level}).", { level: levelLabel(sessionUser?.level ?? 5, t) })}</p>
+  return <div dir="ltr" lang="en" className="leading-normal overflow-hidden rounded-[18px] border border-(--fp-ln-dce8e3) bg-surface">
+    <div className="border-b border-(--fp-ln-e8f0ed) px-5 py-4">
+      <h3 className="font-semibold text-(--fp-tx-153d34)">{t("User profiles")}</h3>
+      <p className="mt-1 text-xs text-(--fp-tx-789088)">{t("Everyone in your company. You can edit your own profile, and profiles below your level ({level}).", { level: levelLabel(sessionUser?.level ?? 5, t) })}</p>
     </div>
     <div className="grid min-h-[560px] lg:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className="flex flex-col border-b border-[#e8f0ed] lg:border-b-0 lg:border-e">
-        <div className="p-3"><label className="relative block"><Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-[#8ba099]" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder={t("Search name, email, role…")} className="h-10 w-full rounded-xl border border-[#dce8e3] bg-[#f7faf9] ps-9 pe-3 text-sm outline-none placeholder:text-[#a9bbb5] focus:border-[#66a595]" /></label></div>
+      <aside className="flex flex-col border-b border-(--fp-ln-e8f0ed) lg:border-b-0 lg:border-e">
+        <div className="p-3"><label className="relative block"><Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-(--fp-tx-8ba099)" /><input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder={t("Search name, email, role…")} className="h-10 w-full rounded-xl border border-(--fp-ln-dce8e3) bg-(--fp-bg-f7faf9) ps-9 pe-3 text-sm outline-none placeholder:text-(--fp-tx-a9bbb5) focus:border-(--fp-ln-66a595)" /></label></div>
         <div className="flex-1 px-2">
-          {paginate(filtered, page, 10).map((p) => <button key={p.id} onClick={() => select(p.id)} className={cn("mb-1 flex w-full items-center gap-3 rounded-[10px] p-2.5 text-start transition", selectedId === p.id ? "bg-[#edf7f4]" : "hover:bg-[#f7faf9]")}>
-            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-[#e9f5f1] text-xs font-semibold text-[#0f5448]">{initials(p.name)}</span>
+          {paginate(filtered, page, 10).map((p) => <button key={p.id} onClick={() => select(p.id)} className={cn("mb-1 flex w-full items-center gap-3 rounded-[10px] p-2.5 text-start transition", selectedId === p.id ? "bg-(--fp-bg-edf7f4)" : "hover:bg-(--fp-bg-f7faf9)")}>
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-(--fp-bg-e9f5f1) text-xs font-semibold text-(--fp-tx-0f5448)">{initials(p.name)}</span>
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold text-[#31584f]">{p.name}</span>{p.is_self && <span className="rounded bg-[#0f5448] px-1 text-[9px] font-semibold text-white">{t("YOU")}</span>}{!p.editable && <Lock size={11} className="shrink-0 text-[#9aaba6]" />}</span>
-              <span className="block truncate text-[11px] text-[#8aa098]">{levelLabel(p.level, t)} · {p.roles[0] ? t(p.roles[0].name) : t("No role")}</span>
+              <span className="flex items-center gap-1.5"><span className="truncate text-sm font-semibold text-(--fp-tx-31584f)">{p.name}</span>{p.is_self && <span className="rounded bg-(--fp-bg-0f5448) px-1 text-[9px] font-semibold text-white">{t("YOU")}</span>}{!p.editable && <Lock size={11} className="shrink-0 text-(--fp-tx-9aaba6)" />}</span>
+              <span className="block truncate text-[11px] text-(--fp-tx-8aa098)">{levelLabel(p.level, t)} · {p.roles[0] ? t(p.roles[0].name) : t("No role")}</span>
             </span>
           </button>)}
-          {!filtered.length && <p className="p-6 text-center text-xs text-[#789088]">{t("No users match.")}</p>}
+          {!filtered.length && <p className="p-6 text-center text-xs text-(--fp-tx-789088)">{t("No users match.")}</p>}
         </div>
         {filtered.length > 10 && <Pagination page={page} pageSize={10} total={filtered.length} onPageChange={setPage} />}
       </aside>
 
       <section className="p-5">
-        {!detail ? <div className="grid h-full place-items-center text-sm text-[#789088]"><span className="flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />{t("Loading profile…")}</span></div> : <div className="space-y-5">
-          <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-gradient-to-r from-[#f1f8f6] to-white p-5">
-            <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#0f5448] text-xl font-bold text-white">{initials(detail.name)}</span>
+        {!detail ? <div className="grid h-full place-items-center text-sm text-(--fp-tx-789088)"><span className="flex items-center gap-2"><RefreshCw size={16} className="animate-spin" />{t("Loading profile…")}</span></div> : <div className="space-y-5">
+          <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-gradient-to-r from-(--fp-bg-f1f8f6) to-surface p-5">
+            <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-(--fp-bg-0f5448) text-xl font-bold text-white">{initials(detail.name)}</span>
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2"><h4 className="text-xl font-bold tracking-tight text-[#153d34]">{detail.name}</h4>{detail.is_self && <Badge tone="info">{t("You")}</Badge>}<Badge tone={detail.status === "active" ? "success" : detail.status === "suspended" ? "danger" : "warning"}>{t(statusLabel("user", detail.status))}</Badge></div>
-              <p className="mt-0.5 text-sm text-[#5d7a72]">{detail.job_title ?? t("Team member")}</p>
-              <div className="mt-2 flex flex-wrap gap-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0f5448] shadow-sm"><ShieldCheck size={12} />{levelLabel(detail.level, t)}</span>{detail.roles.map((r) => <span key={r.id} className="rounded-full bg-[#e9f5f1] text-[#0f5448] px-2.5 py-1 text-[11px] font-semibold">{t(r.name)}</span>)}</div>
+              <div className="flex flex-wrap items-center gap-2"><h4 className="text-xl font-bold tracking-tight text-(--fp-tx-153d34)">{detail.name}</h4>{detail.is_self && <Badge tone="info">{t("You")}</Badge>}<Badge tone={detail.status === "active" ? "success" : detail.status === "suspended" ? "danger" : "warning"}>{t(statusLabel("user", detail.status))}</Badge></div>
+              <p className="mt-0.5 text-sm text-(--fp-tx-5d7a72)">{detail.job_title ?? t("Team member")}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11px] font-semibold text-(--fp-tx-0f5448) shadow-sm"><ShieldCheck size={12} />{levelLabel(detail.level, t)}</span>{detail.roles.map((r) => <span key={r.id} className="rounded-full bg-(--fp-bg-e9f5f1) text-(--fp-tx-0f5448) px-2.5 py-1 text-[11px] font-semibold">{t(r.name)}</span>)}</div>
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[{ icon: Mail, label: "Email", value: detail.email }, { icon: Phone, label: "Phone", value: detail.phone ?? "—" }, { icon: UserRound, label: "Member since", value: when(detail.created_at, t("Never")) }, { icon: Clock3, label: "Last login", value: when(detail.last_login_at, t("Never")) }].map(({ icon: Icon, label, value }) =>
-              <div key={label} className="rounded-xl border border-[#e3ece8] p-3"><p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#8ba099]"><Icon size={11} />{t(label)}</p><p className="mt-1 truncate text-sm font-bold text-[#31584f]" title={value}>{value}</p></div>)}
+              <div key={label} className="rounded-xl border border-(--fp-ln-e3ece8) p-3"><p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-(--fp-tx-8ba099)"><Icon size={11} />{t(label)}</p><p className="mt-1 truncate text-sm font-bold text-(--fp-tx-31584f)" title={value}>{value}</p></div>)}
           </div>
 
-          {detail.editable ? <form onSubmit={save} className="rounded-2xl border border-[#e3ece8] p-4">
-            <p className="mb-4 text-sm font-semibold text-[#153d34]">{t(detail.is_self ? "Edit your profile" : "Edit profile")}</p>
+          {detail.editable ? <form onSubmit={save} className="rounded-2xl border border-(--fp-ln-e3ece8) p-4">
+            <p className="mb-4 text-sm font-semibold text-(--fp-tx-153d34)">{t(detail.is_self ? "Edit your profile" : "Edit profile")}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <FloatingInput required label={t("Full name")} placeholder={t("e.g. Muhammad Naveed")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               {detail.manageable
@@ -134,14 +134,14 @@ export function ProfilesPanel({ initialUserId }: { initialUserId?: string | null
               <FloatingInput label={t("Designation")} placeholder={t("e.g. Operations Manager")} value={form.job_title} onChange={(e) => setForm({ ...form, job_title: e.target.value })} />
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] text-[#8aa098]">{t(detail.is_self ? "Roles, level and status are set by someone above you." : "Roles and status are changed in Team & roles.")}</p>
-              <button disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0f5448] px-4 text-sm font-semibold text-white disabled:opacity-50">{saving ? <RefreshCw size={15} className="animate-spin" /> : <Check size={15} />}{t("Save profile")}</button>
+              <p className="text-[11px] text-(--fp-tx-8aa098)">{t(detail.is_self ? "Roles, level and status are set by someone above you." : "Roles and status are changed in Team & roles.")}</p>
+              <button disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-xl bg-(--fp-bg-0f5448) px-4 text-sm font-semibold text-white disabled:opacity-50">{saving ? <RefreshCw size={15} className="animate-spin" /> : <Check size={15} />}{t("Save profile")}</button>
             </div>
           </form> : <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Lock size={14} className="mt-0.5 shrink-0" />{t("View only. This profile is {level} and you are {myLevel}. Only a higher level with permission to manage users can change it.", { level: levelLabel(detail.level, t), myLevel: levelLabel(sessionUser?.level ?? 5, t) })}</p>}
 
-          {detail.activity && <div className="rounded-2xl border border-[#e3ece8]">
-            <p className="border-b border-[#edf2ef] px-4 py-3 text-sm font-semibold text-[#153d34]">{t("Recent activity")}</p>
-            {detail.activity.length ? <ul className="divide-y divide-[#edf2ef]">{detail.activity.map((a) => <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"><span className="font-bold text-[#31584f]">{actionText(a.action)}</span><span className="text-[#8ba099]">{when(a.created_at, t("Never"))}</span></li>)}</ul> : <p className="px-4 py-6 text-center text-xs text-[#789088]">{t("No activity recorded yet.")}</p>}
+          {detail.activity && <div className="rounded-2xl border border-(--fp-ln-e3ece8)">
+            <p className="border-b border-(--fp-ln-edf2ef) px-4 py-3 text-sm font-semibold text-(--fp-tx-153d34)">{t("Recent activity")}</p>
+            {detail.activity.length ? <ul className="divide-y divide-(--fp-ln-edf2ef)">{detail.activity.map((a) => <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"><span className="font-bold text-(--fp-tx-31584f)">{actionText(a.action)}</span><span className="text-(--fp-tx-8ba099)">{when(a.created_at, t("Never"))}</span></li>)}</ul> : <p className="px-4 py-6 text-center text-xs text-(--fp-tx-789088)">{t("No activity recorded yet.")}</p>}
           </div>}
         </div>}
       </section>
